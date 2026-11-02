@@ -1,0 +1,13 @@
+# Decisions log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-11-03 | Built from scratch (no code/content from other projects) | Developer request |
+| 2026-11-03 | C++ only for online (EOS); all gameplay in Blueprint | Developer request; VibeUE is strongest at BP authoring |
+| 2026-11-03 | Online service: EOS, listen server | Developer request |
+| 2026-11-03 | Rope movement = BP pendulum on CharacterMovement, client-authoritative (`bServerAcceptClientAuthoritativePosition`, `bIgnoreClientMovementErrorChecksAndCorrection`) | BP custom movement cannot join CMC prediction; co-op has no cheating concern. Must be validated in 2-player test (P1) |
+| 2026-11-03 | W/S = rope winch (shorten/lengthen) | Proposed by AI, accepted ("whatever is most useful") |
+| 2026-11-03 | Camera faces facade; edge-pan when tool nears screen edge; hold RMB for free look | Mouse is used by the cleaning tool |
+| 2026-11-03 | Cleaning: low-res grid per glass panel (gameplay + replication) + render-target mask (visuals); replicate brush strokes, not textures | Cheap to replicate; GPU readback avoided |
+| 2026-11-03 | Gondola: kinematic level base, sway only on visual mesh | Physics-rotating platforms jitter in MP |
+| 2026-11-03 | Project path `C:\Dev\Unreal\WindowCleaning` | MSVC breaks on `Ö` in user-profile path |

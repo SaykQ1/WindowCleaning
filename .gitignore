@@ -1,0 +1,10 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+Tools/shot_*.png
+OpenSCAD/out/
