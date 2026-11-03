@@ -6,6 +6,7 @@
 - Toon: single shadow band (the upper band drew curved contour lines across walls where fog shifts the light ratio); creases only up close, higher depth threshold (less dotted ink on thin parts).
 - Glass frames flush with the pane front, no caps/sill lips; toon dirt (two flat tones, blobby crisp edges).
 - Ground stripes (developer screenshot): ink used the 2nd derivative of depth, which is non-zero on flat ground in perspective; now uses inverse depth (linear across planes), `InkDepth` 0.06.
+- "Everything jitters" in game: the toon pass ran after TSR on per-frame jittered depth/normals; it now runs before DOF (before TSR, which stabilises ink + bands) and the ToonPost volume fixes exposure (manual, bias 0) because flat toon colours made auto exposure pump per view.
 - Tower shaft material uses the pane grid (320 x 270, frame colour, glass-blue windows) with `FloorOffset` / `BayOffset` params so it continues the curtain wall above the glass block.
 
 ## 2026-11-03 — A1: toon look + lollipop trees + spawn fix — BUILT (developer to test; AI checked editor views only)

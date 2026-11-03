@@ -65,6 +65,11 @@ blend.set_editor_property("weight", 1.0)
 blend.set_editor_property("object", unreal.load_asset("/Game/WindowCleaning/Materials/M_ToonPost"))
 wb.set_editor_property("array", [blend])
 pps.set_editor_property("weighted_blendables", wb)
+# fixed exposure: the toon pass writes flat colours, auto exposure then pumped the image brighter/darker per view
+for k, v in {"override_auto_exposure_method": True, "auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL,
+             "override_auto_exposure_apply_physical_camera_exposure": True, "auto_exposure_apply_physical_camera_exposure": False,
+             "override_auto_exposure_bias": True, "auto_exposure_bias": 0.0}.items():
+    pps.set_editor_property(k, v)
 ppv.set_editor_property("settings", pps)
 
 # skyscraper core: square tower, front facade plane at X = 0, building extends into +X, glass on all 4 faces

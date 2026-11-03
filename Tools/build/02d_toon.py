@@ -1,4 +1,4 @@
-"""Toon look: post-process material M_ToonPost (after tonemapping) placed by 06_level in an unbound PostProcessVolume.
+"""Toon look: post-process material M_ToonPost (before DOF / TSR) placed by 06_level in an unbound PostProcessVolume.
 
 - Cel shading: lighting = scene colour / base colour (linearised), remapped into 3 soft bands (shadow / mid / lit) and
   re-applied to the flat base colour. Fades back to the normal image with distance so the haze over the far city stays.
@@ -19,7 +19,9 @@ if EAL.does_asset_exist(P):
 else:
     mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_ToonPost", D, unreal.Material, unreal.MaterialFactoryNew())
 mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
-mat.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
+# before DOF = before TSR/TAA: depth/normal buffers are jittered every frame, so ink + bands computed after the
+# upscaler crawled ("everything jitters"); here TSR resolves and stabilises them like any other geometry edge
+mat.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_BEFORE_DOF)
 
 E = lambda cls, x, y: MEL.create_material_expression(mat, cls, x, y)
 
@@ -74,21 +76,21 @@ float ink = max(smoothstep(InkDepth, InkDepth * 2.0, lap), smoothstep(InkCrease,
 ink *= 1.0 - smoothstep(InkFadeStart, InkFadeEnd, d);
 
 // ---- cel bands from the lighting ratio (in linear space)
-float3 colL = pow(max(col, 0.0), 2.2);
+float3 colL = max(col, 0.0);                  // linear, pre-exposed scene colour
 float lb = max(dot(base, float3(0.3, 0.59, 0.11)), 0.03);
 float light = dot(colL, float3(0.3, 0.59, 0.11)) / lb;
 // one shadow band only: an upper band drew curved contour lines across walls where fog / sky light shift the ratio
-float q = 0.55 + 0.45 * smoothstep(0.16, 0.26, light);
-float3 toon = pow(saturate(base * q * Bright), 1.0 / 2.2);
+float q = 0.55 + 0.45 * smoothstep(ShadowLo, ShadowHi, light);
+float3 toon = base * q * Bright;               // flat colour x band; exposure is fixed by the ToonPost volume
 float tw = ToonAmount * (1.0 - smoothstep(ToonFadeStart, ToonFadeEnd, d));
 float3 o = lerp(col, toon, tw);
-return lerp(o, InkColor.rgb, ink * InkOpacity);
+return lerp(o, InkColor.rgb * dot(col, float3(0.3, 0.59, 0.11)) * 0.15, ink * InkOpacity);
 """
 cust = E(unreal.MaterialExpressionCustom, -400, 0)
 cust.set_editor_property("code", CODE)
 cust.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
 cust.set_editor_property("description", "ToonPost")
-params = [("ToonAmount", 1.0), ("Bright", 1.15), ("InkWidth", 1.0), ("InkDepth", 0.06), ("InkCrease", 0.3), ("InkOpacity", 0.85),
+params = [("ToonAmount", 1.0), ("Bright", 1.0), ("ShadowLo", 0.25), ("ShadowHi", 0.45), ("InkWidth", 1.0), ("InkDepth", 0.06), ("InkCrease", 0.3), ("InkOpacity", 0.85),
           ("InkFadeStart", 40000.0), ("InkFadeEnd", 250000.0), ("ToonFadeStart", 150000.0), ("ToonFadeEnd", 900000.0)]
 names = ["Col", "Base", "Depth", "Nrm"] + [p[0] for p in params] + ["InkColor"]
 _ins = []
