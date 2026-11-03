@@ -31,6 +31,7 @@ os.makedirs(OUT, exist_ok=True)
 CM = 100.0
 rng = random.Random(1811)
 rng2 = random.Random(42)          # street furniture / storefront details (keeps the building layout unchanged)
+TREE_LOG = []                     # (x, y, r) of every tree placed here; landscape.py adds tree pits and keeps clear of them
 STREET_R = 450.0                  # m around the tower: lane paint, signals, lamps, hydrants, storefronts
 TILE = 1500.0                      # m, building tiles
 NEAR = 900.0                       # m from the tower: extra detail (cornices, fire escapes, rooftop clutter)
@@ -416,6 +417,7 @@ def park(poly_m, tree_density, waters=(), clear=()):
         if not point_in(poly_m, x, y) or any(point_in(w, x, y) for w in waters) or any(point_in(c, x, y) for c in clear):
             continue
         r, h = rng.uniform(3.5, 7.0), rng.uniform(9, 17)
+        TREE_LOG.append((x, y, r))
         tm = tile_of(x, y)
         # toon "lollipop" tree: short trunk + smooth round canopy (sometimes a second, smaller blob)
         trunk = h * 0.3
@@ -623,6 +625,7 @@ for k in range(-12, 13):                         # lane paint, lamps, street tre
                 cy_ = ys + side * (STREET_W / 2 + 1.2)
                 if rng2.random() < 0.55 and not (TOWER_RECT[0] - 5 < xx < TOWER_RECT[2] + 5 and abs(cy_) < 45):
                     r = rng2.uniform(1.6, 2.3)
+                    TREE_LOG.append((xx, cy_, r))
                     m.prism(xx * CM, cy_ * CM, 0, 2.6 * CM, 0.12 * CM, 6, "Bark", "Bark")
                     m.sphere(xx * CM, cy_ * CM, (2.6 + r * 0.7) * CM, r * CM, r * 0.85 * CM, "TreesLight" if rng2.random() < 0.5 else "Trees")
                 xx += rng2.uniform(9, 14)
@@ -677,6 +680,10 @@ for yy in range(1600, 11000, 800):                                              
     span2 = shore_span(MANHATTAN, yy + 800)
     if span and span2:
         park([(span[0], yy), (span[0] + 44, yy), (span2[0] + 44, yy + 800), (span2[0], yy + 800)], 1 / 180.0)
+
+# ------------------------------------------------------------------ streetscape: curbs, plazas, furniture, greenery (own rng)
+import landscape  # noqa: E402
+landscape.build(sys.modules[__name__])
 
 # ------------------------------------------------------------------ islands, piers, bridges
 for poly, z0 in ((ROOSEVELT, "Roosevelt"), (GOVERNORS, "Governors")):
