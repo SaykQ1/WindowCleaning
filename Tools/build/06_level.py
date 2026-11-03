@@ -52,8 +52,8 @@ sky.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
 sky.light_component.set_editor_property("intensity", 1.5)
 clouds = spawn(unreal.VolumetricCloud, (0, 0, 0), folder="P0/Sky", label="Clouds")
 cc = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
-cc.set_editor_property("layer_bottom_altitude", 1.5)   # km: cloud deck 1.5-3.5 km, the work zone (3.8 km) sits above it
-cc.set_editor_property("layer_height", 2.0)            # thinner decks render nothing with the engine cloud material
+cc.set_editor_property("layer_bottom_altitude", 0.6)   # km: cloud deck 0.6-1.6 km, the roof (1.9 km) pierces it
+cc.set_editor_property("layer_height", 1.0)            # M_Clouds clears a bubble around the camera, so the facade stays visible inside
 cc.set_editor_property("material", unreal.load_asset("/Game/WindowCleaning/Environment/Materials/MI_Clouds"))
 fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), folder="P0/Sky", label="Fog")
 fog.component.set_editor_property("fog_density", 0.01)          # haze over the city

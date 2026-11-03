@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-03 — D8: cloud deck below the roof, clear bubble inside — BUILT (AI checked editor views from above / inside / below; developer to test)
+- Deck 0.6-1.6 km (tower roof 1.9 km pierces it), coverage 0.45, density 0.03.
+- `M_Clouds` = copy of the engine simple volumetric cloud with extinction faded to 0 around the camera (`CloudClearRadius` 30 m, `CloudClearFade` 120 m); `MI_CloudsBase` carries the engine instance's settings, `MI_Clouds` the project values. Inside the deck the facade, panes and rooms stay readable; the cloud closes in beyond.
+- (The old "decks thinner than 2 km render nothing" note was a coverage issue: 1 km renders fine at coverage 0.45.)
+
 ## 2026-11-03 — D7: half-height tower, one pane per bay, faces aligned, z-fight fixes, outlines only — BUILT (AI checked editor views; developer to test)
 - Tower roof 3.83 km -> 1.91 km (`top = 191380`); frame segments and the shaft follow `top`.
 - Frame: a column on every pane joint and a beam on every floor, so each square holds exactly one pane / one room (was 2 x 2). The entrance stays open (base column starts above the doors).

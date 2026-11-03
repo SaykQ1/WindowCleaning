@@ -219,8 +219,49 @@ mi_city_c = instance("MI_City_Glass", m_bld, {"WallColor": (0.3, 0.55, 0.7), "Wi
                      {"SpandrelFraction": 0.15, "MullionFraction": 0.05})
 m_ground = flat_material("M_Ground", (0.25, 0.25, 0.28), 0.9)
 # denser cloud deck than the engine default (coverage -0.2) so the tower clearly pierces a sea of clouds
-mi_clouds = instance("MI_Clouds", "/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst", {},   # child of the engine instance: keeps its textures/layout
-                     {"Cloud_GlobalCoverage": 0.12, "Cloud_GlobalDensity": 0.01})
+def clouds_material():
+    """M_Clouds = copy of the engine's simple volumetric cloud with a clear bubble around the camera: extinction fades
+    to 0 within CloudClearRadius of the viewer (over CloudClearFade), so inside the deck you still see the facade and
+    the cloud stays solid further away. MI_CloudsBase copies the engine instance's settings (textures/layout) onto it."""
+    path = f"{MATD}/M_Clouds"
+    if EAL.does_asset_exist(path):
+        EAL.delete_asset(f"{MATD}/MI_Clouds")
+        EAL.delete_asset(f"{MATD}/MI_CloudsBase")
+        EAL.delete_asset(path)
+    EAL.duplicate_asset("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud", path)
+    mat = unreal.load_asset(path)
+    src = MEL.get_material_property_input_node(mat, unreal.MaterialProperty.MP_SUBSURFACE_COLOR)      # = extinction
+    src_out = MEL.get_material_property_input_node_output_name(mat, unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    E = lambda cls, x, y: MEL.create_material_expression(mat, cls, x, y)
+    wp = E(unreal.MaterialExpressionWorldPosition, 400, 900)
+    cp = E(unreal.MaterialExpressionCameraPositionWS, 400, 1000)
+    dist = E(unreal.MaterialExpressionDistance, 600, 950)
+    MEL.connect_material_expressions(wp, "", dist, "A"); MEL.connect_material_expressions(cp, "", dist, "B")
+    def sp(n, v, y):
+        e = E(unreal.MaterialExpressionScalarParameter, 600, y)
+        e.set_editor_property("parameter_name", n); e.set_editor_property("default_value", v)
+        return e
+    r0, fade = sp("CloudClearRadius", 3000.0, 1100), sp("CloudClearFade", 12000.0, 1200)
+    sub = E(unreal.MaterialExpressionSubtract, 800, 1000)
+    MEL.connect_material_expressions(dist, "", sub, "A"); MEL.connect_material_expressions(r0, "", sub, "B")
+    div = E(unreal.MaterialExpressionDivide, 950, 1000)
+    MEL.connect_material_expressions(sub, "", div, "A"); MEL.connect_material_expressions(fade, "", div, "B")
+    sat = E(unreal.MaterialExpressionSaturate, 1100, 1000)
+    MEL.connect_material_expressions(div, "", sat, "")
+    mul = E(unreal.MaterialExpressionMultiply, 1250, 900)
+    MEL.connect_material_expressions(src, src_out, mul, "A"); MEL.connect_material_expressions(sat, "", mul, "B")
+    MEL.connect_material_property(mul, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    MEL.recompile_material(mat)
+    EAL.save_asset(path)
+    base = f"{MATD}/MI_CloudsBase"
+    EAL.duplicate_asset("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst", base)
+    MEL.set_material_instance_parent(unreal.load_asset(base), mat)
+    EAL.save_asset(base)
+    print("clouds ok", unreal.MaterialNodeService.get_material_diagnostics(path).is_compiled_ok)
+    return base
+
+
+mi_clouds = instance("MI_Clouds", clouds_material(), {}, {"Cloud_GlobalCoverage": 0.45, "Cloud_GlobalDensity": 0.03})
 # ---------------------------------------------------------------- New York city palette (slots of the Tools/city tiles)
 NYC = {
     "Brick": instance("MI_Brick", m_bld, {"WallColor": (0.66, 0.28, 0.17), "WindowColor": (0.3, 0.48, 0.66)},
