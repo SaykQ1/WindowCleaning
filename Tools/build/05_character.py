@@ -30,14 +30,14 @@ for _c, _mesh, _loc, _rot, _scl in [("Body", "/Engine/BasicShapes/Cylinder.Cylin
     BS.set_component_property(bp, _c, "RelativeScale3D", _scl)
     BS.set_component_property(bp, _c, "bOwnerNoSee", "True")
     BS.set_collision_settings(bp, _c, "NoCollision", "", "NoCollision", {})
-BS.set_component_property(bp, "Rope", "RelativeLocation", "(X=0,Y=0,Z=30)")
+BS.set_component_property(bp, "Rope", "RelativeLocation", "(X=-10,Y=0,Z=30)")   # = bosun chair hang point
 # bosun chair (Tools/city/build_rig.py): hangs from the rope point, seat under the hips; shown only while on the rope
 comp("Chair", "StaticMeshComponent")
 assert BS.set_component_property(bp, "Chair", "StaticMesh", "/Game/WindowCleaning/Environment/City/SM_BosunChair.SM_BosunChair"), "chair mesh"
 BS.set_component_property(bp, "Chair", "RelativeLocation", "(X=-10,Y=0,Z=30)")
 BS.set_collision_settings(bp, "Chair", "NoCollision", "", "NoCollision", {})
 for k, v in {"CableWidth": "2.5", "NumSegments": "20", "SolverIterations": "4", "bAttachEnd": "true",
-             "EndLocation": "(X=0,Y=0,Z=0)", "CableLength": "800"}.items():
+             "EndLocation": "(X=0,Y=0,Z=-40)", "CableLength": "800"}.items():
     BS.set_component_property(bp, "Rope", k, v)
 
 # ------------------------------------------------------------------ variables

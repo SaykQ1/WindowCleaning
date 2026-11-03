@@ -15,6 +15,29 @@ BS.set_collision_settings(anc, "Mesh", "NoCollision", "", "NoCollision", {})
 var(anc, "HookIndex", "int", "0", editable=True)   # server hands out free hooks lowest index first
 var(anc, "bTaken", "bool", "false")               # server-only bookkeeping: hook already handed out
 BS.set_property(anc, "bReplicates", "True")        # characters replicate a reference to their hook
+# per-hook colour (HookColor slot) + number on the plate, from HookIndex (placed hooks: known on every machine)
+if not BS.component_exists(anc, "Plate"):
+    BS.add_component(anc, "TextRenderComponent", "Plate", "Mesh")
+for k, v in {"RelativeLocation": "(X=-17.6,Y=0,Z=-8)", "RelativeRotation": "(Pitch=0,Yaw=180,Roll=0)", "WorldSize": "7",
+             "HorizontalAlignment": "EHTA_Center", "VerticalAlignment": "EVRTA_TextCenter", "TextRenderColor": "(R=30,G=30,B=36,A=255)"}.items():
+    BS.set_component_property(anc, "Plate", k, v)
+var(anc, "HookColors", "FLinearColor", "", array=True)
+compile_bp(anc)
+assert BS.set_variable_default_value(anc, "HookColors", "((R=0.95,G=0.25,B=0.2,A=1),(R=0.15,G=0.45,B=0.95,A=1),(R=0.15,G=0.75,B=0.35,A=1),(R=0.98,G=0.8,B=0.1,A=1),(R=0.75,G=0.3,B=0.85,A=1),(R=0.1,G=0.75,B=0.8,A=1),(R=0.98,G=0.5,B=0.1,A=1),(R=0.95,G=0.45,B=0.7,A=1))"), "hook colours"
+clear_graph(anc, "EventGraph")
+g = G(anc, "EventGraph")
+bpl = g.event("ReceiveBeginPlay")
+mesh = lambda: R(g.get("Mesh"), "Mesh")
+mi = g.call("PrimitiveComponent", "CreateDynamicMaterialInstance", target=mesh(),
+            ElementIndex=R(g.call("PrimitiveComponent", "GetMaterialIndex", target=mesh(), MaterialSlotName="HookColor")))
+gi = g.spawn("SPAWN K2Node_GetArrayItem|Get (a copy)")
+g.link(R(g.get("HookColors"), "HookColors"), (gi, "Array"))
+g.link(R(g.call("KismetMathLibrary", "Percent_IntInt", A=R(g.get("HookIndex"), "HookIndex"), B=8)), (gi, "Dimension 1"))
+setc = g.call("MaterialInstanceDynamic", "SetVectorParameterValue", target=R(mi), ParameterName="Color", Value=(gi, "Output"))
+txt = g.call("TextRenderComponent", "K2_SetText", target=R(g.get("Plate"), "Plate"),
+             Value=R(g.call("KismetTextLibrary", "Conv_IntToText", Value=R(g.call("KismetMathLibrary", "Add_IntInt", A=R(g.get("HookIndex"), "HookIndex"), B=1)))))
+g.exec_(bpl, mi, setc, txt)
+g.flush()
 print("anchor", compile_bp(anc)[0]); EAL.save_asset(anc)
 
 # ---------------------------------------------------------------- BP_RoofRail: closed spline around the roof edge
