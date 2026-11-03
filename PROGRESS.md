@@ -1,6 +1,6 @@
 # Progress
 
-## 2026-11-03 — P1a: networked cleaning — BUILT, awaiting user's 2-player test
+## 2026-11-03 — P1a: networked cleaning — DONE (user-tested, 2 players listen server)
 Bug: cleaning was local only (UpdateTool called ApplyStroke directly; no RPC; Money not replicated).
 - `BP_CleanerCharacter`: owning client predicts the stroke locally (skipped on authority), then `ServerStroke` (Server, Reliable) applies it on the server: grid, money, panel/section completion. Server then calls `MC_Stroke` (Multicast, Unreliable), which replays the stroke on every machine except the server and the owner.
 - `BP_CleaningGameState.Money` replicated; `BP_GlassPanel` bReplicates=true (so RPCs can reference placed panels).
