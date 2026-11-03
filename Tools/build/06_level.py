@@ -70,7 +70,13 @@ for c in range(COLS):
 # roof-top gondola placeholder + rope anchor (anchor sits on the facade line so the rope pulls you onto the glass)
 anchor_z = BASE_Z + ROWS * (PH + GAP) + 250
 box("Gondola_Placeholder", (-120, 0, anchor_z + 120), (180, 500, 80), folder="P0/Gondola")
-spawn(unreal.load_class(None, f"{BPD}/BP_RopeAnchor.BP_RopeAnchor_C"), (-40, 0, anchor_z), folder="P0/Gondola", label="RopeAnchor")
+# 8 hooks along the gondola's facade edge, 60 cm apart; the server gives each joining player a free one
+HOOKS, HOOK_GAP = 8, 60.0
+anchor_cls = unreal.load_class(None, f"{BPD}/BP_RopeAnchor.BP_RopeAnchor_C")
+for i in range(HOOKS):
+    h = spawn(anchor_cls, (-40, (i - (HOOKS - 1) / 2) * HOOK_GAP, anchor_z), folder="P0/Gondola", label=f"RopeHook_{i}")
+    h.set_editor_property("HookIndex", i)
+# spawn point only matters for the first frame: the server teleports each player under their hook
 spawn(unreal.PlayerStart, (-70, 0, anchor_z - 500), (0, 0, 0), "P0", "PlayerStart")
 
 # world settings: game mode override

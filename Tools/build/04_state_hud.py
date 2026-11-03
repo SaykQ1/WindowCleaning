@@ -9,7 +9,10 @@ ensure_bp(anc, unreal.Actor)
 if not BS.component_exists(anc, "Mesh"):
     BS.add_component(anc, "StaticMeshComponent", "Mesh")
 BS.set_component_property(anc, "Mesh", "StaticMesh", "/Engine/BasicShapes/Cube.Cube")
-BS.set_component_property(anc, "Mesh", "RelativeScale3D", "(X=0.3,Y=0.3,Z=0.15)")
+BS.set_component_property(anc, "Mesh", "RelativeScale3D", "(X=0.12,Y=0.12,Z=0.12)")  # one small hook per player
+var(anc, "HookIndex", "int", "0", editable=True)   # server hands out free hooks lowest index first
+var(anc, "bTaken", "bool", "false")               # server-only bookkeeping: hook already handed out
+BS.set_property(anc, "bReplicates", "True")        # characters replicate a reference to their hook
 print("anchor", compile_bp(anc)[0]); EAL.save_asset(anc)
 
 # ---------------------------------------------------------------- BP_CleaningGameState
@@ -102,7 +105,16 @@ for n in ["MoneyText", "CleanText", "RopeText"]:
     WS.set_property(hud, n, "Font.Size", "26")
     WS.set_property(hud, n, "ShadowOffset", "(X=2.0,Y=2.0)")
     WS.set_property(hud, n, "ShadowColorAndOpacity", "(R=0.0,G=0.0,B=0.0,A=0.8)")
-WS.set_property(hud, "HelpText", "Text", "W/S: rope up/down   A/D: sideways   Space: push off   Mouse: sponge   Right mouse: look around")
+if not WS.widget_exists(hud, "Crosshair"):
+    WS.add_component(hud, "TextBlock", "Crosshair", "Root", False)
+WS.set_property(hud, "Crosshair", "Text", "+")
+WS.set_property(hud, "Crosshair", "Font.Size", "22")
+WS.set_property(hud, "Crosshair", "ShadowOffset", "(X=1.0,Y=1.0)")
+WS.set_property(hud, "Crosshair", "Justification", "Center")
+for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "0.5", "Anchor Max Y": "0.5",
+             "Alignment X": "0.5", "Alignment Y": "0.5", "Position X": "0", "Position Y": "0", "Size X": "40", "Size Y": "40"}.items():
+    WS.set_property(hud, "Crosshair", k, v)
+WS.set_property(hud, "HelpText", "Text", "W/S: rope up/down   A/D: sideways   Space: push off   Mouse: look   Hold left mouse: scrub")
 WS.set_property(hud, "HelpText", "Font.Size", "16")
 for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "1", "Anchor Max Y": "1",
              "Alignment X": "0.5", "Alignment Y": "1", "Position X": "0", "Position Y": "-20", "Size X": "1100", "Size Y": "30"}.items():

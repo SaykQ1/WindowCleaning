@@ -39,15 +39,17 @@ for n, t, d, e in [
     ("WallCheckDist", "float", "60.0", True),
     ("MoveInput", "FVector2D", "", False),
     ("bOnWall", "bool", "false", False),
-    ("ToolOffset", "FVector2D", "(X=0,Y=20)", False),
-    ("ToolSensitivity", "float", "0.35", True),
-    ("ToolRangeX", "float", "60.0", True), ("ToolMinY", "float", "-35.0", True), ("ToolMaxY", "float", "45.0", True),
-    ("ArmReach", "float", "140.0", True),
+    ("LookSensitivity", "float", "0.4", True),
+    ("LookYawLimit", "float", "120.0", True), ("LookPitchLimit", "float", "80.0", True),
+    ("ArmReach", "float", "220.0", True),        # cm from camera; how far the crosshair can place the sponge
+    ("ToolIdleDist", "float", "55.0", True),     # sponge held in front of the camera when not on glass
+    ("ToolHover", "float", "10.0", True),        # sponge gap to glass while LMB is up
+    ("bCleaning", "bool", "false", False),
+    ("S_HookRef", "BP_RopeAnchor", "", False), ("S_HookIdx", "int", "0", False),
     ("ToolRadius", "float", "12.0", True),         # sponge
     ("CleanPower", "float", "0.6", True),          # cleanliness added per tool-diameter travelled
     ("LastToolLoc", "FVector", "", False),
     ("bToolOnGlass", "bool", "false", False),
-    ("bFreeLook", "bool", "false", False),
     ("LookYaw", "float", "0.0", False), ("LookPitch", "float", "0.0", False),
     ("HUD", "WBP_HUD", "", False),
     ("S_Vel", "FVector", "", False), ("S_ToolLoc", "FVector", "", False),
@@ -120,6 +122,58 @@ g.flush()
 # the EventGraph because it calls the ServerStroke RPC defined there
 func(bp, "UpdateTool", inputs=[("DeltaTime", "float")])
 
+# ------------------------------------------------------------------ Anchor: per-player hook, replicated (RepNotify)
+_BEL = unreal.BlueprintEditorLibrary
+_BEL.set_blueprint_variable_replication(unreal.load_asset(bp), "Anchor", unreal.BlueprintVariableReplication.REP_NOTIFY)
+print("anchor rep", _BEL.get_blueprint_variable_replication(unreal.load_asset(bp), "Anchor"), compile_bp(bp)[0])
+ANC = "BP_RopeAnchor_C"
+
+# OnRep_Anchor (runs on every machine, also on the server via Set w/ Notify): hook the cable, init rope length
+F = "OnRep_Anchor"
+entry, _ = entry_result(bp, F)
+clear_graph(bp, F)
+g = G(bp, F)
+valid = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))))
+attach = g.call("CableComponent", "SetAttachEndToComponent", target=R(g.get("Rope"), "Rope"),
+                Component=R(g.call("Actor", "K2_GetRootComponent", target=R(g.get("Anchor"), "Anchor"))))
+d0 = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
+sL0 = g.set("RopeLength", R(g.call(KML, "FClamp", Value=R(d0), Min=R(g.get("MinRope"), "MinRope"), Max=R(g.get("MaxRope"), "MaxRope"))))
+g.exec_((entry, "then"), (valid, "execute"))
+g.exec_((valid, "then"), attach, sL0)
+g.flush()
+
+# AssignHook (server): lowest-index free hook, mark it taken, teleport under it, replicate it
+func(bp, "AssignHook")
+entry, _ = entry_result(bp, "AssignHook")
+g = G(bp, "AssignHook")
+z1, z2 = g.set("S_HookRef", None), g.set("S_HookIdx", 9999)
+all_ = g.call("GameplayStatics", "GetAllActorsOfClass", ActorClass=f"{BPD}/BP_RopeAnchor.BP_RopeAnchor_C")
+loop = g.macro("ForEachLoop")
+g.link((all_, "OutActors"), (loop, "Array"))
+cast = g.node("cast", {"target_class": "BP_RopeAnchor"}, {"Object": (loop, "Array Element")}, "cast")
+hk = (cast, "AsBP Rope Anchor")
+taken = g.node("member_get", {"member": "bTaken", "class": ANC}, {"self": hk}, "mg")
+hidx = g.node("member_get", {"member": "HookIndex", "class": ANC}, {"self": hk}, "mg")
+better = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Not_PreBool", A=(taken, "bTaken"))),
+                           B=R(g.call(KML, "Less_IntInt", A=(hidx, "HookIndex"), B=R(g.get("S_HookIdx"), "S_HookIdx"))))))
+sb, si = g.set("S_HookRef", hk), g.set("S_HookIdx", (hidx, "HookIndex"))
+found = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("S_HookRef"), "S_HookRef"))))
+mark = g.node("member_set", {"member": "bTaken", "class": ANC}, {"self": R(g.get("S_HookRef"), "S_HookRef"), "bTaken": "true"}, "ms")
+hl = g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("S_HookRef"), "S_HookRef"))))
+spot = g.call(KML, "MakeVector", X=R(g.call(KML, "Subtract_DoubleDouble", A=(hl, "X"), B=30.0)), Y=(hl, "Y"),
+              Z=R(g.call(KML, "Subtract_DoubleDouble", A=(hl, "Z"), B=500.0)))
+tp = g.call("Actor", "K2_SetActorLocation", NewLocation=R(spot), bSweep="false", bTeleport="true")
+sA = g.set("Anchor", R(g.get("S_HookRef"), "S_HookRef"))
+warn = g.call(KSL, "PrintString", InString="No free rope hook (max 8 players)", Duration=6.0)
+g.exec_((entry, "then"), z1, z2, all_, (loop, "execute"))
+g.exec_((loop, "LoopBody"), (cast, "execute"))
+g.exec_((cast, "then"), (better, "execute"))
+g.exec_((better, "then"), sb, si)
+g.exec_((loop, "Completed"), (found, "execute"))
+g.exec_((found, "then"), mark, tp, sA)
+g.exec_((found, "else"), warn)
+g.flush()
+
 # ------------------------------------------------------------------ EventGraph
 clear_graph(bp, "EventGraph")
 eg = "EventGraph"
@@ -130,14 +184,9 @@ print("keys", sub_key, cw_key)
 g = G(bp, eg)
 # BeginPlay
 bpl = g.event("ReceiveBeginPlay")
-fa = g.call("GameplayStatics", "GetActorOfClass", ActorClass=f"{BPD}/BP_RopeAnchor.BP_RopeAnchor_C")
-sAnc = g.set("Anchor", (fa, "ReturnValue"))
-has = g.branch(R(g.call(KSL, "IsValid", Object=(sAnc, "Output_Get"))))
-attach = g.call("CableComponent", "SetAttachEndToComponent", target=R(g.get("Rope"), "Rope"),
-                Component=R(g.call("Actor", "K2_GetRootComponent", target=R(g.get("Anchor"), "Anchor"))))
-d0 = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
-sL0 = g.set("RopeLength", R(g.call(KML, "FClamp", Value=R(d0), Min=R(g.get("MinRope"), "MinRope"), Max=R(g.get("MaxRope"), "MaxRope"))))
 mode = g.call("CharacterMovementComponent", "SetMovementMode", target=R(g.get("CharacterMovement"), "CharacterMovement"), NewMovementMode="MOVE_Flying")
+srv = g.branch(R(g.call("Actor", "HasAuthority")))
+assign = g.key("FUNC BP_CleanerCharacter_C::AssignHook")
 local = g.branch(R(g.call("Pawn", "IsLocallyControlled")))
 pcast = g.node("cast", {"target_class": "PlayerController"}, {"Object": R(g.call("Pawn", "GetController"))}, "cast")
 sub = g.spawn(sub_key)
@@ -150,28 +199,37 @@ g.link((pcast, "AsPlayer Controller"), (cw, "OwningPlayer"))
 sHud = g.set("HUD", (cw, "ReturnValue"))
 view = g.call("UserWidget", "AddToViewport", target=(sHud, "Output_Get"), ZOrder=0)
 tmr = g.call(KSL, "K2_SetTimerDelegate", Time=0.2, bLooping="true")
-g.exec_(bpl, fa, sAnc, (has, "execute"))
-g.exec_((has, "then"), attach, sL0, mode)
-g.exec_((has, "else"), mode)
-g.exec_(mode, (local, "execute"))
+g.exec_(bpl, mode, (srv, "execute"))
+g.exec_((srv, "then"), assign, (local, "execute"))
+g.exec_((srv, "else"), (local, "execute"))
 g.exec_((local, "then"), (pcast, "execute"))
 g.exec_((pcast, "then"), addctx, (cw, "execute"))
 g.exec_((cw, "then"), sHud, view, tmr)
 
-# Tick
+# EndPlay (server): free the hook for the next player
+ep = g.event("ReceiveEndPlay")
+ok = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call("Actor", "HasAuthority")),
+                       B=R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))))))
+acast = g.node("cast", {"target_class": "BP_RopeAnchor"}, {"Object": R(g.get("Anchor"), "Anchor")}, "cast")
+free = g.node("member_set", {"member": "bTaken", "class": "BP_RopeAnchor_C"}, {"self": (acast, "AsBP Rope Anchor"), "bTaken": "false"}, "ms")
+g.exec_((ep, "then"), (ok, "execute"))
+g.exec_((ok, "then"), (acast, "execute"))
+g.exec_((acast, "then"), free)
+
+# Tick: owner simulates rope + tool + camera; everyone else just keeps the cable length right
 tick = g.event("ReceiveTick")
 ltick = g.branch(R(g.call("Pawn", "IsLocallyControlled")))
 ur = g.key("FUNC BP_CleanerCharacter_C::UpdateRope", DeltaTime=(tick, "DeltaSeconds"))
 ut = g.key("FUNC BP_CleanerCharacter_C::UpdateTool", DeltaTime=(tick, "DeltaSeconds"))
-fl = g.branch(R(g.get("bFreeLook"), "bFreeLook"))
-iy = g.set("LookYaw", R(g.call(KML, "FInterpTo", Current=R(g.get("LookYaw"), "LookYaw"), Target=0.0, DeltaTime=(tick, "DeltaSeconds"), InterpSpeed=6.0)))
-ip = g.set("LookPitch", R(g.call(KML, "FInterpTo", Current=R(g.get("LookPitch"), "LookPitch"), Target=0.0, DeltaTime=(tick, "DeltaSeconds"), InterpSpeed=6.0)))
 rot = g.call(KML, "MakeRotator", Roll=0.0, Pitch=R(g.get("LookPitch"), "LookPitch"), Yaw=R(g.get("LookYaw"), "LookYaw"))
 setrot = g.call("SceneComponent", "K2_SetRelativeRotation", target=R(g.get("Camera"), "Camera"), NewRotation=R(rot), bSweep="false", bTeleport="false")
+pvalid = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))))
+pdist = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
+pcable = g.node("member_set", {"member": "CableLength", "class": "CableComponent"}, {"self": R(g.get("Rope"), "Rope"), "CableLength": R(pdist)}, "ms")
 g.exec_((tick, "then"), (ltick, "execute"))
-g.exec_((ltick, "then"), ur, ut, (fl, "execute"))
-g.exec_((fl, "else"), iy, ip, setrot)
-g.exec_((fl, "then"), setrot)
+g.exec_((ltick, "then"), ur, ut, setrot)
+g.exec_((ltick, "else"), (pvalid, "execute"))
+g.exec_((pvalid, "then"), pcable)
 
 # Input: move (WASD)
 iam = g.input_action(f"{IN}/IA_Move.IA_Move")
@@ -193,29 +251,22 @@ push = g.node("member_set", {"member": "Velocity", "class": "MovementComponent"}
 g.exec_((iap, "Started"), (onw, "execute"))
 g.exec_((onw, "then"), push)
 
-# Input: tool / free look (mouse)
-iat = g.input_action(f"{IN}/IA_Tool.IA_Tool")
-mv = g.call(KML, "BreakVector2D", InVec=(iat, "ActionValue"))
-look = g.branch(R(g.get("bFreeLook"), "bFreeLook"))
-ly = g.set("LookYaw", R(g.call(KML, "FClamp", Value=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("LookYaw"), "LookYaw"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "X"), B=0.4)))), Min=-110.0, Max=110.0)))
-lp = g.set("LookPitch", R(g.call(KML, "FClamp", Value=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("LookPitch"), "LookPitch"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "Y"), B=0.4)))), Min=-75.0, Max=75.0)))
-to = g.call(KML, "BreakVector2D", InVec=R(g.get("ToolOffset"), "ToolOffset"))
-sens = R(g.get("ToolSensitivity"), "ToolSensitivity")
-rx = R(g.get("ToolRangeX"), "ToolRangeX")
-nx = g.call(KML, "FClamp", Value=R(g.call(KML, "Add_DoubleDouble", A=(to, "X"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "X"), B=sens)))),
-            Min=R(g.call(KML, "Multiply_DoubleDouble", A=rx, B=-1.0)), Max=rx)
-ny = g.call(KML, "FClamp", Value=R(g.call(KML, "Add_DoubleDouble", A=(to, "Y"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "Y"), B=sens)))),
-            Min=R(g.get("ToolMinY"), "ToolMinY"), Max=R(g.get("ToolMaxY"), "ToolMaxY"))
-sto = g.set("ToolOffset", R(g.call(KML, "MakeVector2D", X=R(nx), Y=R(ny))))
-g.exec_((iat, "Triggered"), (look, "execute"))
-g.exec_((look, "then"), ly, lp)
-g.exec_((look, "else"), sto)
+# Input: look (mouse) — camera turns relative to the body, which keeps facing the facade
+ial = g.input_action(f"{IN}/IA_Look.IA_Look")
+mv = g.call(KML, "BreakVector2D", InVec=(ial, "ActionValue"))
+sens = R(g.get("LookSensitivity"), "LookSensitivity")
+yl, pl = R(g.get("LookYawLimit"), "LookYawLimit"), R(g.get("LookPitchLimit"), "LookPitchLimit")
+ly = g.set("LookYaw", R(g.call(KML, "FClamp", Value=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("LookYaw"), "LookYaw"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "X"), B=sens)))),
+                               Min=R(g.call(KML, "Multiply_DoubleDouble", A=yl, B=-1.0)), Max=yl)))
+lp = g.set("LookPitch", R(g.call(KML, "FClamp", Value=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("LookPitch"), "LookPitch"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "Y"), B=sens)))),
+                                 Min=R(g.call(KML, "Multiply_DoubleDouble", A=pl, B=-1.0)), Max=pl)))
+g.exec_((ial, "Triggered"), ly, lp)
 
-# Input: free look (RMB)
-iaf = g.input_action(f"{IN}/IA_FreeLook.IA_FreeLook")
-f1, f0 = g.set("bFreeLook", "true"), g.set("bFreeLook", "false")
-g.exec_((iaf, "Started"), f1)
-g.exec_((iaf, "Completed"), f0)
+# Input: scrub (hold LMB)
+iac = g.input_action(f"{IN}/IA_Clean.IA_Clean")
+c1, c0 = g.set("bCleaning", "true"), g.set("bCleaning", "false")
+g.exec_((iac, "Started"), c1)
+g.exec_((iac, "Completed"), c0)
 
 # HUD refresh (timer, 5 Hz)
 rh = g.node("custom_event", {"name": "RefreshHUD"}, {}, "ce")
@@ -277,28 +328,28 @@ g.flush()
 print("net graph", compile_bp(bp))
 
 # ------------------------------------------------------------------ UpdateTool(DeltaTime) body (owning client only)
+# The sponge sits where the crosshair meets the glass (within ArmReach); holding LMB presses it on and scrubs.
 F = "UpdateTool"
 entry, _ = entry_result(bp, F)
 clear_graph(bp, F)
 g = G(bp, F)
-off = g.call(KML, "BreakVector2D", InVec=R(g.get("ToolOffset"), "ToolOffset"))
-cam = R(g.call("SceneComponent", "K2_GetComponentLocation", target=R(g.get("Camera"), "Camera")))
-right = R(g.call("Actor", "GetActorRightVector")); up = R(g.call("Actor", "GetActorUpVector")); fwd = R(g.call("Actor", "GetActorForwardVector"))
-start = g.call(KML, "Add_VectorVector", A=cam, B=R(g.call(KML, "Add_VectorVector",
-               A=R(g.call(KML, "Multiply_VectorFloat", A=right, B=(off, "X"))),
-               B=R(g.call(KML, "Multiply_VectorFloat", A=up, B=(off, "Y"))))))
-tend = g.call(KML, "Add_VectorVector", A=R(start), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=R(g.get("ArmReach"), "ArmReach"))))
-trace = g.call(KSL, "LineTraceSingle", Start=R(start), End=R(tend), TraceChannel="TraceTypeQuery1", bTraceComplex="false",
+camc = R(g.get("Camera"), "Camera")
+cam = R(g.call("SceneComponent", "K2_GetComponentLocation", target=camc))
+cfwd = R(g.call("SceneComponent", "GetForwardVector", target=camc))
+tend = g.call(KML, "Add_VectorVector", A=cam, B=R(g.call(KML, "Multiply_VectorFloat", A=cfwd, B=R(g.get("ArmReach"), "ArmReach"))))
+trace = g.call(KSL, "LineTraceSingle", Start=cam, End=R(tend), TraceChannel="TraceTypeQuery1", bTraceComplex="false",
                DrawDebugType="None", bIgnoreSelf="true")
 hit = g.call("GameplayStatics", "BreakHitResult", Hit=(trace, "OutHit"))
 cast = g.node("cast", {"target_class": "BP_GlassPanel"}, {"Object": (hit, "HitActor")}, "cast")
 panel = (cast, "AsBP Glass Panel")
-onloc = g.call(KML, "Subtract_VectorVector", A=(hit, "Location"), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=3.0)))
+lift = g.call(KML, "SelectFloat", A=3.0, B=R(g.get("ToolHover"), "ToolHover"), bPickA=R(g.get("bCleaning"), "bCleaning"))
+onloc = g.call(KML, "Add_VectorVector", A=(hit, "Location"), B=R(g.call(KML, "Multiply_VectorFloat", A=(hit, "Normal"), B=R(lift))))
 sOn = g.set("S_ToolLoc", R(onloc))
-moved = g.call(KML, "Vector_Distance", V1=R(g.get("S_ToolLoc"), "S_ToolLoc"), V2=R(g.get("LastToolLoc"), "LastToolLoc"))
+moved = g.call(KML, "Vector_Distance", V1=(hit, "Location"), V2=R(g.get("LastToolLoc"), "LastToolLoc"))
 c1 = g.call(KML, "Greater_DoubleDouble", A=R(moved), B=0.3)
 c2 = g.call(KML, "Less_DoubleDouble", A=R(moved), B=60.0)
-cond = g.call(KML, "BooleanAND", A=R(g.call(KML, "BooleanAND", A=R(c1), B=R(c2))), B=R(g.get("bToolOnGlass"), "bToolOnGlass"))
+cond = g.call(KML, "BooleanAND", A=R(g.call(KML, "BooleanAND", A=R(c1), B=R(c2))),
+              B=R(g.call(KML, "BooleanAND", A=R(g.get("bToolOnGlass"), "bToolOnGlass"), B=R(g.get("bCleaning"), "bCleaning"))))
 stroke = g.branch(R(cond))
 amount = g.call(KML, "Divide_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("CleanPower"), "CleanPower"), B=R(moved))),
                 B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("ToolRadius"), "ToolRadius"), B=2.0)))
@@ -307,12 +358,13 @@ auth = g.branch(R(g.call("Actor", "HasAuthority")))
 predict = g.call(PANEL, "ApplyStroke", target=panel, WorldLocation=(hit, "Location"), Radius=rad, Amount=R(amount))
 rpc = g.call("BP_CleanerCharacter_C", "ServerStroke", Panel=panel, WorldLocation=(hit, "Location"), Radius=rad, Amount=R(amount))
 glassT = g.set("bToolOnGlass", "true")
-offloc = g.call(KML, "Subtract_VectorVector", A=R(tend), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=40.0)))
+sLast = g.set("LastToolLoc", (hit, "Location"))
+# not on glass: hold the sponge in front of the camera
+offloc = g.call(KML, "Add_VectorVector", A=cam, B=R(g.call(KML, "Multiply_VectorFloat", A=cfwd, B=R(g.get("ToolIdleDist"), "ToolIdleDist"))))
 sOff = g.set("S_ToolLoc", R(offloc))
 glassF = g.set("bToolOnGlass", "false")
 place = g.call("SceneComponent", "K2_SetWorldLocation", target=R(g.get("Tool"), "Tool"), NewLocation=R(g.get("S_ToolLoc"), "S_ToolLoc"),
                bSweep="false", bTeleport="true")
-sLast = g.set("LastToolLoc", R(g.get("S_ToolLoc"), "S_ToolLoc"))
 g.exec_((entry, "then"), trace, (cast, "execute"))
 g.exec_((cast, "then"), sOn, (stroke, "execute"))
 g.exec_((stroke, "then"), (auth, "execute"))
@@ -320,9 +372,14 @@ g.exec_((auth, "else"), predict, rpc)
 g.exec_((auth, "then"), rpc)
 g.exec_(rpc, glassT)
 g.exec_((stroke, "else"), glassT)
+g.exec_(glassT, sLast, place)
 g.exec_((cast, "CastFailed"), sOff, glassF, place)
-g.exec_(glassT, place, sLast)
 g.flush()
+
+# P0 mouse-sponge leftovers
+for old in ("ToolOffset", "ToolSensitivity", "ToolRangeX", "ToolMinY", "ToolMaxY", "bFreeLook", "S_Hook"):
+    if BS.variable_exists(bp, old):
+        print("remove var", old, BS.remove_member_variable(bp, old, False))
 
 ok = compile_bp(bp)
 print("final", ok)

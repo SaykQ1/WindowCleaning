@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-11-03 — P1b: per-player rope hooks + mouse look — BUILT, awaiting user test
+- Gondola has 8 `BP_RopeAnchor` hooks (`RopeHook_0..7`, 60 cm apart, `HookIndex`). Server `AssignHook` (BeginPlay) gives the lowest free hook, marks `bTaken`, teleports the player under it; EndPlay frees it. 9th player gets a warning, no rope.
+- `Anchor` is RepNotify → `OnRep_Anchor` attaches the cable + inits rope length on every machine. Remote players' cable length follows their distance each tick (only the owner simulates the rope).
+- Controls changed (developer decision): mouse = camera look (yaw ±120°, pitch ±80°, body keeps facing the facade); hold LMB = scrub where the crosshair hits glass within `ArmReach` 220 cm. Sponge hovers 10 cm off glass when LMB is up and is held in front of the camera when not aiming at glass. HUD crosshair added. `IA_Tool`/`IA_FreeLook` replaced by `IA_Look`/`IA_Clean`.
+Known gaps: other players' sponge and head direction are not replicated (they see your body + rope only); no rope collision between players.
+
 ## 2026-11-03 — P1a: networked cleaning — DONE (user-tested, 2 players listen server)
 Bug: cleaning was local only (UpdateTool called ApplyStroke directly; no RPC; Money not replicated).
 - `BP_CleanerCharacter`: owning client predicts the stroke locally (skipped on authority), then `ServerStroke` (Server, Reliable) applies it on the server: grid, money, panel/section completion. Server then calls `MC_Stroke` (Multicast, Unreliable), which replays the stroke on every machine except the server and the owner.
