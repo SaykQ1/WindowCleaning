@@ -49,32 +49,51 @@ spawn(unreal.VolumetricCloud, (0, 0, 0), folder="P0/Sky", label="Clouds")
 fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), folder="P0/Sky", label="Fog")
 fog.component.set_editor_property("fog_density", 0.002)
 
-# skyscraper core: facade plane at X = 0, building extends into +X
+# skyscraper core: square tower, front facade plane at X = 0, building extends into +X, glass on all 4 faces
+import math
 COLS, ROWS, PW, PH, GAP = 6, 8, 300.0, 250.0, 20.0
 BASE_Z = 21000.0
-width = COLS * (PW + GAP) + 400
+W = COLS * (PW + GAP) + 400          # square footprint (cm)
 top = BASE_Z + ROWS * (PH + GAP) + 600
-box("Tower", (2000, 0, top / 2), (4000, width + 2000, top))
+box("Tower", (W / 2, 0, top / 2), (W, W, top))
 
-# glass panels (sections: left half = 0, right half = 1)
+# faces in rail order: (name, point on face plane, outward normal, panel yaw so local -X faces outward)
+FACES = [("Front", (0, 0), (-1, 0), 0), ("Right", (W / 2, W / 2), (0, 1), -90),
+         ("Back", (W, 0), (1, 0), 180), ("Left", (W / 2, -W / 2), (0, -1), 90)]
 panel_cls = unreal.load_class(None, f"{BPD}/BP_GlassPanel.BP_GlassPanel_C")
 y0 = -(COLS * (PW + GAP)) / 2 + (PW + GAP) / 2
-for c in range(COLS):
-    for r in range(ROWS):
-        p = spawn(panel_cls, (-4, y0 + c * (PW + GAP), BASE_Z + PH / 2 + r * (PH + GAP)), folder="P0/Glass",
-                  label=f"Glass_c{c}_r{r}")
-        p.set_editor_property("Width", PW)
-        p.set_editor_property("Height", PH)
-        p.set_editor_property("SectionId", 0 if c < COLS // 2 else 1)
+for f, (fname, (cx, cy), (nx, ny), yaw) in enumerate(FACES):
+    lat = (-math.sin(math.radians(yaw)), math.cos(math.radians(yaw)))   # panel local +Y in world
+    for c in range(COLS):
+        off = y0 + c * (PW + GAP)
+        for r in range(ROWS):
+            p = spawn(panel_cls, (cx + nx * 4 + lat[0] * off, cy + ny * 4 + lat[1] * off, BASE_Z + PH / 2 + r * (PH + GAP)),
+                      (0, 0, yaw), folder=f"P0/Glass/{fname}", label=f"Glass_{fname}_c{c}_r{r}")
+            p.set_editor_property("Width", PW)
+            p.set_editor_property("Height", PH)
+            p.set_editor_property("SectionId", f * 2 + (0 if c < COLS // 2 else 1))   # 2 sections per face
 
-# roof-top gondola placeholder + rope anchor (anchor sits on the facade line so the rope pulls you onto the glass)
+# roof rail: closed loop RAIL_OFF outside every face, quarter arcs around the corners; trolley hooks ride on it
 anchor_z = BASE_Z + ROWS * (PH + GAP) + 250
+RAIL_OFF = 40.0
+corners = [((0, W / 2), 180), ((W, W / 2), 90), ((W, -W / 2), 0), ((0, -W / 2), -90)]   # (corner, start angle), arcs go -90 deg
+pts = []
+for (kx, ky), a0 in corners:
+    for k in range(5):
+        a = math.radians(a0 - 22.5 * k)
+        pts.append(unreal.Vector(kx + RAIL_OFF * math.cos(a), ky + RAIL_OFF * math.sin(a), anchor_z))
+rail = spawn(unreal.load_class(None, f"{BPD}/BP_RoofRail.BP_RoofRail_C"), (W / 2, 0, anchor_z), folder="P0/Rail", label="RoofRail")
+rail.set_editor_property("RailPoints", pts)
+for nm, ctr, size in [("Front", (-RAIL_OFF, 0), (8, W, 8)), ("Right", (W / 2, W / 2 + RAIL_OFF), (W, 8, 8)),
+                      ("Back", (W + RAIL_OFF, 0), (8, W, 8)), ("Left", (W / 2, -W / 2 - RAIL_OFF), (W, 8, 8))]:
+    box(f"RailBeam_{nm}", (ctr[0], ctr[1], anchor_z + 10), size, folder="P0/Rail")
+
 box("Gondola_Placeholder", (-120, 0, anchor_z + 120), (180, 500, 80), folder="P0/Gondola")
-# 8 hooks along the gondola's facade edge, 60 cm apart; the server gives each joining player a free one
+# 8 trolley hooks on the front rail, 60 cm apart; the server gives each joining player a free one, A/D drives it
 HOOKS, HOOK_GAP = 8, 60.0
 anchor_cls = unreal.load_class(None, f"{BPD}/BP_RopeAnchor.BP_RopeAnchor_C")
 for i in range(HOOKS):
-    h = spawn(anchor_cls, (-40, (i - (HOOKS - 1) / 2) * HOOK_GAP, anchor_z), folder="P0/Gondola", label=f"RopeHook_{i}")
+    h = spawn(anchor_cls, (-RAIL_OFF, (i - (HOOKS - 1) / 2) * HOOK_GAP, anchor_z), folder="P0/Rail", label=f"RopeHook_{i}")
     h.set_editor_property("HookIndex", i)
 # spawn point only matters for the first frame: the server teleports each player under their hook
 spawn(unreal.PlayerStart, (-70, 0, anchor_z - 500), (0, 0, 0), "P0", "PlayerStart")
@@ -83,4 +102,4 @@ spawn(unreal.PlayerStart, (-70, 0, anchor_z - 500), (0, 0, 0), "P0", "PlayerStar
 ws = unreal.EditorLevelLibrary.get_editor_world().get_world_settings()
 ws.set_editor_property("default_game_mode", unreal.load_class(None, f"{gm}.BP_CleanerGameMode_C"))
 les.save_current_level()
-print("level saved", MAP, "panels:", COLS * ROWS, "anchor z", anchor_z)
+print("level saved", MAP, "panels:", COLS * ROWS * 4, "anchor z", anchor_z, "rail pts", len(pts))

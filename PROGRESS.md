@@ -1,9 +1,17 @@
 # Progress
 
+## 2026-11-03 — P1e: roof rail trolleys + 4-face tower — BUILT, awaiting user test
+Problem: A/D only pushed the body, the hook was fixed, so the rope always pulled you back.
+- Level: square tower (23.2 m faces), glass on all 4 faces (192 panels, 8 sections = 2 per face). `BP_RoofRail` (closed linear spline from `RailPoints`, 40 cm outside every face, quarter arcs at corners, 95 m loop) + visual beams.
+- Hooks are now trolleys: 8 `BP_RopeAnchor` start on the front rail. A/D drives `RailS` (`TrolleySpeed`/`TrolleyAccel` in DA_Tuning), the hook follows the rail, the body swings after it on the rope and turns to face the wall under the hook (`TurnSpeed`) — corners wrap onto the next face.
+- Net: owner simulates `RailS`, sends `ServerRail` (Server, Unreliable) -> `RepRailS` (Replicated); other machines place that hook from `RepRailS`. `AssignHook`/`OnRep_Anchor` start the trolley where the hook sits.
+- Gondola placeholder only marks the start; its role vs. rail is an open design question.
+Known gaps: remote hooks move at replication rate (no smoothing yet); trolleys pass through each other; rail is cubes, no art.
+
 ## 2026-11-03 — P1d: tuning data asset — BUILT, awaiting user test
 - `/Game/WindowCleaning/Data/DA_Tuning` (class `BP_TuningData`, PrimaryDataAsset): rope, movement, look, tool (sponge), economy numbers, grouped by category. **Edit numbers there.**
 - `BP_CleanerCharacter` / `BP_CleaningGameState` have `Tuning` (defaults to DA_Tuning) and `LoadTuning` at BeginPlay, copying into same-named runtime vars; BP var defaults are only fallbacks.
-- Field list lives in `Tools/build/tuning.py`; `00_tuning.py` creates the class/asset once and never overwrites tuned values. Build order now: 00, 01, 02, 03, 04, 05, 06.
+- Field list lives in `Tools/build/tuning.py`; `00_tuning.py` creates the class/asset once and never overwrites tuned values. Build order: 00, 01, 02, 03, 04, 05, 06.
 Not moved yet: panel CellSize (per-instance), 98% completion threshold (2 graphs), section layout. Tool stats will move to a per-equipment table when upgrades start.
 
 ## 2026-11-03 — P1c: glass state catch-up (late join / lost strokes) — DONE (user-tested, PIE late join)

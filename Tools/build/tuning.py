@@ -12,6 +12,9 @@ TUNING = {
     "character": [
         ("MinRope", 150.0, "Rope|cm"), ("MaxRope", 6000.0, "Rope|cm"),
         ("WinchSpeed", 250.0, "Rope|cm/s W/S"),
+        ("TrolleySpeed", 300.0, "Rope|cm/s, A/D drives your hook along the roof rail"),
+        ("TrolleyAccel", 900.0, "Rope|cm/s2 hook speed-up / slow-down"),
+        ("TurnSpeed", 5.0, "Rope|how fast the body turns to face a new wall at corners"),
         ("Gravity", 980.0, "Movement|cm/s2"),
         ("Damping", 0.25, "Movement|velocity fraction lost per second"),
         ("WallAccel", 900.0, "Movement|A/D accel, feet on glass"),

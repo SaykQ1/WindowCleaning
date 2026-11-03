@@ -15,6 +15,31 @@ var(anc, "bTaken", "bool", "false")               # server-only bookkeeping: hoo
 BS.set_property(anc, "bReplicates", "True")        # characters replicate a reference to their hook
 print("anchor", compile_bp(anc)[0]); EAL.save_asset(anc)
 
+# ---------------------------------------------------------------- BP_RoofRail: closed spline around the roof edge
+rail = f"{BPD}/BP_RoofRail"
+ensure_bp(rail, unreal.Actor)
+if not BS.component_exists(rail, "Spline"):
+    BS.add_component(rail, "SplineComponent", "Spline")
+var(rail, "RailPoints", "FVector", "", array=True, editable=True)   # world-space loop, written by 06_level.py
+compile_bp(rail)
+clear_graph(rail, "UserConstructionScript")
+entry, _ = entry_result(rail, "UserConstructionScript")
+g = G(rail, "UserConstructionScript")
+spl = R(g.get("Spline"), "Spline")
+clr = g.call("SplineComponent", "ClearSplinePoints", target=spl, bUpdateSpline="false")
+loop = g.macro("ForEachLoop")
+g.link(R(g.get("RailPoints"), "RailPoints"), (loop, "Array"))
+addp = g.call("SplineComponent", "AddSplinePoint", target=R(g.get("Spline"), "Spline"), Position=(loop, "Array Element"),
+              CoordinateSpace="World", bUpdateSpline="false")
+typ = g.call("SplineComponent", "SetSplinePointType", target=R(g.get("Spline"), "Spline"), PointIndex=(loop, "Array Index"),
+             Type="Linear", bUpdateSpline="false")
+closed = g.call("SplineComponent", "SetClosedLoop", target=R(g.get("Spline"), "Spline"), bInClosedLoop="true", bUpdateSpline="true")
+g.exec_((entry, "then"), clr, (loop, "execute"))
+g.exec_((loop, "LoopBody"), addp, typ)
+g.exec_((loop, "Completed"), closed)
+g.flush()
+print("rail", compile_bp(rail)); EAL.save_asset(rail)
+
 # ---------------------------------------------------------------- BP_CleaningGameState
 gs = f"{BPD}/BP_CleaningGameState"
 ensure_bp(gs, unreal.GameStateBase)

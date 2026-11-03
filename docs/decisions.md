@@ -15,4 +15,7 @@
 | 2026-11-03 | Vendored VibeUE patched locally (custom event RPC flags in build_graph) | No other scripted way to set RPC flags; editor tooling, not gameplay C++ |
 | 2026-11-03 | User does all play-testing; AI only compiles/static-checks | Developer request |
 | 2026-11-03 | Mouse = camera look; hold LMB scrubs where the crosshair meets the glass (within arm reach) | Developer: always staring at the glass was annoying |
-| 2026-11-03 | Rope attachment: 8 hooks on the gondola, server assigns lowest free hook on join | Developer choice (answers GDD open question 'rope attachment points') |
+| ~~2026-11-03~~ | ~~Rope attachment: 8 hooks on the gondola~~ | Superseded below |
+| 2026-11-03 | Each player's hook is a trolley on a closed roof rail around all 4 faces; A/D drives it, body swings after it; server assigns a free trolley on join | Developer: A/D must move what I hang from, and all 4 faces must be reachable |
+| 2026-11-03 | Tower is square with glass on all 4 faces | Developer request |
+| open | Gondola's role now that trolleys handle sideways travel (start area / shop / vertical lift?) | To discuss |
