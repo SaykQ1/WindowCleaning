@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-03 — Session summary (developer away; AI ran PIE checks)
+Done since G2: T1 squeegee + swept strokes, RPC regression fix, E1 city/clouds/3.8 km tower, V1 visible players, C1 notices + smooth hooks. Every step has a PIE check in its entry below.
+**Developer to review (AI choices, see decisions.md "pending review"):** squeegee shape/thickness, cleaning-amount rule, 3.8 km height / cloud deck / city size.
+Next candidates: hands-on tuning (DA_Tuning, DT_Tools, DT_Upgrades), gondola visual sway, real art for character/tools, late-join test of 3+ players.
+
 ## 2026-11-03 — C1: notices + smooth remote hooks — DONE (AI-tested in 2-player PIE)
 - HUD `NoticeText` line (4 s): `Notify(Msg)`; `UpdateNotice` runs in the owner's 5 Hz HUD refresh (chain: ApplyLoadout -> UpdateNotice -> ServerPose).
 - Purchases: server answers the buyer with `ClientNotice` (Client, Reliable): "Purchased: X" / "Upgraded: X" / can't-buy reasons.
@@ -26,7 +31,7 @@ Gotchas: a VolumetricCloud layer thinner than ~2 km renders nothing with the eng
 - `ApplyStroke(From, To, Radius, HalfWidth, Amount)`: every cell within a horizontal stadium swept along last->current contact point gains Amount (no more skipped cells on fast moves). Owner sends From/To/Radius/HalfWidth via ServerStroke/MC_Stroke.
 - `DT_Tools.Thickness` (new column; migrated once): >0 = squeegee blade, Radius = half blade length (Small 15/3, Large 25/3, Double 25/6); Sponge/Brush stay round. Amount = CleanPower x min(1, moved / (2 x stamp radius)). Tool mesh becomes a thin blade for squeegees.
 - PIE checks: direct strokes -> horizontal blade 37 cells (1 row), vertical 217 (7 x 31), sponge dab 21; client bought Small squeegee via RPC (server money 5000 -> 4600, client PlayerState ToolIndex 1, stamp 3/12 on client); client LMB + mouse look scrubbed 149.6 cells, identical on server and client, money +$9.35.
-- **Regression found + fixed:** after the 09:41 editor restart the VibeUE RPC patch (Live Coding only) was gone, so every rebuilt RPC (ServerStroke, MC_Stroke, ServerRail, ServerBoard/Unboard/Lift, ServerBuy*) was a plain local event — client actions never reached the server since P1e. Re-applied via Live Coding and rebuilt; flags are stored in the BP asset now. `05_character.py` asserts the RPC flags ("rpc flags ok"). **TODO: rebuild the VibeUE plugin with UBT while the editor is closed** so the patch survives restarts.
+- **Regression found + fixed:** after the 09:41 editor restart the VibeUE RPC patch (Live Coding only) was gone, so every rebuilt RPC (ServerStroke, MC_Stroke, ServerRail, ServerBoard/Unboard/Lift, ServerBuy*) was a plain local event — client actions never reached the server since P1e. Re-applied via Live Coding and rebuilt; flags are stored in the BP asset now. `05_character.py` asserts the RPC flags ("rpc flags ok"). Plugin rebuilt with UBT (editor closed, relaunched): after the restart `05_character.py` again reports `rpc flags ok 12`, so the patch is permanent.
 
 ## 2026-11-03 — G2: gondola shop (tools + upgrades) — DONE (user-tested)
 - Data: `DT_Tools` (FToolRow: Sponge free, Small squeegee $400, Large $1500, Double-headed $4000, Rotating brush $9000; Radius/Power) and `DT_Upgrades` (FUpgradeRow: Trolley/Winch/Push $300/900/2500, Lift $500/1500/4000, x1.25/1.5/1.75). Provisional numbers; edit the tables. `00_shop_data.py` only fills new tables.
