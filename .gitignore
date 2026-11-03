@@ -20,3 +20,5 @@ Tools/city/out/rooms/
 
 # agent worktrees
 .claude/worktrees/
+
+__pycache__/
