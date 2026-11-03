@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-11-03 — V1: other players visible (body, head look, tool) — DONE (AI-tested in 2-player PIE)
+- `BP_CleanerCharacter`: placeholder `Body` (leaning cylinder) + `Head` (sphere), `bOwnerNoSee` so your own camera is clear.
+- Owner sends `ServerPose(ToolLoc, Look)` (Server, Unreliable) from the 5 Hz HUD timer -> `RepToolLoc`/`RepLook` (Replicated). Non-owner copies ease the tool (VInterp 12) and head (RInterp 12) to it.
+- Remote copies run `ApplyLoadout` every 0.5 s (`RefreshRemote`), so everyone sees each player's real tool size/shape.
+- PIE check: client bought Large squeegee -> its tool scale 0.5 on both worlds while the host's stays 0.22; tool positions and look rotators match across worlds.
+
 ## 2026-11-03 — E1: city, clouds, 3.8 km tower (OpenSCAD) — DONE (AI-checked visually in PIE while developer away)
 - OpenSCAD sources in `Tools/scad/`: `city_block.scad` (100 m plot, 3x3 lots, seeded massing with setbacks + plant rooms; 6 variants), `tower_parts.scad` (crown with setbacks/fins + 150 m mast; podium). `python Tools/scad/build_meshes.py` renders STL with `openscad.com` and writes flat-shaded OBJ (cm, Z up) to `Tools/scad/out/`; `02b_environment.py` imports them to `/Game/WindowCleaning/Environment/Meshes`.
 - OpenSCAD MCP server added to `.mcp.json` (same server as the developer's other projects); not loadable mid-session, so this pass used the same `openscad.com` CLI directly.

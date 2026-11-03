@@ -19,6 +19,17 @@ BS.set_component_property(bp, "Tool", "StaticMesh", "/Engine/BasicShapes/Cube.Cu
 BS.set_component_property(bp, "Tool", "RelativeScale3D", "(X=0.05,Y=0.22,Z=0.12)")
 BS.set_component_property(bp, "Tool", "RelativeLocation", "(X=60,Y=0,Z=40)")
 BS.set_collision_settings(bp, "Tool", "NoCollision", "", "NoCollision", {})
+# placeholder body for OTHER players (owner never sees it): leaning torso, feet towards the glass, head turns with the look
+comp("Body", "StaticMeshComponent")
+comp("Head", "StaticMeshComponent")
+for _c, _mesh, _loc, _rot, _scl in [("Body", "/Engine/BasicShapes/Cylinder.Cylinder", "(X=-15,Y=0,Z=-5)", "(Pitch=-22,Yaw=0,Roll=0)", "(X=0.55,Y=0.55,Z=1.6)"),
+                                    ("Head", "/Engine/BasicShapes/Sphere.Sphere", "(X=-50,Y=0,Z=64)", "(Pitch=0,Yaw=0,Roll=0)", "(X=0.3,Y=0.26,Z=0.32)")]:
+    BS.set_component_property(bp, _c, "StaticMesh", _mesh)
+    BS.set_component_property(bp, _c, "RelativeLocation", _loc)
+    BS.set_component_property(bp, _c, "RelativeRotation", _rot)
+    BS.set_component_property(bp, _c, "RelativeScale3D", _scl)
+    BS.set_component_property(bp, _c, "bOwnerNoSee", "True")
+    BS.set_collision_settings(bp, _c, "NoCollision", "", "NoCollision", {})
 BS.set_component_property(bp, "Rope", "RelativeLocation", "(X=0,Y=0,Z=30)")
 for k, v in {"CableWidth": "2.5", "NumSegments": "20", "SolverIterations": "4", "bAttachEnd": "true",
              "EndLocation": "(X=0,Y=0,Z=0)", "CableLength": "800"}.items():
@@ -67,6 +78,8 @@ for n, t, d, e in [
     ("bToolOnGlass", "bool", "false", False),
     ("LookYaw", "float", "0.0", False), ("LookPitch", "float", "0.0", False),
     ("HUD", "WBP_HUD", "", False),
+    ("RepToolLoc", "FVector", "", False), ("RepLook", "FRotator", "", False),   # owner pose for other players (5 Hz)
+    ("S_HeadRot", "FRotator", "", False),
     ("S_Vel", "FVector", "", False), ("S_ToolLoc", "FVector", "", False),
 ]:
     var(bp, n, t, d, editable=e)
@@ -497,6 +510,11 @@ g.exec_(bpl, lt, *bases, wsp, mode, (srv, "execute"))
 g.exec_((srv, "then"), assign, (local, "execute"))
 g.exec_((srv, "else"), (local, "execute"))
 g.exec_((local, "then"), (pcast, "execute"))
+rtmr = g.call(KSL, "K2_SetTimerDelegate", Time=0.5, bLooping="true")
+rrem = g.node("custom_event", {"name": "RefreshRemote"}, {}, "ce")
+g.link((rrem, "OutputDelegate"), (rtmr, "Delegate"))
+g.exec_((local, "else"), rtmr)
+g.exec_(rrem, g.key("FUNC BP_CleanerCharacter_C::ApplyLoadout"))   # tool size from this player's PlayerState
 g.exec_((pcast, "then"), addctx, (cw, "execute"))
 g.exec_((cw, "then"), sHud, view, tmr)
 
@@ -531,8 +549,18 @@ wm = g.key("FUNC BP_CleanerCharacter_C::WalkMove", DeltaTime=(tick, "DeltaSecond
 g.exec_((ltick, "then"), (gb, "execute"))
 g.exec_((gb, "then"), wm, ut, setrot)
 g.exec_((gb, "else"), urail, ur, ut)
+toolc = lambda: R(g.get("Tool"), "Tool")
+vt = g.call("SceneComponent", "K2_SetWorldLocation", target=toolc(), bSweep="false", bTeleport="true",
+            NewLocation=R(g.call(KML, "VInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())),
+                                 Target=R(g.get("RepToolLoc"), "RepToolLoc"), DeltaTime=(tick, "DeltaSeconds"), InterpSpeed=12.0)))
+headc = lambda: R(g.get("Head"), "Head")
+sHR = g.set("S_HeadRot", R(g.call(KML, "RInterpTo", Current=R(g.get("S_HeadRot"), "S_HeadRot"),
+                                  Target=R(g.get("RepLook"), "RepLook"), DeltaTime=(tick, "DeltaSeconds"), InterpSpeed=12.0)))
+vh0 = g.call("SceneComponent", "K2_SetRelativeRotation", target=headc(), bSweep="false", bTeleport="false",
+             NewRotation=(sHR, "Output_Get"))
 g.exec_((ltick, "else"), pens, (pvalid, "execute"))
-g.exec_((pvalid, "then"), pplace, pcable)
+g.exec_((pvalid, "then"), pplace, pcable, vt, sHR, vh0)
+g.exec_((pvalid, "else"), vt)
 
 # Input: move (WASD)
 iam = g.input_action(f"{IN}/IA_Move.IA_Move")
@@ -585,6 +613,7 @@ alo = g.key("FUNC BP_CleanerCharacter_C::ApplyLoadout")
 g.exec_((gsc, "then"), frac, upd, alo)
 g.flush()
 EP_REFS = tuple(g.ids[r] for r in (ok, free, acast))   # EndPlay nodes, extended by the gondola section
+HUD_TAIL = g.ids[alo]                                   # owner 5 Hz refresh, extended by the pose RPC
 
 # ------------------------------------------------------------------ Networked cleaning
 # Owning client predicts the stroke locally, ServerStroke applies it authoritatively (grid, money,
@@ -808,6 +837,25 @@ g.exec_((ep_branch, "else"), (ep_ok, "execute"))
 g.exec_((ep_cast, "CastFailed"), (ep_ok, "execute"))
 g.flush()
 
+# ------------------------------------------------------------------ Pose RPC: owner's look + tool position for other players
+g = G(bp, eg)
+ev_pose = g.node("custom_event", {"name": "ServerPose", "replication": "server", "reliable": "false"}, {}, "ce")
+g.flush()
+ev_pose = g.ids[ev_pose]
+assert BS.add_custom_event_input(bp, eg, ev_pose, "ToolLoc", "FVector")
+assert BS.add_custom_event_input(bp, eg, ev_pose, "Look", "FRotator")
+compile_bp(bp)
+_BEL.set_blueprint_variable_replication(unreal.load_asset(bp), "RepToolLoc", unreal.BlueprintVariableReplication.REPLICATED)
+_BEL.set_blueprint_variable_replication(unreal.load_asset(bp), "RepLook", unreal.BlueprintVariableReplication.REPLICATED)
+compile_bp(bp)
+g = G(bp, eg)
+g.exec_((ev_pose, "then"), g.set("RepToolLoc", (ev_pose, "ToolLoc")), g.set("RepLook", (ev_pose, "Look")))
+send = g.call("BP_CleanerCharacter_C", "ServerPose",
+              ToolLoc=R(g.call("SceneComponent", "K2_GetComponentLocation", target=R(g.get("Tool"), "Tool"))),
+              Look=R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=R(g.get("LookPitch"), "LookPitch"), Yaw=R(g.get("LookYaw"), "LookYaw"))))
+g.exec_((HUD_TAIL, "then"), send)
+g.flush()
+
 # ------------------------------------------------------------------ Shop RPCs (server checks money, writes PlayerState / GameState)
 g = G(bp, eg)
 ev_t = g.node("custom_event", {"name": "ServerBuyTool", "replication": "server", "reliable": "true"}, {}, "ce")
@@ -937,7 +985,7 @@ for _n in BS.get_nodes_in_graph(bp, "EventGraph", 0, "", False):
         _rpc[_re.match(r"[A-Za-z_]+?(?=RELIABLE|Replicated|$)", _first).group(0)] = _n.node_title
 for _ev, _tag in [("ServerStroke", "Executes On Server"), ("MC_Stroke", "Executes On All"), ("ServerRail", "Executes On Server"),
                   ("ServerBoard", "Executes On Server"), ("ServerUnboard", "Executes On Server"), ("ServerLift", "Executes On Server"),
-                  ("ServerBuyTool", "Executes On Server"), ("ServerBuyUpgrade", "Executes On Server")]:
+                  ("ServerBuyTool", "Executes On Server"), ("ServerBuyUpgrade", "Executes On Server"), ("ServerPose", "Executes On Server")]:
     assert _tag in _rpc.get(_ev, ""), f"{_ev} is not an RPC - VibeUE RPC patch not loaded (rebuild the plugin), title={_rpc.get(_ev)!r}"
 print("rpc flags ok", len(_rpc))
 ok = compile_bp(bp)
