@@ -137,7 +137,9 @@ import random as _random
 trng = _random.Random(5)
 tr = spawn(unreal.load_class(None, f"{BPD}/BP_Traffic.BP_Traffic_C"), (0, 0, 0), folder="P0/City", label="Traffic")
 L = {"LaneStart": [], "LaneDir": [], "LaneLen": [], "LaneGroup": [], "LaneStopFirst": [], "LaneStopCount": [], "StopS": []}
-C = {"CarLane": [], "CarS": [], "CarV": [], "CarLeader": [], "CarNext": [], "CarTaxi": [], "CarColor": [], "CarInst": []}
+C = {"CarLane": [], "CarS": [], "CarV": [], "CarLeader": [], "CarNext": [], "CarType": [], "CarHalf": [], "CarColor": [], "CarInst": []}
+HALF = json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/city/out/manifest.json"))["vehicles"]
+TYPE_MESH = ["SM_Car", "SM_Taxi", "SM_Suv", "SM_Van", "SM_Bus"]
 PAINT = [(0.75, 0.10, 0.08), (0.10, 0.22, 0.55), (0.92, 0.92, 0.90), (0.08, 0.08, 0.09), (0.55, 0.57, 0.60), (0.12, 0.40, 0.25), (0.85, 0.45, 0.10)]
 for li, ln in enumerate(traffic["lanes"]):
     L["LaneStart"].append(unreal.Vector(ln["start"][0] * 100, ln["start"][1] * 100, 0))
@@ -159,7 +161,11 @@ for li, ln in enumerate(traffic["lanes"]):
         C["CarLeader"].append(first + (j + 1) % n)                  # next car ahead (cyclic order never changes)
         nxt = next((L["LaneStopFirst"][li] + k for k, st in enumerate(stops) if st - 150 > s), -1)
         C["CarNext"].append(nxt)
-        C["CarTaxi"].append(trng.random() < 0.35)
+        r = trng.random()
+        right_lane = ln["group"] == "A" and li % 4 == 3          # buses keep to one avenue lane
+        vt = 4 if (right_lane and r < 0.25) else (1 if r < 0.30 else 2 if r < 0.50 else 3 if r < 0.60 else 0)
+        C["CarType"].append(vt)
+        C["CarHalf"].append(HALF[TYPE_MESH[vt]] * 100.0)
         C["CarColor"].append(unreal.Vector(*trng.choice(PAINT)))
         C["CarInst"].append(0)
 for k, v in {**L, **C}.items():

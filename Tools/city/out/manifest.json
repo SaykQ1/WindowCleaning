@@ -141,9 +141,19 @@
   "SM_NYC_p5_p3"
  ],
  "props": [
+  "SM_Bus",
   "SM_Car",
+  "SM_Suv",
   "SM_Taxi",
   "SM_TowerFrame_Base",
-  "SM_TowerFrame_Seg"
- ]
+  "SM_TowerFrame_Seg",
+  "SM_Van"
+ ],
+ "vehicles": {
+  "SM_Car": 2.45,
+  "SM_Taxi": 2.45,
+  "SM_Suv": 2.55,
+  "SM_Van": 2.9,
+  "SM_Bus": 6.1
+ }
 }

@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-11-03 — D6: final vehicles — BUILT (AI checked a preview line-up in the editor; traffic behaviour developer to test)
+- `Tools/city/build_cars.py` v2: side-profile bodies extruded across the width (hood, raked windscreen, trunk), glass greenhouse + pillars, cylinder wheels with hub caps, head/tail lights, grille, bumpers, plates, mirrors, door/sill lines. Five types: sedan, NYC cab (yellow, roof sign, checker band), SUV (roof rails, cladding), delivery van, city bus (window band, stripe, destination sign).
+- `BP_Traffic`: `CarType` (+ `Meshes` ISM array, one ISM per type), `CarHalf` half lengths so following distance is bumper-to-bumper (MinGap 2.5 m) and cars stop with the front bumper at the line; buses only in one avenue lane. Mix ~45 % sedans, 30 % cabs, 20 % SUVs, 10 % vans, buses.
+
 ## 2026-11-03 — D5: tower columns + beams, 18 room types — BUILT (AI checked editor views; developer to test)
 - `Tools/city/build_tower_frame.py`: corner piers, columns every 2nd bay, beams every 2nd floor, all exactly one pane-joint wide (20 cm) and 30 cm proud, so no cleanable glass is hidden and ropes (rail 40 cm, players ~70 cm out) stay clear. Two 97.2 m segment meshes (base / repeat) stacked up the shaft by 06_level (`TowerFrame_00..`), `M_TowerPier` / `M_TowerBeam`.
 - Rooms: 18 types now (+ executive office, reception, cafeteria, server room, kids room, dining, gym, library, laundry, music room with grand piano, game room with pool table + arcades, renovation). 02e bakes 256 px 8-bit cubemaps and packs them into one `TCA_Rooms` TextureCubeArray (one sampler, any number of rooms); the shader picks a slice per room + mirror + slight tint + lights off.

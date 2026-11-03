@@ -17,7 +17,8 @@ SLOTS = {"Brick": "MI_Brick", "BrickDark": "MI_BrickDark", "Brownstone": "MI_Bro
          "Concrete": "MI_City_Concrete", "Roof": "M_Roof", "Sidewalk": "M_Sidewalk", "Street": "M_Street", "Grass": "M_Grass",
          "Trees": "M_Trees", "TreesLight": "M_TreesLight", "Bark": "M_Bark", "WoodTank": "M_WoodTank", "Metal": "M_Metal", "Water": "M_Water", "Land": "M_DistantCity"}
 SLOTS.update({"Pier": "M_TowerPier", "Beam": "M_TowerBeam"})
-SLOTS.update({n: "M_" + n for n in ("CarBody", "CarGlass", "CarTire", "CarHeadlight", "CarTaillight", "TaxiBody", "TaxiSign")})
+SLOTS.update({n: "M_" + n for n in ("CarBody", "CarGlass", "CarTire", "CarHeadlight", "CarTaillight", "TaxiBody", "TaxiSign",
+                                   "CarHub", "CarTrim", "CarPlate", "TaxiSignText", "VanStripe", "BusBody", "BusStripe", "BusSign")})
 SLOTS.update({n: "M_" + n for n in ("Paint", "Awning1", "Awning2", "Awning3", "Awning4", "Sign", "SignalBody", "Hydrant",
                                    "BinGreen", "SubwayGreen", "SubwayStairs", "GlobeLight", "LampHead")})
 SLOTS.update({f"Sig{l}{g}": f"M_Sig{l}{g}" for l in ("Red", "Yel", "Grn") for g in ("A", "S")})
