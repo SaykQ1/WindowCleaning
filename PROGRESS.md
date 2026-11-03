@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-11-03 — Where we stopped (developer near usage limit)
+- Untested by the developer: G4 whole-tower glass streaming, C2 controls (R/F lift, hold E leave, tool rest pose), gondola art, rope rig (hook colours/numbers, chair, rope ends), city variety + landscape.
+- Agent team (Fable): LEAD reviews; Worker A (buildings, task A2: 1-1.5 km feather, colour balance, undersides, landmark PROPOSAL for the developer), Worker B (landscape, task B2: fixes + scaffolding, construction site, steam stacks, ramps, Bryant carousel), Worker C (gondola/rig, task C3: hand tool meshes; planned C4: cleaner body). Their work lives on worktree branches `worktree-agent-*` until merged; merge -> `python Tools/city/build_city.py` -> 02b -> 02c (until remaining 0) -> 06_level -> screenshots -> lead review.
+- Lead's open integration note: an idle hook looked edge-on in rig_3.
+
+
 ## 2026-11-03 — A4: city variety + landscape (Fable workers) — BUILT (AI checked editor views; lead review pending)
 - Worker A `Tools/city/buildings.py` (+56 palette slots): every lot within 1 km gets its own seeded look — setback / podium / prism / ribbon / fin / twin+skybridge / terraced / piloti towers, five mid-rise types, 14 crown types, bases, cornices, balconies, bands, billboards, roof gardens. Layout outside 1 km byte-identical.
 - Worker B `Tools/city/landscape.py` (+45 slots): curbs, paving, ~3.4 k trees in pits, benches, planters, bike racks, cafes, kiosks, bus shelters, carts; tower plaza (fountain, seating steps, totem, pocket park), Bryant Park (lawn, gravel, fountain, chairs), Broadway paving + TKTS steps, Park Ave medians. Keep-clear zones asserted by the generator.
