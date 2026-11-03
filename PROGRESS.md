@@ -7,7 +7,7 @@
 - Character: E on the gondola screen -> `OpenShop` (`WBP_Shop`, UI-only input + cursor); `ServerBuyTool` / `ServerBuyUpgrade` (server checks money and order); `ApplyLoadout` (owner, 5 Hz) applies tool radius/power + sponge size and upgrade multipliers over `Base_*` tuned values; Lift purchase calls `BP_Gondola.ApplyLiftLevel`.
 - `WBP_Shop`: labels refresh every tick (price / EQUIPPED / Lv x/3 / MAX), Buy buttons, Close. Built by `05b_shop_ui.py`.
 Known gaps: tools all stamp round marks (no squeegee strip shape yet); no purchase feedback sound/message; others don't see your tool model change.
-Gotchas: `EnumStructService.create_struct` prefixes F unless the name starts with F; use `BlueprintFunctionLibraryFactory` for function libraries (BlueprintFactory pops a modal); never run build scripts during PIE (bpkit now refuses). Build order: 00_*, 01..04, 05, 05b, 06.
+Fix: GameMode PlayerStateClass was set on the generated-class CDO via Python -> PIE still used the engine PlayerState (shop tool rows empty, purchases went nowhere). Set class defaults with `BS.set_property(bp, ...)` + save. Gotchas: `EnumStructService.create_struct` prefixes F unless the name starts with F; use `BlueprintFunctionLibraryFactory` for function libraries (BlueprintFactory pops a modal); never run build scripts during PIE (bpkit now refuses). Build order: 00_*, 01..04, 05, 05b, 06.
 
 ## 2026-11-03 — G1: gondola ride (lift + board/leave) — DONE (user-tested)
 - `BP_Gondola` (front face, open side to the glass): floor, low walls, console with UP/DOWN buttons, shop screen (placeholder). `BP_RoofRail` is attached to it and the hooks to the rail, so the whole ring + everyone's trolley rides with the gondola.

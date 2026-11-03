@@ -338,6 +338,7 @@ wadd("Button", "Btn_Close", "List", True)
 wadd("TextBlock", "BtnTxt_Close", "Btn_Close")
 WS.set_property(shop, "BtnTxt_Close", "Text", "Close")
 WS.set_property(shop, "Btn_Close", "Padding", "(Left=0,Top=18,Right=0,Bottom=0)")
+BS.set_property(shop, "bIsFocusable", "True")   # UIOnly input mode focuses it
 print("shop widget", compile_bp(shop)); EAL.save_asset(shop)
 
 # gondola speed upgrade (team-wide): LiftSpeed = tuned base x level multiplier; server calls it on purchase

@@ -5,11 +5,12 @@ BPD = "/Game/WindowCleaning/Blueprints"
 gm = f"{BPD}/BP_CleanerGameMode"
 ensure_bp(gm, unreal.GameModeBase)
 compile_bp(gm)
-gm_cdo = unreal.get_default_object(unreal.load_class(None, f"{gm}.BP_CleanerGameMode_C"))
-gm_cdo.set_editor_property("default_pawn_class", unreal.load_class(None, f"{BPD}/BP_CleanerCharacter.BP_CleanerCharacter_C"))
-gm_cdo.set_editor_property("player_state_class", unreal.load_class(None, f"{BPD}/BP_CleanerPlayerState.BP_CleanerPlayerState_C"))
-gm_cdo.set_editor_property("game_state_class", unreal.load_class(None, f"{BPD}/BP_CleaningGameState.BP_CleaningGameState_C"))
-EAL.save_asset(gm)
+# write class defaults through the Blueprint (a raw CDO edit is lost on recompile and is not saved)
+for prop, cls in [("DefaultPawnClass", "BP_CleanerCharacter"), ("GameStateClass", "BP_CleaningGameState"),
+                  ("PlayerStateClass", "BP_CleanerPlayerState")]:
+    assert BS.set_property(gm, prop, f"{BPD}/{cls}.{cls}_C"), prop
+compile_bp(gm)
+EAL.save_asset(gm, False)
 
 # ------------------------------------------------------------------ Level
 MAP = "/Game/WindowCleaning/Maps/L_P0_Facade"
