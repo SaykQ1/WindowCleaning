@@ -58,4 +58,24 @@ for name, stamp in todo[:BATCH]:
     EAL.delete_directory(tmp)            # the importer's auto-made glTF materials and empty folders
     print("imported", name, len(mats), "slots")
 EAL.delete_directory(f"{DST}/_import")
+
+# collision: the importer gives each tile ONE convex hull around everything (the land tile's hull spans 300 km), so every
+# PlayerStart is "encroached" and pawns fail to spawn. City tiles use their real triangles instead (complex as simple).
+SMES = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+fixed = 0
+for name in manifest:
+    path = f"{DST}/{name}"
+    if not EAL.does_asset_exist(path):
+        continue
+    sm = unreal.load_asset(path)
+    bs = sm.get_editor_property("body_setup")
+    if SMES.get_convex_collision_count(sm) == 0 and SMES.get_simple_collision_count(sm) == 0 and \
+            bs.get_editor_property("collision_trace_flag") == unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE:
+        continue
+    SMES.remove_collisions(sm)
+    bs = sm.get_editor_property("body_setup")
+    bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+    EAL.save_asset(path)
+    fixed += 1
+print("collision fixed", fixed)
 print("remaining", max(0, len(todo) - BATCH))
