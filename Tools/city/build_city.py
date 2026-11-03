@@ -822,3 +822,4 @@ import build_cars  # noqa: E402,F401  (car meshes for BP_Traffic, adds "props" t
 import build_tower_frame  # noqa: E402,F401  (columns + beams of our tower)
 import build_entrance  # noqa: E402,F401  (grand street entrance of our tower)
 import build_gondola  # noqa: E402,F401  (BMU cradle body for BP_Gondola)
+import build_rig  # noqa: E402,F401  (roof rail, trolley hooks, bosun chair)

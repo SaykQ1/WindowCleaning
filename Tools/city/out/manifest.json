@@ -141,14 +141,18 @@
   "SM_NYC_p5_p3"
  ],
  "props": [
+  "SM_BosunChair",
   "SM_Bus",
   "SM_Car",
   "SM_GondolaBody",
+  "SM_RailCorner",
+  "SM_RailStraight",
   "SM_Suv",
   "SM_Taxi",
   "SM_TowerEntranceGrand",
   "SM_TowerFrame_Base",
   "SM_TowerFrame_Seg",
+  "SM_TrolleyHook",
   "SM_Van"
  ],
  "vehicles": {

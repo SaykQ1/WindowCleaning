@@ -16,8 +16,11 @@ Layout (all numbers below are what the Blueprint relies on):
                 bezel front x = -85, dark recess back at x = -90 (screen component goes at x ~ -88 facing +X).
   name plate    exterior of the outer wall: cream panel x -103..-100.2, y -118..118, z 42..90 (text at x ~ -103.5, yaw 180).
   suspension    two orange masts at y = +-215 (x -104..-86) up to z 206, top arms to x 50 (z 190..206), hoist housings
-                x 8..50, z 190..238 with amber beacons, wire ropes from z 238 to 400 at (x 29, y +-215), safety ropes at
-                (x -95, y +-215), work lights pointing +X ending at x 65 (z 191..205).
+                x 8..50, z 190..238 with amber beacons, wire ropes from z 241 to 382 at (x 29, y +-215), safety ropes at
+                (x -95, y +-215), work lights pointing +X ending at x 65 (z 191..205). All four ropes enter sheave
+                blocks under an orange spreader yoke (frame x -102..36, y -222..222, z 390..410, lifting eye to z 432);
+                nothing above the yoke.
+  +X corners    chunky 10x10 posts at (x 90..100, y +-240..250, z 60..112) frame the open boarding edge.
   under floor   chassis rails/cross members z -40..-25, pump box z -58..-25 (x -40..40), lockers z -55..-25 (x <= -60),
                 four rubber bumper rollers on arms reaching x 136 at z -38..-18.
 Self-check at the end: nothing inside the open walkway volume (x 90..200, y -230..230, z 0..190), nothing above 3 cm on
@@ -165,12 +168,14 @@ for s in (-1, 1):
     box(TEAL, -100, s * 240, 0, 100, s * 250, 60, "wall_side")
     box(CREAM, -100, s * 238, 58, 100, s * 252, 62, "wall_cap")
     box(ORANGE, -100, s * 250, 14, 100, s * 251, 26, "wall_band")
-    for x in (-95, -30, 35, 95):
+    for x in (-95, -30, 35):
         cyl(DARK, "z", x, yw, 3.5, 60, 106, 10, "post")
-    cyl(ORANGE, "x", yw, 84, 2.5, -97, 100, 10, "midrail")
-    cyl(CREAM, "x", yw, 106, 4, -100, 100, 10, "handrail")
+    box(DARK, 90, s * 240, 60, 100, s * 250, 110, "corner_post")         # chunky 10x10 post framing the boarding gap
+    box(CREAM, 89, s * 239, 108, 101, s * 251, 112, "corner_post")
+    box(ORANGE, 89.4, s * 239.4, 64, 100.6, s * 250.6, 74, "corner_post")
+    cyl(ORANGE, "x", yw, 84, 2.5, -97, 92, 10, "midrail")
+    cyl(CREAM, "x", yw, 106, 4, -100, 92, 10, "handrail")
     sphere(CREAM, -95, yw, 106, 5, label="rail_knob")
-    sphere(CREAM, 100, yw, 106, 5.5, label="rail_knob")
     cyl(RUBBER, "z", -98, s * 248, 6, -24, 100, 10, "corner_bumper")
 
 # name plate on the outer wall (lettering = text component)
@@ -197,14 +202,24 @@ for s in (-1, 1):
     box(YELLOW, 8, ym - 12.6, 226, 50, ym + 12.6, 232, "hoist_stripe")
     cyl(DARK, "z", 29, ym, 5, 238, 241, 10, "beacon_base")
     sphere(AMBER, 29, ym, 247, 7, label="beacon")
-    cyl(STEEL, "z", 29, ym, 1.8, 241, 400, 8, "wire_rope")
+    cyl(STEEL, "z", 29, ym, 1.8, 241, 382, 8, "wire_rope")
     box(DARK, -100, ym - 5, 206, -90, ym + 5, 214, "rope_bracket")
-    cyl(STEEL, "z", -95, ym, 1.5, 214, 400, 8, "safety_rope")
+    cyl(STEEL, "z", -95, ym, 1.5, 214, 382, 8, "safety_rope")
+    for x in (29, -95):                                                   # sheave blocks where the ropes enter the yoke
+        box(DARK, x - 7, ym - 9, 380, x + 7, ym + 9, 392, "yoke_sheave")
+        cyl(CREAM, "y", x, 386, 4.5, ym - 10, ym + 10, 10, "yoke_sheave")
     cyl(LAMP, "x", ym, 198, 7, 50, 64, 10, "work_light")
     cyl(LENS, "x", ym, 198, 5.5, 64, 65, 10, "work_light_lens")
     cyl(CREAM, "z", -83, ym, 2, 112, 150, 8, "grab_handle")
     for z in (114, 148):
         box(CREAM, -86, ym - 2, z - 2, -83, ym + 2, z + 2, "grab_handle")
+# spreader yoke: rectangular orange frame the four ropes hang from (nothing above it)
+for x0, x1, y0, y1 in ((-102, -88, -222, 222), (22, 36, -222, 222), (-102, 36, -222, -208), (-102, 36, 208, 222)):
+    box(ORANGE, x0, y0, 390, x1, y1, 410, "yoke")
+for x in (-95, 29):
+    box(YELLOW, x - 7.6, -222.6, 396, x + 7.6, 222.6, 404, "yoke_band")  # yellow bands along the long beams
+box(CREAM, -40, -12, 408, -26, 12, 414, "yoke_eye")                     # lifting lug on top
+ring(CREAM, "y", -33, 422, 5, 10, -3, 3, 12, "yoke_eye")
 cyl(ORANGE, "y", -95, 200, 3.5, -207, 207, 10, "cross_tube")
 cyl(WATER, "z", -104.5, -75, 3, -40, 50, 8, "water_pipe")                # pump line up the outer face
 box(ORANGE, -107, -78, 48, -102, -72, 56, "pipe_elbow")
