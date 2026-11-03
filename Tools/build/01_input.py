@@ -2,7 +2,8 @@ import unreal
 IS = unreal.InputService
 EAL = unreal.EditorAssetLibrary
 D = "/Game/WindowCleaning/Input"
-acts = {"IA_Move": "Axis2D", "IA_Push": "Boolean", "IA_Look": "Axis2D", "IA_Clean": "Boolean", "IA_Interact": "Boolean"}
+acts = {"IA_Move": "Axis2D", "IA_Push": "Boolean", "IA_Look": "Axis2D", "IA_Clean": "Boolean", "IA_Interact": "Boolean",
+        "IA_Lift": "Axis1D", "IA_Leave": "Boolean"}
 for n, t in acts.items():
     p = f"{D}/{n}"
     if not EAL.does_asset_exist(p):
@@ -27,7 +28,11 @@ add("IA_Move", "A", ["Negate"])                 # X- = left
 add("IA_Push", "SpaceBar")
 add("IA_Look", "Mouse2D")                       # mouse = camera look
 add("IA_Clean", "LeftMouseButton")              # hold to scrub where the crosshair hits the glass
-add("IA_Interact", "E")                         # board/leave gondola, hold lift buttons, use screen
+add("IA_Interact", "E")                         # board the gondola, use the shop screen
+add("IA_Lift", "R")                             # hold: gondola up (while on it)
+add("IA_Lift", "F", ["Negate"])                 # hold: gondola down
+add("IA_Leave", "E")                            # hold 1 s on the gondola: step off (rope / street)
+assert IS.add_trigger(ctx, len(IS.get_mappings(ctx)) - 1, "Hold", '{"HoldTimeThreshold": 1.0, "bIsOneShot": true}'), "leave hold trigger"
 for i, m in enumerate(IS.get_mappings(ctx)):
     print(i, m.action_name, m.key_name, [x.type_name for x in IS.get_modifiers(ctx, i)])
 for p in [f"{D}/{n}" for n in acts] + [ctx]:

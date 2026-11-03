@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-11-03 — C2: gondola controls + tool rest pose — BUILT (developer to test)
+- Lift: `IA_Lift` (R = up, F = down, Axis1D) held anywhere on the gondola -> ServerLift (same hold counting); the panel buttons no longer react to E (labels now "R: UP" / "F: DOWN").
+- Leaving: `IA_Leave` = E with a 1 s Hold trigger (rope when raised, street when parked, hint in between); a short E on the gondola only shows "R / F: gondola up / down  Hold E: leave". Shop screen still opens with E.
+- Tool: rests at the lower right of the view (`ToolRestRight` 26 / `ToolRestDown` 22 cm, DA_Tuning) and only goes onto the glass while LMB is held; eased (VInterp 28) instead of snapping.
+- Gondola art: a Fable worker is designing `SM_GondolaBody` (Tools/city/build_gondola.py); will be attached to BP_Gondola when approved.
+
 ## 2026-11-03 — G4: whole-tower glass, streamed around the gondola — BUILT, NOT RUN (compiles; developer to test in PIE)
 - 16,896 panes (704 rows x 6 cols x 4 faces) now cover the 1.9 km tower. `04b_glass.py` -> `BP_GlassManager` (placed by 06_level with the facade layout; server only): every 0.5 s it keeps panel actors for rows from 62 m below the rope rail (max rope) to 4 rows above it (+2 rows hysteresis), spawning `BP_GlassPanel` (now `PanelIndex`, always relevant) and destroying rows that leave.
 - Touched panes are saved on despawn: CleanBytes copied into a flat byte pool (`SaveIndex` / `SaveDone` / `SavePool`), restored + `SyncFromServer` on respawn, so cleaned glass stays clean when you come back.

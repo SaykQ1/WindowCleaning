@@ -64,7 +64,7 @@ for name, loc, scale in PARTS:
     BS.set_component_property(gd, name, "StaticMesh", CUBE)
     BS.set_component_property(gd, name, "RelativeLocation", loc)
     BS.set_component_property(gd, name, "RelativeScale3D", scale)
-for name, loc, text in [("LabelUp", "(X=-41,Y=130,Z=115)", "UP"), ("LabelDown", "(X=-41,Y=170,Z=115)", "DOWN"),
+for name, loc, text in [("LabelUp", "(X=-41,Y=130,Z=115)", "R: UP"), ("LabelDown", "(X=-41,Y=170,Z=115)", "F: DOWN"),
                         ("LabelScreen", "(X=-85,Y=-140,Z=130)", "SHOP  (E)")]:
     if not BS.component_exists(gd, name):
         BS.add_component(gd, "TextRenderComponent", name, "Root")

@@ -71,6 +71,7 @@ for n, t, d, e in [
     ("LookPitchLimit", "float", "80.0", True),
     ("ArmReach", "float", "220.0", True),        # cm from camera; how far the crosshair can place the sponge
     ("ToolIdleDist", "float", "55.0", True),     # sponge held in front of the camera when not on glass
+    ("ToolRestRight", "float", "26.0", True), ("ToolRestDown", "float", "22.0", True),   # rest pose: lower right of the view
     ("ToolHover", "float", "10.0", True),        # sponge gap to glass while LMB is up
     ("bCleaning", "bool", "false", False),
     ("S_HookRef", "BP_RopeAnchor", "", False), ("S_HookIdx", "int", "0", False),
@@ -939,9 +940,7 @@ def is_part(part):
     return g.branch(R(g.call(KML, "EqualEqual_ObjectObject", A=(hit, "HitComponent"), B=(m, part))))
 
 
-bUp, bDown, bScr = is_part("BtnUp"), is_part("BtnDown"), is_part("Screen")
-up1, up2 = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=1), g.set("LocalHold", 1)
-dn1, dn2 = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=-1), g.set("LocalHold", -1)
+bScr = is_part("Screen")
 shop = g.key("FUNC BP_CleanerCharacter_C::OpenShop")
 bOn = g.branch(R(g.get("bOnGondola"), "bOnGondola"))
 leave = g.key("FUNC BP_CleanerCharacter_C::DoUnboard")
@@ -950,28 +949,38 @@ near = g.branch(R(g.call(KML, "Less_DoubleDouble", A=R(g.call(KML, "Vector_Dista
                      V2=R(g.call("SceneComponent", "K2_GetComponentLocation", target=(bpnt, "BoardPoint"))))), B=R(g.get("BoardDistance"), "BoardDistance"))))
 board = g.key("FUNC BP_CleanerCharacter_C::DoBoard")
 g.exec_((iai, "Started"), ens, (okg, "execute"))
-g.exec_((okg, "then"), tr, (bUp, "execute"))
-g.exec_((bUp, "then"), up1, up2)
-g.exec_((bUp, "else"), (bDown, "execute"))
-g.exec_((bDown, "then"), dn1, dn2)
-g.exec_((bDown, "else"), (bScr, "execute"))
+g.exec_((okg, "then"), tr, (bScr, "execute"))
 g.exec_((bScr, "then"), shop)
 g.exec_((bScr, "else"), (bOn, "execute"))
+g.exec_((bOn, "then"), g.key("FUNC BP_CleanerCharacter_C::Notify", Msg="R / F: gondola up / down     Hold E: leave the gondola"))
+# leaving = IA_Leave (E held 1 s, Hold trigger): rope when raised, street when parked, hint in between
+ial = g.input_action(f"{IN}/IA_Leave.IA_Leave")
+onG = g.branch(R(g.call(KML, "BooleanAND", A=R(g.get("bOnGondola"), "bOnGondola"), B=R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))))))
+g.exec_((ial, "Triggered"), g.key(EG), (onG, "execute"))
 lz = g.node("member_get", {"member": "LiftZ", "class": GDC}, {"self": R(g.get("Gondola"), "Gondola")}, "mg")
 high = g.branch(R(g.call(KML, "GreaterEqual_DoubleDouble", A=(lz, "LiftZ"), B=R(g.get("RopeMinHeight"), "RopeMinHeight"))))
 street = g.branch(R(g.call(KML, "Less_DoubleDouble", A=(lz, "LiftZ"), B=100.0)))   # parked at the entrance
 toStreet = g.key("FUNC BP_CleanerCharacter_C::DoStepOff", bPlaceOutside="true")
 hint = g.key("FUNC BP_CleanerCharacter_C::Notify", Msg="Raise the gondola higher to step onto the rope")
-g.exec_((bOn, "then"), (high, "execute"))
+g.exec_((onG, "then"), (high, "execute"))
 g.exec_((high, "then"), leave)
 g.exec_((high, "else"), (street, "execute"))
 g.exec_((street, "then"), toStreet)
 g.exec_((street, "else"), hint)
 g.exec_((bOn, "else"), (near, "execute"))
 g.exec_((near, "then"), board)
+# lift: IA_Lift (R +1 / F -1) held anywhere on the gondola; the server counts holds per player (ServerLift)
+ilf = g.input_action(f"{IN}/IA_Lift.IA_Lift")
+want = g.call(KML, "SelectInt", B=0, bPickA=R(g.get("bOnGondola"), "bOnGondola"),
+              A=R(g.call(KML, "Round", A=(ilf, "ActionValue"))))
+chg = g.branch(R(g.call(KML, "NotEqual_IntInt", A=R(want), B=R(g.get("LocalHold"), "LocalHold"))))
+sendL = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=R(want))
+setL = g.set("LocalHold", R(want))
+g.exec_((ilf, "Triggered"), (chg, "execute"))
+g.exec_((chg, "then"), sendL, setL)
 held = g.branch(R(g.call(KML, "NotEqual_IntInt", A=R(g.get("LocalHold"), "LocalHold"), B=0)))
 rel1, rel2 = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=0), g.set("LocalHold", 0)
-g.exec_((iai, "Completed"), (held, "execute"))
+g.exec_((ilf, "Completed"), (held, "execute"))
 g.exec_((held, "then"), rel1, rel2)
 # EndPlay (server): let go of the lift button
 ep_ok = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call("Actor", "HasAuthority")),
@@ -1096,7 +1105,15 @@ cast = g.node("cast", {"target_class": "BP_GlassPanel"}, {"Object": (hit, "HitAc
 panel = (cast, "AsBP Glass Panel")
 lift = g.call(KML, "SelectFloat", A=3.0, B=R(g.get("ToolHover"), "ToolHover"), bPickA=R(g.get("bCleaning"), "bCleaning"))
 onloc = g.call(KML, "Add_VectorVector", A=(hit, "Location"), B=R(g.call(KML, "Multiply_VectorFloat", A=(hit, "Normal"), B=R(lift))))
-sOn = g.set("S_ToolLoc", R(onloc))
+# only pressed onto the glass while scrubbing (LMB); otherwise it rests at the lower right of the view
+rest = g.call(KML, "Add_VectorVector",
+              A=R(g.call(KML, "Add_VectorVector", A=cam, B=R(g.call(KML, "Multiply_VectorFloat", A=cfwd, B=R(g.get("ToolIdleDist"), "ToolIdleDist"))))),
+              B=R(g.call(KML, "Add_VectorVector",
+                         A=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("SceneComponent", "GetRightVector", target=R(g.get("Camera"), "Camera"))),
+                                    B=R(g.get("ToolRestRight"), "ToolRestRight"))),
+                         B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("SceneComponent", "GetUpVector", target=R(g.get("Camera"), "Camera"))),
+                                    B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("ToolRestDown"), "ToolRestDown"), B=-1.0)))))))
+sOn = g.set("S_ToolLoc", R(g.call(KML, "SelectVector", A=R(onloc), B=R(rest), bPickA=R(g.get("bCleaning"), "bCleaning"))))
 moved = g.call(KML, "Vector_Distance", V1=(hit, "Location"), V2=R(g.get("LastToolLoc"), "LastToolLoc"))
 c1 = g.call(KML, "Greater_DoubleDouble", A=R(moved), B=0.3)
 c2 = g.call(KML, "Less_DoubleDouble", A=R(moved), B=150.0)   # bigger jumps = teleport/panel switch
@@ -1117,11 +1134,12 @@ rpc = g.call("BP_CleanerCharacter_C", "ServerStroke", Panel=panel, From=R(g.get(
 glassT = g.set("bToolOnGlass", "true")
 sLast = g.set("LastToolLoc", (hit, "Location"))
 # not on glass: hold the sponge in front of the camera
-offloc = g.call(KML, "Add_VectorVector", A=cam, B=R(g.call(KML, "Multiply_VectorFloat", A=cfwd, B=R(g.get("ToolIdleDist"), "ToolIdleDist"))))
-sOff = g.set("S_ToolLoc", R(offloc))
+sOff = g.set("S_ToolLoc", R(rest))
 glassF = g.set("bToolOnGlass", "false")
-place = g.call("SceneComponent", "K2_SetWorldLocation", target=R(g.get("Tool"), "Tool"), NewLocation=R(g.get("S_ToolLoc"), "S_ToolLoc"),
-               bSweep="false", bTeleport="true")
+toolc = lambda: R(g.get("Tool"), "Tool")
+place = g.call("SceneComponent", "K2_SetWorldLocation", target=toolc(), bSweep="false", bTeleport="true",
+               NewLocation=R(g.call(KML, "VInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())),
+                                    Target=R(g.get("S_ToolLoc"), "S_ToolLoc"), DeltaTime=(entry, "DeltaTime"), InterpSpeed=28.0)))
 g.exec_((entry, "then"), trace, (cast, "execute"))
 g.exec_((cast, "then"), sOn, (stroke, "execute"))
 g.exec_((stroke, "then"), (auth, "execute"))
