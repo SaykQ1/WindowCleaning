@@ -1,10 +1,14 @@
 # Progress
 
-## 2026-11-03 — Where we stopped (developer near usage limit)
-- Untested by the developer: G4 whole-tower glass streaming, C2 controls (R/F lift, hold E leave, tool rest pose), gondola art, rope rig (hook colours/numbers, chair, rope ends), city variety + landscape.
-- Agent team (Fable): LEAD reviews; Worker A (buildings, task A2: 1-1.5 km feather, colour balance, undersides, landmark PROPOSAL for the developer), Worker B (landscape, task B2: fixes + scaffolding, construction site, steam stacks, ramps, Bryant carousel), Worker C (gondola/rig, task C3: hand tool meshes; planned C4: cleaner body). Their work lives on worktree branches `worktree-agent-*` until merged; merge -> `python Tools/city/build_city.py` -> 02b -> 02c (until remaining 0) -> 06_level -> screenshots -> lead review.
-- Lead's open integration note: an idle hook looked edge-on in rig_3.
+## 2026-11-03 — Where we stopped (agents stopped at the usage limit)
+**Untested by the developer** (test these first): G4 whole-tower glass streaming (panes appear as the gondola rises, cleaned panes kept when you come back), C2 controls (R/F lift anywhere on the gondola, hold E 1 s to leave, tool rests lower right), gondola art, rope rig (rail arcs, coloured + numbered trolley hooks, bosun chair, rope trolley->chair), city variety + landscape.
 
+**Agent team (Fable 5.1)** — LEAD reviews/approves, workers never touch the editor; main agent merges, runs `python Tools/city/build_city.py` -> 02b_environment -> 02c_city (until "remaining 0") -> 06_level, screenshots to the lead.
+- Worker C (gondola/rig): C3 hand tools DONE and merged to master (`Tools/city/build_tools.py`, 6 meshes SM_Tool_*, origin = glass contact point, BP scale = Radius / nominal 12/15/25/25/30) but NOT yet imported/wired into BP_CleanerCharacter (`Tool` component + ApplyLoadout; brush disc rotates about local X). Next after review: C4 cleaner body (coveralls, helmet, harness).
+- Worker A (buildings): task A2 (1-1.5 km feather, colour balance <= 15 % pale, cantilever undersides, landmark PROPOSAL text for the developer) — stopped mid-way; WIP committed on branch `worktree-agent-ac5c87d4983475bd7` (unreviewed, do not merge blindly; resume the agent or redo).
+- Worker B (landscape): task B2 (fixes + scaffolding sheds, construction site, steam stacks, manholes, curb ramps, Bryant carousel/library steps) — stopped mid-way; WIP on `worktree-agent-a4b359d1e3dca42e8` (it was merging master when stopped).
+- Lead's open notes: an idle hook looked edge-on (rig_3); confirm in PIE that the parked gondola footprint is free of landscape pieces and PlayerStarts spawn; pale facades near clipping -> maybe exposure bias -0.5 after A2.
+- No git remote is configured (nothing pushed).
 
 ## 2026-11-03 — A4: city variety + landscape (Fable workers) — BUILT (AI checked editor views; lead review pending)
 - Worker A `Tools/city/buildings.py` (+56 palette slots): every lot within 1 km gets its own seeded look — setback / podium / prism / ribbon / fin / twin+skybridge / terraced / piloti towers, five mid-rise types, 14 crown types, bases, cornices, balconies, bands, billboards, roof gardens. Layout outside 1 km byte-identical.
