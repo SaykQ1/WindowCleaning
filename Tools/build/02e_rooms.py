@@ -11,7 +11,7 @@ if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
 SRC = r"C:/Dev/Unreal/WindowCleaning/Tools/city/out/rooms"
 D = "/Game/WindowCleaning/Interiors"
-ROOMS = ["Office", "Meeting", "Living", "Bedroom", "Bathroom", "Kitchen"]
+ROOMS = sorted(f[8:-4] for f in os.listdir(SRC) if f.startswith("SM_Room_") and f.endswith(".glb"))   # every room built by build_rooms.py
 CAP_Z = -50000.0
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 temp = [a for a in eas.get_all_level_actors() if a.get_actor_label().startswith("RoomBake_")]
@@ -83,8 +83,8 @@ if not temp:
             unreal.AssetToolsHelpers.get_asset_tools().create_asset(f"RT_Room_{name}", D, unreal.TextureRenderTargetCube,
                                                                     unreal.TextureRenderTargetCubeFactoryNew())
         rt = unreal.load_asset(rtp)
-        rt.set_editor_property("size_x", 512)
-        rt.set_editor_property("hdr", True)
+        rt.set_editor_property("size_x", 256)          # toon rooms: 8-bit, 256 px per face is plenty behind a pane
+        rt.set_editor_property("hdr", False)
         cap = eas.spawn_actor_from_class(unreal.SceneCaptureCube, loc)
         cap.set_actor_label(f"RoomBake_Cap_{name}")
         c = cap.get_component_by_class(unreal.SceneCaptureComponentCube)
@@ -112,6 +112,14 @@ else:
         out = unreal.RenderingLibrary.render_target_create_static_texture_cube_editor_only(rt, tc)
         EAL.save_asset(tc)
         print("baked", name, out is not None)
+    # one TextureCubeArray with every room (a single sampler in the glass shader, any number of rooms)
+    tca = f"{D}/TCA_Rooms"
+    if EAL.does_asset_exist(tca):
+        EAL.delete_asset(tca)
+    arr = unreal.AssetToolsHelpers.get_asset_tools().create_asset("TCA_Rooms", D, unreal.TextureCubeArray, unreal.TextureCubeArrayFactory())
+    arr.set_editor_property("source_textures", [unreal.load_asset(f"{D}/TC_Room_{n}") for n in ROOMS])
+    EAL.save_asset(tca)
+    print("baked array", len(ROOMS), arr.blueprint_get_built_texture_size())
     for a in temp:
         eas.destroy_actor(a)
     print("rooms baked, temp actors removed")

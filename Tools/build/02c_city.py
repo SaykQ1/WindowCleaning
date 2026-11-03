@@ -16,6 +16,7 @@ SLOTS = {"Brick": "MI_Brick", "BrickDark": "MI_BrickDark", "Brownstone": "MI_Bro
          "Deco": "MI_Deco", "GlassDark": "MI_GlassDark", "GlassBlue": "MI_GlassBlue", "GlassSteel": "MI_GlassSteel",
          "Concrete": "MI_City_Concrete", "Roof": "M_Roof", "Sidewalk": "M_Sidewalk", "Street": "M_Street", "Grass": "M_Grass",
          "Trees": "M_Trees", "TreesLight": "M_TreesLight", "Bark": "M_Bark", "WoodTank": "M_WoodTank", "Metal": "M_Metal", "Water": "M_Water", "Land": "M_DistantCity"}
+SLOTS.update({"Pier": "M_TowerPier", "Beam": "M_TowerBeam"})
 SLOTS.update({n: "M_" + n for n in ("CarBody", "CarGlass", "CarTire", "CarHeadlight", "CarTaillight", "TaxiBody", "TaxiSign")})
 SLOTS.update({n: "M_" + n for n in ("Paint", "Awning1", "Awning2", "Awning3", "Awning4", "Sign", "SignalBody", "Hydrant",
                                    "BinGreen", "SubwayGreen", "SubwayStairs", "GlobeLight", "LampHead")})
@@ -60,7 +61,9 @@ for name, stamp in todo[:BATCH]:
     for i, sl in enumerate(mats):
         slot = str(sl.material_slot_name)
         assert slot in SLOTS, f"{name}: unknown material slot {slot}"
-        sm.set_material(i, unreal.load_asset(f"{MATD}/{SLOTS[slot]}"))
+        mobj = unreal.load_asset(f"{MATD}/{SLOTS[slot]}")
+        assert mobj, f"{name}: material {SLOTS[slot]} missing - run 02b_environment first"
+        sm.set_material(i, mobj)
     ns = sm.get_editor_property("nanite_settings")
     ns.enabled = name not in PROPS              # small instanced cars: classic meshes (per-instance colour data)
     sm.set_editor_property("nanite_settings", ns)

@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-03 — D5: tower columns + beams, 18 room types — BUILT (AI checked editor views; developer to test)
+- `Tools/city/build_tower_frame.py`: corner piers, columns every 2nd bay, beams every 2nd floor, all exactly one pane-joint wide (20 cm) and 30 cm proud, so no cleanable glass is hidden and ropes (rail 40 cm, players ~70 cm out) stay clear. Two 97.2 m segment meshes (base / repeat) stacked up the shaft by 06_level (`TowerFrame_00..`), `M_TowerPier` / `M_TowerBeam`.
+- Rooms: 18 types now (+ executive office, reception, cafeteria, server room, kids room, dining, gym, library, laundry, music room with grand piano, game room with pool table + arcades, renovation). 02e bakes 256 px 8-bit cubemaps and packs them into one `TCA_Rooms` TextureCubeArray (one sampler, any number of rooms); the shader picks a slice per room + mirror + slight tint + lights off.
+- 02c asserts slot materials exist (frame first imported before its materials -> default checker).
+
 ## 2026-11-03 — D4: pre-rendered room cubemaps behind OUR tower's windows — BUILT (AI checked editor views; developer to test)
 - Developer: interiors only on the tower we clean, and much more detailed (office, home, bathroom...).
 - `Tools/city/build_rooms.py` builds 6 vertex-coloured toon rooms (open office, meeting room, living room, bedroom, bathroom with tiles, kitchen) in a 320 x 320 x 270 cm room space; `02e_rooms.py` imports them (unlit materials with baked toon shading), captures each from its centre with a SceneCaptureCube (show-only list, no fog/post) and bakes static `TC_Room_*` cubemaps (run twice: capture, then bake).

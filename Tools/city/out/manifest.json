@@ -142,6 +142,8 @@
  ],
  "props": [
   "SM_Car",
-  "SM_Taxi"
+  "SM_Taxi",
+  "SM_TowerFrame_Base",
+  "SM_TowerFrame_Seg"
  ]
 }

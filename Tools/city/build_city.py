@@ -809,3 +809,4 @@ for f in os.listdir(OUT):                         # stale tiles from an older la
 json.dump(manifest, open(os.path.join(OUT, "manifest.json"), "w"), indent=1)
 print("tiles", len(manifest["tiles"]), "triangles", total)
 import build_cars  # noqa: E402,F401  (car meshes for BP_Traffic, adds "props" to the manifest)
+import build_tower_frame  # noqa: E402,F401  (columns + beams of our tower)

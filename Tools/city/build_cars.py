@@ -42,6 +42,6 @@ car("CarBody").write_glb(os.path.join(OUT, "SM_Car.glb"))
 car("TaxiBody", taxi=True).write_glb(os.path.join(OUT, "SM_Taxi.glb"))
 mf = os.path.join(OUT, "manifest.json")
 d = json.load(open(mf))
-d["props"] = ["SM_Car", "SM_Taxi"]
+d["props"] = sorted(set(d.get("props", [])) | {"SM_Car", "SM_Taxi"})
 json.dump(d, open(mf, "w"), indent=1)
 print("cars ok")

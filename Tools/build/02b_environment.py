@@ -410,6 +410,8 @@ def car_body():
 
 
 NYC["CarBody"] = car_body()
+NYC["Pier"] = flat_material("M_TowerPier", (0.86, 0.82, 0.74), 0.8)     # our tower: columns + beams
+NYC["Beam"] = flat_material("M_TowerBeam", (0.78, 0.74, 0.68), 0.8)
 
 for _g, _ph in (("A", 0.0), ("S", 0.5)):
     for _l, _rgb in (("Red", (1.0, 0.08, 0.05)), ("Yel", (1.0, 0.75, 0.05)), ("Grn", (0.1, 1.0, 0.35))):

@@ -89,6 +89,16 @@ while z0 < top:
     h = min(SEG, top - z0)
     box(f"Tower_{int(z0 // SEG):02d}", (W / 2, 0, z0 + h / 2), (W, W, h), mat=f"{ENV}/Materials/MI_TowerShaft")
     z0 += h
+# exposed structure (Tools/city/build_tower_frame.py): corner piers, columns every 2nd bay, beams every 2nd floor,
+# in 97.2 m segments up the whole shaft (the last one squeezed to end at the roof)
+FSEG = 9720.0
+z0, k = 0.0, 0
+while z0 < top - 1:
+    h = min(FSEG, top - z0)
+    fr = mesh_actor(f"TowerFrame_{k:02d}", f"{ENV}/City/{'SM_TowerFrame_Base' if k == 0 else 'SM_TowerFrame_Seg'}", (0, 0, z0))
+    fr.set_actor_scale3d(unreal.Vector(1, 1, h / FSEG))
+    z0 += h
+    k += 1
 
 
 def mesh_actor(label, mesh, loc, yaw=0.0, folder="P0/Building", mat=None):
