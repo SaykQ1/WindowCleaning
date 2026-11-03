@@ -40,6 +40,7 @@ def box(label, loc, size, folder="P0/Building", mat=None):
         c.set_material(0, unreal.load_asset(mat))
     return a
 
+import math
 # lighting / sky (above the clouds)
 sun = spawn(unreal.DirectionalLight, (0, 0, 30000), (0, -35, -30), "P0/Sky", "Sun")  # light travels toward +X, onto the facade
 sun.light_component.set_editor_property("atmosphere_sun_light", True)
@@ -59,12 +60,24 @@ sky.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
 sky.light_component.set_editor_property("intensity", 1.0)   # stronger fill washed out every shadow (stylized needs sun/shade contrast)
 sky.light_component.set_editor_property("lower_hemisphere_is_black", False)
 sky.light_component.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.28, 0.34, 0.45, 1.0))
-clouds = spawn(unreal.VolumetricCloud, (0, 0, 0), folder="P0/Sky", label="Clouds")
-cc = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
-cc.set_editor_property("layer_bottom_altitude", 0.6)   # km: cloud deck 0.6-1.6 km, the roof (1.9 km) pierces it
-cc.set_editor_property("layer_height", 1.0)            # M_Clouds clears a bubble around the camera, so the facade stays visible inside
-cc.set_editor_property("sky_light_cloud_bottom_occlusion", 0.0)   # bright cloud undersides from the street
-cc.set_editor_property("material", unreal.load_asset("/Game/WindowCleaning/Environment/Materials/MI_Clouds"))
+# stylized toon cloud deck (L2): ~1500 puffy clusters (BP_CloudField, M_ToonCloud) between 0.7 and 1.5 km, the roof
+# (1.9 km) pierces it; clusters further out are bigger so the deck closes up towards the horizon. Seeded = identical
+# on every machine. Puffs dither away within 30-120 m of the camera (MPC_Stylize CloudNear / CloudFar).
+import random as _rnd
+_cr = _rnd.Random(7)
+cloud_field = spawn(unreal.load_class(None, "/Game/WindowCleaning/Blueprints/BP_CloudField.BP_CloudField_C"), (0, 0, 0),
+                    folder="P0/Sky", label="CloudField")
+_isms = sorted(cloud_field.get_components_by_class(unreal.InstancedStaticMeshComponent), key=lambda c: c.get_name())
+assert len(_isms) == 6, "BP_CloudField ISMs (run 05d_clouds)"
+for _c in _isms:
+    _c.clear_instances()
+for _k in range(1500):
+    _r = 2500000.0 * math.sqrt(_cr.random())
+    _a = _cr.uniform(0, 2 * math.pi)
+    _s = _cr.uniform(0.7, 1.5) * (1.0 + _r / 800000.0)
+    _t = unreal.Transform(unreal.Vector(math.cos(_a) * _r, math.sin(_a) * _r, _cr.uniform(70000, 130000)),
+                          unreal.Rotator(0, 0, _cr.uniform(0, 360)), unreal.Vector(_s, _s, _s * _cr.uniform(0.8, 1.1)))
+    _isms[_k % 6].add_instance(_t, True)
 fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), folder="P0/Sky", label="Fog")
 fog.component.set_editor_property("fog_density", 0.003)         # light haze only: crisp, saturated city
 fog.component.set_editor_property("fog_height_falloff", 0.35)

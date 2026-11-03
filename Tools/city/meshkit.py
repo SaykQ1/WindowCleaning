@@ -89,17 +89,27 @@ class Mesh:
                 self.tri(top, (cx + rt * pts[0][0], cy + rt * pts[0][1], z1), (cx + rt * pts[k][0], cy + rt * pts[k][1], z1),
                          (cx + rt * pts[k + 1][0], cy + rt * pts[k + 1][1], z1))
 
-    def sphere(self, cx, cy, cz, r, rz, mat):
-        """smooth-shaded ellipsoid (icosphere, 1 subdivision, shared vertices with per-vertex normals)."""
+    def sphere(self, cx, cy, cz, r, rz, mat, fine=False, flat_below=None):
+        """smooth-shaded ellipsoid (icosphere, 1 subdivision - 2 with fine - shared vertices, per-vertex normals).
+        flat_below: z (world) under which the shape is squashed to a flat-ish base (cartoon cloud bottoms)."""
         P, N, U, I = self._g(mat)
         base = len(P) // 3
-        for vx, vy, vz in ICO_V:
+        verts, faces = (ICO2_V, ICO2_F) if fine else (ICO_V, ICO_F)
+        for vx, vy, vz in verts:
+            if flat_below is not None and cz + vz * rz < flat_below:
+                pz = flat_below - (flat_below - (cz + vz * rz)) * 0.15
+                P.extend((cx + vx * r, cy + vy * r, pz))
+                nx, ny, nz = vx / r * 0.4, vy / r * 0.4, -1.0 / rz
+                ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+                N.extend((nx / ln, ny / ln, nz / ln))
+                U.extend((vx * 0.5 + 0.5, vz * 0.5 + 0.5))
+                continue
             P.extend((cx + vx * r, cy + vy * r, cz + vz * rz))
             nx, ny, nz = vx / r, vy / r, vz / rz
             ln = math.sqrt(nx * nx + ny * ny + nz * nz)
             N.extend((nx / ln, ny / ln, nz / ln))
             U.extend((vx * 0.5 + 0.5, vz * 0.5 + 0.5))
-        for a, b, c in ICO_F:
+        for a, b, c in faces:
             I.extend((base + a, base + b, base + c))
         self._sync(mat)
 
@@ -180,7 +190,7 @@ def AXIS(x, y, z, scale=0.01):
     return (x * scale, z * scale, y * scale)   # mirror; Interchange mirrors back -> same UE coords
 
 
-def _icosphere():
+def _icosphere(levels=1):
     t = (1 + 5 ** 0.5) / 2
     v = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
          (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
@@ -197,10 +207,12 @@ def _icosphere():
             v.append(tuple(c / ln for c in p))
             cache[k] = len(v) - 1
         return cache[k]
-    f2 = []
-    for a, b, c in f:
-        ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
-        f2 += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+    f2 = f
+    for _ in range(levels):
+        f, f2 = f2, []
+        for a, b, c in f:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            f2 += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
     out = []
     for a, b, c in f2:                      # orient every face outward: cross(b - a, c - a) . centroid > 0
         A, B, C = v[a], v[b], v[c]
@@ -212,6 +224,7 @@ def _icosphere():
 
 
 ICO_V, ICO_F = _icosphere()
+ICO2_V, ICO2_F = _icosphere(2)    # 320 faces: round silhouettes (clouds)
 FLIP_WINDING = True   # the mirror above flips handedness
 
 

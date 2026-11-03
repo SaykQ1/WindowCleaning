@@ -15,6 +15,11 @@ MPC_PATH = "/Game/WindowCleaning/Environment/Materials/MPC_Stylize"
 STYLE_SCALARS = [("Saturation", 1.18), ("ShadeBottom", 0.78), ("ShadeTop", 1.08), ("TintVar", 0.06),
                  ("RimStrength", 0.35), ("RimPower", 3.0), ("RimFade", 25000.0)]
 STYLE_VECTORS = [("RimColor", (0.62, 0.80, 1.0))]
+# toon clouds (M_ToonCloud): two-tone sun / shade split, bright silhouette rim, dithered away near the camera so the
+# facade stays visible while the gondola rides through the deck
+STYLE_SCALARS += [("CloudBright", 2.6), ("CloudThreshold", 0.0), ("CloudSoft", 0.08), ("CloudRim", 0.35),
+                  ("CloudNear", 3000.0), ("CloudFar", 12000.0)]
+STYLE_VECTORS += [("CloudLit", (1.0, 1.0, 1.0)), ("CloudShade", (0.66, 0.75, 0.95))]
 
 _BASE_HLSL = """
 float l = dot(C, float3(0.299, 0.587, 0.114));
@@ -102,3 +107,56 @@ def stylize(mat, src, x=200, y=-400):
     _MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
     _MEL.connect_material_property(rim, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     return base
+
+
+_CLOUD_HLSL = """
+float3 n = normalize(N);
+float t = smoothstep(Th - Soft, Th + Soft, dot(n, normalize(L)));
+float3 c = lerp(Shade, Lit, t);
+float r = pow(1.0 - saturate(dot(n, normalize(V))), 3.0);
+c = lerp(c, Lit, r * Rim);
+return c * Bright;
+"""
+# fade alpha -> screen dither (interleaved gradient noise, shifted per frame so TSR blends it); mask clip 0.5
+_FADE_HLSL = """
+float a = saturate((D - Near) / max(Far - Near, 1.0));
+float2 p = Parameters.SvPosition.xy + float(View.StateFrameIndexMod8) * 5.588238;
+float n = frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));
+return a - n + 0.5;
+"""
+
+
+def toon_cloud_material(mat):
+    """Unlit masked toon cloud on an empty material `mat` (caller saves). Knobs: MPC_Stylize Cloud*."""
+    mpc = ensure_mpc()
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+
+    def cp(name, x, y):
+        e = _MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, x, y)
+        e.set_editor_property("collection", mpc)
+        e.set_editor_property("parameter_name", name)
+        return e
+
+    n = _custom(mat, _CLOUD_HLSL, ["N", "L", "V", "Th", "Soft", "Rim", "Bright", "Lit", "Shade"], 0, 0, "ToonCloud")
+    _MEL.connect_material_expressions(_MEL.create_material_expression(mat, unreal.MaterialExpressionVertexNormalWS, -400, -200), "", n, "N")
+    _MEL.connect_material_expressions(_MEL.create_material_expression(mat, unreal.MaterialExpressionSkyAtmosphereLightDirection, -400, -150), "", n, "L")
+    _MEL.connect_material_expressions(_MEL.create_material_expression(mat, unreal.MaterialExpressionCameraVectorWS, -400, -100), "", n, "V")
+    for i, (pin, par) in enumerate((("Th", "CloudThreshold"), ("Soft", "CloudSoft"), ("Rim", "CloudRim"), ("Bright", "CloudBright"),
+                                    ("Lit", "CloudLit"), ("Shade", "CloudShade"))):
+        _MEL.connect_material_expressions(cp(par, -400, -50 + i * 50), "", n, pin)
+    _MEL.connect_material_property(n, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    f = _MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, 0, 400)
+    f.set_editor_property("code", _FADE_HLSL)
+    f.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    ins = []
+    for nm in ("D", "Near", "Far"):
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    f.set_editor_property("inputs", ins)
+    _MEL.connect_material_expressions(_MEL.create_material_expression(mat, unreal.MaterialExpressionPixelDepth, -400, 400), "", f, "D")
+    _MEL.connect_material_expressions(cp("CloudNear", -400, 450), "", f, "Near")
+    _MEL.connect_material_expressions(cp("CloudFar", -400, 500), "", f, "Far")
+    _MEL.connect_material_property(f, "", unreal.MaterialProperty.MP_OPACITY_MASK)

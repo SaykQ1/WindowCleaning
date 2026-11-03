@@ -262,7 +262,13 @@ def clouds_material():
     return base
 
 
-# stylized: smaller, patchier cloud shapes (gaps show the city / sky), pure white albedo, more multiple scattering
+# stylized toon cloud puffs (Tools/city/build_clouds.py meshes, BP_CloudField) - replaces the volumetric deck
+_mc, _mcp = new_material("M_ToonCloud")
+toon_cloud_material(_mc)
+MEL.recompile_material(_mc)
+EAL.save_asset(_mcp)
+print("toon cloud", unreal.MaterialNodeService.get_material_diagnostics(_mcp).is_compiled_ok)
+# (volumetric deck, unused since L2) stylized: smaller, patchier cloud shapes (gaps show the city / sky), pure white albedo, more multiple scattering
 mi_clouds = instance("MI_Clouds", clouds_material(), {"Cloud_AlbedoColor": (1.0, 1.0, 1.0)},
                      {"Cloud_GlobalCoverage": 0.25, "Cloud_GlobalDensity": 0.03, "Layout_CloudGlobalScale": 48.0})
 MEL.set_material_instance_vector_parameter_value(unreal.load_asset(mi_clouds), "Multiscatter_Controls", unreal.LinearColor(0.9, 0.4, 0.3, 1.0))

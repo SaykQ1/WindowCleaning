@@ -50,3 +50,4 @@
 | 2026-11-03 | Gondola: R/F held = up/down from anywhere on it; hold E 1 s to leave; tool rests lower right, only on the glass while scrubbing | Developer: kept leaving by accident, tool in the screen centre was annoying; key choice AI (pending review) |
 
 - 2026-11-03: Visual target changed to a Fortnite-like stylized look (developer: "oyunun görünüşünün fortnite gibi görünmesi lazım"). Bright saturated colours, sun/shade contrast, soft rim, white puffy clouds; no outlines, no cel bands. Implemented as shared material function + lighting/post grade (L1).
+- 2026-11-03: Clouds are stylized toon mesh clouds (developer: "bulutları da stylized toonish bir bulut yapar msn"), replacing the volumetric deck; same layout rule (deck below the roof, glass visible inside).

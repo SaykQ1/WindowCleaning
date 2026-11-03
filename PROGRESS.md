@@ -2,7 +2,7 @@
 
 ## 2026-11-03 — Where we stopped (agents stopped at the usage limit)
 **Developer tested OK:** gondola (lift / controls).
-**Untested by the developer** (test these first): L1 stylized look, C3 held tool meshes (entry below), G4 whole-tower glass streaming (panes appear as the gondola rises, cleaned panes kept when you come back), tool rest pose, rope rig (rail arcs, coloured + numbered trolley hooks, bosun chair, rope trolley->chair), city variety + landscape.
+**Untested by the developer** (test these first): L2 toon clouds, L1 stylized look, C3 held tool meshes (entry below), G4 whole-tower glass streaming (panes appear as the gondola rises, cleaned panes kept when you come back), tool rest pose, rope rig (rail arcs, coloured + numbered trolley hooks, bosun chair, rope trolley->chair), city variety + landscape.
 
 **Agent team (Fable 5.1)** — LEAD reviews/approves, workers never touch the editor; main agent merges, runs `python Tools/city/build_city.py` -> 02b_environment -> 02c_city (until "remaining 0") -> 06_level, screenshots to the lead.
 - Worker C (gondola/rig): C3 hand tools imported + wired (see C3 entry). Next: C4 cleaner body (coveralls, helmet, harness).
@@ -10,6 +10,11 @@
 - Worker B (landscape): task B2 (fixes + scaffolding sheds, construction site, steam stacks, manholes, curb ramps, Bryant carousel/library steps) — stopped mid-way; WIP on `worktree-agent-a4b359d1e3dca42e8` (it was merging master when stopped).
 - Lead's open notes: an idle hook looked edge-on (rig_3); confirm in PIE that the parked gondola footprint is free of landscape pieces and PlayerStarts spawn; pale facades near clipping -> maybe exposure bias -0.5 after A2.
 - Remote: origin = https://github.com/SaykQ1/WindowCleaning (private). master + both WIP agent branches pushed (LFS).
+
+## 2026-11-03 — L2: stylized toon clouds — BUILT (AI checked editor views: above the roof, street, inside the deck by the facade)
+- Volumetric cloud deck replaced by mesh cumulus: `Tools/city/build_clouds.py` -> `SM_Cloud_0..5` (rings of fine icosphere puffs on a flat base + smaller puffs on top, 3.8-5.8 k tris, Nanite). meshkit `sphere(..., fine=True, flat_below=z)`.
+- `M_ToonCloud` (stylize.py `toon_cloud_material`): unlit, two-tone sun / shade split from the atmosphere sun direction (white / pale lavender-blue), bright silhouette rim, masked with a screen dither that removes puffs 30-120 m from the camera (gondola rides through the deck, glass stays visible). Knobs: MPC_Stylize Cloud* (CloudBright 2.6, CloudThreshold, CloudSoft, CloudRim, CloudNear/Far, CloudLit, CloudShade).
+- `BP_CloudField` (05d_clouds.py, one ISM per variant, no collision / shadows, not replicated); 06_level scatters 1500 clusters (seed 7) within 25 km at 0.7-1.3 km base height, bigger with distance so the deck closes up towards the horizon. Roof (1.9 km) stays above.
 
 ## 2026-11-03 — L1: stylized (Fortnite-like) look, first pass — BUILT (AI checked editor views street / 250 m / above the deck; developer to judge)
 - `Tools/build/stylize.py` `stylize(mat, src)`: every environment material (flat palette slots, M_Building incl. our tower, M_DistantCity, M_CarBody) gets a shared stylized base colour (saturation boost, top-light / bottom-shade by world normal, slow large-scale tint variation) + a soft sky-blue fresnel rim in emissive that fades out by 250 m. Knobs in `MPC_Stylize` (Saturation 1.18, ShadeBottom 0.78, ShadeTop 1.08, TintVar 0.06, RimStrength 0.35, RimPower 3, RimFade 25000, RimColor).
