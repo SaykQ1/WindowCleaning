@@ -25,6 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshkit as mk  # noqa: E402
+import buildings  # noqa: E402  (varied, detailed buildings within buildings.RADIUS of the tower)
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 os.makedirs(OUT, exist_ok=True)
@@ -327,6 +328,10 @@ def heights_for(z, x, y, ave_lot):
 
 def build_lot(m, F, u0, v0, u1, v1, z, x, y, ave_lot, near):
     h, style = heights_for(z, x, y, ave_lot)
+    varied = buildings.in_range(x, y)
+    if varied:                       # plain building goes to a scratch mesh (keeps rng in step); buildings.py draws the real one
+        m, m_real = mk.Mesh(), m
+        buildings.build_lot(m_real, F, u0, v0, u1, v1, h, style, x, y)
     if style in ("glass", "deco", "slab", "pencil"):
         tower(m, F, u0, v0, u1, v1, h, style, near)
     elif style == "loft":
@@ -347,6 +352,7 @@ def build_block(F, W, D, z, residential_rows, sidewalk=4.5, is_grid=True):
     extrude(m, poly, -0.15, 0.0, "Sidewalk", "Sidewalk")
     near = math.hypot(cx, cy) < NEAR
     s = sidewalk
+    buildings.set_block(W, D, s)
     u, end = s, W - s
     first = True
     while u < end - 5:
