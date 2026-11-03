@@ -261,6 +261,10 @@ def apartment(m, F, u0, v0, u1, v1, h, near, mats=("Brick", "Limestone", "BrickD
 
 def rowhouses(m, F, u0, u1, v_street, v_back, near, hmin, hmax, mats):
     """a row of narrow units along u, front on v_street; depth to v_back."""
+    rx, ry = F.w((u0 + u1) / 2, (v_street + v_back) / 2)
+    ring = buildings.in_ring(rx, ry)
+    if ring:                         # 1-1.5 km: rows keep their massing, slots recoloured by buildings.py
+        m, m_real = mk.Mesh(), m
     u = u0
     mat = rng.choice(mats)
     h = rng.uniform(hmin, hmax)
@@ -286,6 +290,8 @@ def rowhouses(m, F, u0, u1, v_street, v_back, near, hmin, hmax, mats):
                     z += fl
                 extrude(m, F.rect(u + w * 0.2, min(vs + fe, vs + fe * 1.05), u + w * 0.24, max(vs + fe, vs + fe * 1.05)), 4.0, hh - 2, "Metal", "Metal")
         u += w
+    if ring:
+        buildings.ring_lot(m_real, m, rx, ry, crown=False)
 
 
 def heights_for(z, x, y, ave_lot):
@@ -329,10 +335,11 @@ def heights_for(z, x, y, ave_lot):
 
 def build_lot(m, F, u0, v0, u1, v1, z, x, y, ave_lot, near):
     h, style = heights_for(z, x, y, ave_lot)
-    varied = buildings.in_range(x, y)
-    if varied:                       # plain building goes to a scratch mesh (keeps rng in step); buildings.py draws the real one
+    varied, ring = buildings.in_range(x, y), buildings.in_ring(x, y)
+    if varied or ring:               # plain building goes to a scratch mesh (keeps rng in step); buildings.py draws the real one
         m, m_real = mk.Mesh(), m
-        buildings.build_lot(m_real, F, u0, v0, u1, v1, h, style, x, y)
+        if varied:
+            buildings.build_lot(m_real, F, u0, v0, u1, v1, h, style, x, y)
     if style in ("glass", "deco", "slab", "pencil"):
         tower(m, F, u0, v0, u1, v1, h, style, near)
     elif style == "loft":
@@ -343,6 +350,8 @@ def build_lot(m, F, u0, v0, u1, v1, z, x, y, ave_lot, near):
         apartment(m, F, u0, v0, u1, v1, h, near, ("Brick", "Brownstone"))
     else:
         apartment(m, F, u0, v0, u1, v1, h, near)
+    if ring:                         # 1-1.5 km: same massing, recoloured slots, a simple crown on 30 %
+        buildings.ring_lot(m_real, m, x, y)
 
 
 def build_block(F, W, D, z, residential_rows, sidewalk=4.5, is_grid=True):

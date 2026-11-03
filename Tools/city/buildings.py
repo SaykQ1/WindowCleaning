@@ -27,6 +27,8 @@ import meshkit as mk
 
 CM = 100.0
 RADIUS = 1000.0          # m from the tower: lots inside get the varied archetypes
+RING = 1500.0            # m: between RADIUS and RING the plain massing keeps, but slots are recoloured + 30 % get a crown
+PALE_REJECT = 0.65       # chance to redraw when a wall pick lands on a pale (lum >= 0.78) slot (keeps pale <= ~8 % of lots)
 FULL = 1000.0            # m: per-floor detail (balconies every floor, fins every bay, parapets on round shafts) inside this
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _PAL = json.load(open(os.path.join(_HERE, "palette_buildings.json")))
@@ -36,13 +38,37 @@ FLOOR = {"Brick": 3.3, "BrickDark": 3.4, "Brownstone": 3.6, "Limestone": 3.8, "D
          "GlassBlue": 4.0, "GlassSteel": 4.0, "Concrete": 3.8}
 FLOOR.update({n: v["floor"] / CM for n, v in _PAL.items() if isinstance(v, dict)})
 
+# colour families (from the palette) so pale walls stay rare and the far silhouette reads as a colour field
+_ORIG_WALLS = {"Brick": (0.66, 0.28, 0.17), "BrickDark": (0.45, 0.2, 0.15), "Brownstone": (0.52, 0.32, 0.22),
+               "Limestone": (0.9, 0.82, 0.64), "Deco": (0.86, 0.74, 0.55), "GlassDark": (0.18, 0.36, 0.52),
+               "GlassBlue": (0.25, 0.55, 0.72), "GlassSteel": (0.62, 0.68, 0.74), "Concrete": (0.62, 0.63, 0.68)}
+
+
+def _family(c):
+    lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    sat = (max(c) - min(c)) / max(c)
+    if lum >= 0.78:
+        return "pale"
+    if lum < 0.3:
+        return "dark"
+    return "mid" if sat >= 0.25 else "neutral"
+
+
+FAMILY = {n: _family(v["wall"]) for n, v in _PAL.items() if isinstance(v, dict)}
+FAMILY.update({n: _family(c) for n, c in _ORIG_WALLS.items()})
+
 MASONRY = ["Cream", "Ivory", "Terracotta", "Coral", "Peach", "Mustard", "Mint", "Sage", "SkyBlue", "Lavender", "Rose",
-           "Sandstone", "Pistachio", "Butter", "Plum", "Olive", "Powder", "DenseGrid", "Brick", "Limestone", "Brownstone"]
-DECO = ["TallNarrow", "Cream", "Ivory", "Sandstone", "Deco", "Limestone", "Peach", "Mustard", "Terracotta", "Coral"]
+           "Sandstone", "Pistachio", "Butter", "Plum", "Olive", "Powder", "DenseGrid", "Brick", "Limestone", "Brownstone",
+           "Tangerine", "Cobalt", "Jade", "Cherry", "Tangerine", "Cobalt", "Jade"]
+DECO = ["TallNarrow", "Cream", "Ivory", "Sandstone", "Deco", "Limestone", "Peach", "Mustard", "Terracotta", "Coral",
+        "Tangerine", "Cherry", "Jade"]
 GLASS = ["GlassMint", "GlassGold", "GlassWhite", "GlassGreen", "GlassRose", "GlassAmber", "GlassLilac", "GlassBlack",
-         "GlassBlue", "GlassDark", "GlassSteel", "Teal", "Navy", "Charcoal"]
-RIBBON = ["WhiteRibbon", "TealRibbon", "CoralRibbon", "WideBay"]
-OFFICE = ["WideBay", "WhiteRibbon", "Ivory", "Sage", "SkyBlue", "Charcoal", "Navy", "Teal", "Concrete", "Limestone", "Powder"]
+         "GlassBlue", "GlassDark", "GlassSteel", "Teal", "Navy", "Charcoal", "GlassTangerine", "GlassCobalt", "GlassCobalt"]
+RIBBON = ["WhiteRibbon", "TealRibbon", "CoralRibbon", "WideBay", "TealRibbon", "CoralRibbon"]
+OFFICE = ["WideBay", "WhiteRibbon", "Ivory", "Sage", "SkyBlue", "Charcoal", "Navy", "Teal", "Concrete", "Limestone", "Powder",
+          "Cobalt", "Jade", "Tangerine", "Mustard"]
+PLAIN_GLASS = ("GlassDark", "GlassBlue", "GlassSteel")
+PLAIN_MASONRY = ("Brick", "BrickDark", "Brownstone", "Limestone", "Deco", "Concrete")
 ROOFS = ["Roof", "RoofPale", "RoofPale", "RoofSlate", "RoofTeal", "RoofRed"]
 CROWN_ROOFS = ["Copper", "RoofSlate", "RoofRed", "RoofTeal", "Gold", "Copper"]
 BASES = ["Granite", "Marble", "BaseGreen", "BaseRed", "BaseBlue", "TrimDark", "Trim", "Granite"]
@@ -57,6 +83,10 @@ stats = {}
 
 def in_range(x, y):
     return math.hypot(x, y) < RADIUS
+
+
+def in_ring(x, y):
+    return RADIUS <= math.hypot(x, y) < RING
 
 
 def set_block(W, D, s=4.5):
@@ -146,9 +176,13 @@ def snap(h, fh, lo=3):
 
 
 def pick(rng, lst, avoid=None):
+    """a wall slot: never the neighbour's, and pale slots are redrawn most of the time."""
     c = rng.choice(lst)
-    if avoid is not None and c == avoid and len(lst) > 1:
-        c = rng.choice([x for x in lst if x != avoid])
+    for _ in range(4):
+        if (avoid is not None and c == avoid and len(lst) > 1) or (FAMILY.get(c) == "pale" and rng.random() < PALE_REJECT):
+            c = rng.choice(lst)
+            continue
+        break
     return c
 
 
@@ -181,9 +215,13 @@ class Lot:
     def box(self, u0, v0, u1, v1, z0, z1, side, top=None, bottom=False):
         self.slab(rect_p(min(u0, u1), min(v0, v1), max(u0, u1), max(v0, v1)), z0, z1, side, top, bottom)
 
-    def prism(self, cu, cv, z0, z1, r, n, side, top=None, r_top=None):
+    def prism(self, cu, cv, z0, z1, r, n, side, top=None, r_top=None, bottom=False):
         cx, cy = self.F.w(cu, cv)
         self.m.prism(cx * CM, cy * CM, z0 * CM, z1 * CM, r * CM, n, side, top, None if r_top is None else r_top * CM)
+        if bottom:                                              # downward fan (cantilevered discs: parasols, tanks)
+            pts = [((cx + r * math.cos(2 * math.pi * k / n)) * CM, (cy + r * math.sin(2 * math.pi * k / n)) * CM, z0 * CM) for k in range(n)]
+            for k in range(1, n - 1):
+                self.m.tri(side, pts[0], pts[k + 1], pts[k])
 
     def sphere(self, cu, cv, z, r, rz, mat):
         cx, cy = self.F.w(cu, cv)
@@ -265,7 +303,7 @@ class Lot:
             step = (a1 - a0) / n
             for k in range(n + 1):
                 a = a0 + k * step
-                self.face_box(side, max(a0, a - w / 2), min(a1, a + w / 2), -0.05, out, z0, z1, mat, rect=poly_rect)
+                self.face_box(side, max(a0, a - w / 2), min(a1, a + w / 2), -0.05, out, z0, z1, mat, bottom=True, rect=poly_rect)
 
     def balconies(self, poly_rect, sides, fh, k0, k1, mat, rail="Trim", depth=1.4, every=1):
         """balcony slabs + railing on street faces, floors k0..k1-1; `every` floors (2 = alternate)."""
@@ -306,14 +344,14 @@ class Lot:
                 self.box(cu + du * r * 0.6 - .15, cv + dv * r * 0.6 - .15, cu + du * r * 0.6 + .15, cv + dv * r * 0.6 + .15, z, z + leg, "Metal")
         else:
             self.prism(cu, cv, z, z + leg, r * 0.7, 6, "Metal", "Metal")
-        self.prism(cu, cv, z + leg, z + leg + 4.2, r, 8, "WoodTank", "WoodTank")
+        self.prism(cu, cv, z + leg, z + leg + 4.2, r, 8, "WoodTank", "WoodTank", bottom=True)
         self.prism(cu, cv, z + leg + 4.2, z + leg + 6.0, r * 1.05, 8, "WoodTank", r_top=0)
 
     def mech_box(self, u0, v0, u1, v1, z, h=None, mat="Mech"):
         h = h or self.rng.uniform(2.5, 4.5)
         self.box(u0, v0, u1, v1, z, z + h, mat, "Mech")
         if self.lvl >= 2 and self.rng.random() < 0.5:        # louvre strip
-            self.box(u0 - 0.1, v0 - 0.1, u1 + 0.1, v1 + 0.1, z + h * 0.35, z + h * 0.65, "TrimDark", "TrimDark")
+            self.box(u0 - 0.1, v0 - 0.1, u1 + 0.1, v1 + 0.1, z + h * 0.35, z + h * 0.65, "TrimDark", "TrimDark", bottom=True)
 
     def antenna(self, cu, cv, z, h=None):
         h = h or self.rng.uniform(8, 22)
@@ -326,7 +364,7 @@ class Lot:
     def parasol(self, cu, cv, z):
         mat = self.rng.choice(PARASOLS)
         self.prism(cu, cv, z, z + 2.2, 0.05, 5, "Metal", "Metal")
-        self.prism(cu, cv, z + 2.1, z + 2.9, 1.4, 8, mat, r_top=0.0)
+        self.prism(cu, cv, z + 2.1, z + 2.9, 1.4, 8, mat, r_top=0.0, bottom=True)
         # table + chairs read as one chunky puck from above
         self.prism(cu, cv, z + 0.6, z + 0.72, 0.7, 8, "Trim", "Trim")
 
@@ -461,7 +499,7 @@ class Lot:
             inner = scale_p(poly, 0.62, c)
             hm = rng.uniform(4, 8)
             self.slab(inner, z, z + hm, "Mech", "Mech")
-            self.slab(offset_p(inner, 0.5), z + hm * 0.3, z + hm - 0.4, "TrimDark", "TrimDark")     # louvre screen
+            self.slab(offset_p(inner, 0.5), z + hm * 0.3, z + hm - 0.4, "TrimDark", "TrimDark", bottom=True)     # louvre screen
             self.antenna(c[0] + w * 0.2, c[1] + w * 0.1, z + hm)
             if rng.random() < 0.5:
                 self.antenna(c[0] - w * 0.2, c[1] - w * 0.15, z + hm, rng.uniform(5, 10))
@@ -795,7 +833,7 @@ def slab_office(L, h):
 
 def pencil_tower(L, h):
     rng = L.rng
-    mat = pick(rng, ["GlassWhite", "GlassBlack", "GlassGold", "Ivory", "Charcoal", "GlassSteel"], _last_wall[0])
+    mat = pick(rng, ["GlassWhite", "GlassBlack", "GlassGold", "Ivory", "Charcoal", "GlassSteel", "GlassCobalt"], _last_wall[0])
     fh = FLOOR[mat]
     h = snap(h, fh)
     trim = rng.choice(["Trim", "Gold", "TrimDark", "Marble"])
@@ -831,7 +869,7 @@ def pencil_tower(L, h):
 def prism_tower(L, h):
     """round / octagonal / elliptic shaft rising straight from a low base."""
     rng = L.rng
-    mat = pick(rng, GLASS + ["Ivory", "Cream", "Teal"], _last_wall[0])
+    mat = pick(rng, GLASS + ["Ivory", "Cream", "Teal", "Tangerine", "Cobalt"], _last_wall[0])
     fh = FLOOR[mat]
     h = snap(h, fh)
     trim = rng.choice(TRIMS)
@@ -983,7 +1021,7 @@ def apt_penthouse(L, h):
 
 def apt_mansard(L, h):
     rng = L.rng
-    mat = pick(rng, ["Cream", "Ivory", "Peach", "Butter", "Powder", "Rose", "Sandstone", "Limestone", "Lavender"], _last_wall[0])
+    mat = pick(rng, ["Cream", "Peach", "Butter", "Powder", "Rose", "Sandstone", "Lavender", "Mint", "Jade", "Cobalt", "Coral"], _last_wall[0])
     fh = FLOOR[mat]
     h = snap(h, fh)
     trim = rng.choice(["Trim", "Marble", "TrimDark"])
@@ -1018,6 +1056,12 @@ def build_lot(m, F, u0, v0, u1, v1, h, style, x, y):
     L = Lot(m, F, u0, v0, u1, v1, x, y, rng, lvl, street)
     w, dd = u1 - u0, v1 - v0
     small = min(w, dd) < 16
+    _dispatch(L, h, style, rng, w, dd, small)
+    _count("family:" + FAMILY.get(_last_wall[0], "flat"))
+    _count("slot:" + str(_last_wall[0]))
+
+
+def _dispatch(L, h, style, rng, w, dd, small):
     if style == "pencil":
         pencil_tower(L, h)
     elif style == "deco":
@@ -1064,3 +1108,83 @@ def build_lot(m, F, u0, v0, u1, v1, h, style, x, y):
             terrace_tower(L, h)
         else:
             apt_classic(L, h)
+
+
+# ------------------------------------------------------------------ transition ring (RADIUS..RING): recolour + simple crowns
+def ring_lot(m_real, scratch, x, y, crown=True):
+    """copy build_city's plain building from `scratch` into the tile with its slots recoloured (hash by position):
+    glass -> glass family, masonry -> masonry family, roof colour varied, low Concrete-only groups (mech boxes) -> Mech.
+    30 % of lots get a parapet or a stepped top (<= 40 tris) on their highest major roof plane."""
+    rng = random.Random(_seed(x, y) ^ 0x9E3779B9)
+    roof = rng.choice(ROOFS)
+    remap, last = {}, None
+    for mat in sorted(scratch.groups):
+        if mat in PLAIN_GLASS:
+            new = pick(rng, GLASS, last)
+        elif mat in PLAIN_MASONRY:
+            zs = scratch.groups[mat][0][2::3]
+            if mat == "Concrete" and zs and max(zs) - min(zs) < 6 * CM:
+                new = "Mech"
+            else:
+                new = pick(rng, MASONRY, last)
+        elif mat == "Roof":
+            new = roof
+        else:
+            new = mat
+        if new in FAMILY:
+            if last is None:
+                _count("family:" + FAMILY[new])
+                _count("slot:" + new)
+            last = new
+        remap[mat] = new
+    for mat, (P, N, U, I) in scratch.groups.items():
+        new = remap[mat]
+        P2, N2, U2, I2 = m_real._g(new)
+        base = len(P2) // 3
+        P2.extend(P)
+        N2.extend(N)
+        U2.extend(U)
+        I2.extend(i + base for i in I)
+        m_real._sync(new)
+    _count("ring_lot")
+    if crown and rng.random() < 0.3:
+        _ring_crown(m_real, scratch, rng, remap, roof)
+
+
+def _ring_crown(m, scratch, rng, remap, roof):
+    g = scratch.groups.get("Roof")
+    if not g:
+        return
+    P, N, U, I = g
+    levels = {}                                     # roof z -> world bbox (m) of the upward faces at that height
+    for t in range(0, len(I), 3):
+        ids = I[t:t + 3]
+        if N[ids[0] * 3 + 2] < 0.99:
+            continue
+        z = round(P[ids[0] * 3 + 2] / CM, 2)
+        bb = levels.setdefault(z, [1e9, 1e9, -1e9, -1e9])
+        for k in ids:
+            xx, yy = P[k * 3] / CM, P[k * 3 + 1] / CM
+            bb[0], bb[1], bb[2], bb[3] = min(bb[0], xx), min(bb[1], yy), max(bb[2], xx), max(bb[3], yy)
+    if not levels:
+        return
+    areas = {z: (b[2] - b[0]) * (b[3] - b[1]) for z, b in levels.items()}
+    amax = max(areas.values())
+    cands = [z for z, a in areas.items() if a >= 0.3 * amax and a >= 40]       # the top tier, not a mech box
+    if not cands:
+        return
+    z = max(cands)
+    x0, y0, x1, y1 = levels[z]
+    above = any(p > (z + 0.05) * CM for grp in scratch.groups.values() for p in grp[0][2::3])
+    trim = rng.choice(TRIMS)
+    if above or rng.random() < 0.5:                 # parapet ring (40 tris)
+        t = 0.35
+        for a, b, c, d in ((x0, y0, x1, y0 + t), (x0, y1 - t, x1, y1), (x0, y0 + t, x0 + t, y1 - t), (x1 - t, y0 + t, x1, y1 - t)):
+            m.box(a * CM, b * CM, z * CM, c * CM, d * CM, (z + 1.0) * CM, trim)
+        _count("ring_crown:parapet")
+    else:                                           # two stepped slabs in the body colour (20 tris)
+        body = next((remap[k] for k in PLAIN_MASONRY + PLAIN_GLASS if k in remap and remap[k] != "Mech"), trim)
+        w, d = x1 - x0, y1 - y0
+        for i, f in enumerate((0.1, 0.22)):
+            m.box((x0 + w * f) * CM, (y0 + d * f) * CM, (z + 2.5 * i) * CM, (x1 - w * f) * CM, (y1 - d * f) * CM, (z + 2.5 * (i + 1)) * CM, body, roof)
+        _count("ring_crown:stepped")
