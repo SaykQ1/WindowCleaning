@@ -13,11 +13,20 @@ import struct
 class Mesh:
     def __init__(self):
         self.groups = {}   # material -> [positions(list of floats), normals, uvs, indices]
+        self.cols = {}     # material -> vertex colours (r, g, b per vertex), written as COLOR_0 when use_color
+        self.color = (1.0, 1.0, 1.0)   # colour for the next primitives
+        self.use_color = False
 
     def _g(self, mat):
         if mat not in self.groups:
             self.groups[mat] = ([], [], [], [])
+            self.cols[mat] = []
         return self.groups[mat]
+
+    def _sync(self, mat):
+        C, n = self.cols[mat], len(self.groups[mat][0]) // 3
+        while len(C) // 3 < n:
+            C.extend(self.color)
 
     def quad(self, mat, a, b, c, d, uv_scale=100.0):
         """planar quad a-b-c-d (outward CCW), flat normal, box-projected UVs (1 unit = uv_scale cm)."""
@@ -35,6 +44,7 @@ class Mesh:
             q = [p[i] for i in range(3) if i != ax]
             U.extend((q[0] / uv_scale, -q[1] / uv_scale))
         I.extend((base, base + 1, base + 2, base, base + 2, base + 3))
+        self._sync(mat)
 
     def tri(self, mat, a, b, c):
         P, N, U, I = self._g(mat)
@@ -48,6 +58,7 @@ class Mesh:
             N.extend((nx / ln, ny / ln, nz / ln))
             U.extend((p[0] / 100.0, p[1] / 100.0))
         I.extend((base, base + 1, base + 2))
+        self._sync(mat)
 
     def box(self, x0, y0, z0, x1, y1, z1, side, top=None, bottom=False):
         """axis-aligned box; `side` material on the walls, `top` on the roof (default side), no bottom unless asked."""
@@ -90,6 +101,7 @@ class Mesh:
             U.extend((vx * 0.5 + 0.5, vz * 0.5 + 0.5))
         for a, b, c in ICO_F:
             I.extend((base + a, base + b, base + c))
+        self._sync(mat)
 
     def polygon_slab(self, poly, z0, z1, top, side):
         """extruded simple polygon (list of (x, y), any winding); top triangulated by ear clipping."""
@@ -134,6 +146,7 @@ class Mesh:
             vn = add_view(struct.pack(f"<{len(flat_n)}f", *flat_n), 34962)
             vu = add_view(struct.pack(f"<{len(U)}f", *U), 34962)
             vi = add_view(struct.pack(f"<{len(idx)}I", *idx), 34963)
+            vc = add_view(struct.pack(f"<{len(self.cols[m])}f", *self.cols[m]), 34962) if self.use_color else None
             mins = [min(p[k] for p in pos) for k in range(3)]
             maxs = [max(p[k] for p in pos) for k in range(3)]
             nv = len(pos)
@@ -142,7 +155,11 @@ class Mesh:
                           {"bufferView": vu, "componentType": 5126, "count": nv, "type": "VEC2"},
                           {"bufferView": vi, "componentType": 5125, "count": len(idx), "type": "SCALAR"}]
             a0 = len(accessors) - 4
-            prims.append({"attributes": {"POSITION": a0, "NORMAL": a0 + 1, "TEXCOORD_0": a0 + 2}, "indices": a0 + 3, "material": mi})
+            attrs = {"POSITION": a0, "NORMAL": a0 + 1, "TEXCOORD_0": a0 + 2}
+            if vc is not None:
+                accessors.append({"bufferView": vc, "componentType": 5126, "count": nv, "type": "VEC3"})
+                attrs["COLOR_0"] = len(accessors) - 1
+            prims.append({"attributes": attrs, "indices": a0 + 3, "material": mi})
         doc = {"asset": {"version": "2.0", "generator": "WindowCleaning meshkit"},
                "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": "city"}],
                "meshes": [{"name": "city", "primitives": prims}],

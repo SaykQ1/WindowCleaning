@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-03 — D4: pre-rendered room cubemaps behind OUR tower's windows — BUILT (AI checked editor views; developer to test)
+- Developer: interiors only on the tower we clean, and much more detailed (office, home, bathroom...).
+- `Tools/city/build_rooms.py` builds 6 vertex-coloured toon rooms (open office, meeting room, living room, bedroom, bathroom with tiles, kitchen) in a 320 x 320 x 270 cm room space; `02e_rooms.py` imports them (unlit materials with baked toon shading), captures each from its centre with a SceneCaptureCube (show-only list, no fog/post) and bakes static `TC_Room_*` cubemaps (run twice: capture, then bake).
+- `interior.py` now traces the view ray through the unit-cube room and samples the room's cubemap (Spider-Man technique): per room one of 6 types, mirrored or not, 18 % lights off. Used by `M_Glass` (panes) and by `M_Building` only behind the `UseInterior` static switch, which only `MI_TowerShaft` turns on; city buildings are back to plain windows (no interior shader cost).
+
 ## 2026-11-03 — D2+D3: street detail + traffic — BUILT (street detail AI-checked in editor views; traffic NOT run yet, developer to test)
 - Within 450 m of the tower (`build_city.py` STREET_R, separate rng2 so the building layout did not change): lane dashes + parking lines, zebra crosswalks on all four sides of every intersection, stop lines, NYC-style signal poles on the far-right corner with a mast arm and heads facing the approaching traffic (avenue + street groups), cobra street lamps, street trees on cross streets, hydrants and bins on corners, a subway entrance across 6th Ave, shop awnings + sign boards on the ground floor of non-residential lots.
 - Directions follow NYC: avenues alternate one-way from 6th Ave northbound, even-numbered streets eastbound, odd westbound.

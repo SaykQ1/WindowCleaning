@@ -125,7 +125,13 @@ def building_material():
     winc = E(unreal.MaterialExpressionLinearInterpolate, -250, 900)
     MEL.connect_material_expressions(glass, "", winc, "A"); MEL.connect_material_expressions(rtint, "", winc, "B")
     MEL.connect_material_expressions(iamt, "", winc, "Alpha")
-    MEL.connect_material_expressions(winc, "", base, "B")
+    # only OUR tower shows rooms (MI_TowerShaft turns UseInterior on); city windows compile without the interior code
+    sw = E(unreal.MaterialExpressionStaticSwitchParameter, -150, 900)
+    sw.set_editor_property("parameter_name", "UseInterior")
+    sw.set_editor_property("default_value", False)
+    MEL.connect_material_expressions(winc, "", sw, "True")
+    MEL.connect_material_expressions(glass, "", sw, "False")
+    MEL.connect_material_expressions(sw, "", base, "B")
     MEL.connect_material_expressions(win, "", base, "Alpha")
 
     def lerp_const(a, b, y):
@@ -176,6 +182,8 @@ mi_tower = instance("MI_TowerShaft", m_bld, {"WallColor": (0.55, 0.58, 0.64), "W
                     # same look and grid as the glass panes + frames (320 x 270 pitch, 12 cm frame border; pane rows start at 540 cm)
                     {"FloorHeight": 270.0, "BayWidth": 320.0, "SpandrelFraction": 0.09, "MullionFraction": 0.075,
                      "FloorOffset": -528.0, "BayOffset": 12.0})
+MEL.set_material_instance_static_switch_parameter_value(unreal.load_asset(mi_tower), "UseInterior", True)
+EAL.save_asset(mi_tower)
 mi_city_a = instance("MI_City_Concrete", m_bld, {"WallColor": (0.62, 0.63, 0.68), "WindowColor": (0.28, 0.45, 0.62)}, {})
 mi_city_b = instance("MI_City_Brick", m_bld, {"WallColor": (0.62, 0.28, 0.18), "WindowColor": (0.28, 0.45, 0.62)}, {"BayWidth": 240.0})
 mi_city_c = instance("MI_City_Glass", m_bld, {"WallColor": (0.3, 0.55, 0.7), "WindowColor": (0.45, 0.72, 0.88)},

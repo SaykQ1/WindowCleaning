@@ -14,3 +14,6 @@ Tools/scad/out/*.stl
 
 # generated city tiles (rebuild with python Tools/city/build_city.py)
 Tools/city/out/*.glb
+
+# generated room meshes (rebuild with python Tools/city/build_rooms.py)
+Tools/city/out/rooms/
