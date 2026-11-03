@@ -1,6 +1,6 @@
 # Progress
 
-## 2026-11-03 — G1: gondola ride (lift + board/leave) — BUILT, awaiting user test
+## 2026-11-03 — G1: gondola ride (lift + board/leave) — DONE (user-tested)
 - `BP_Gondola` (front face, open side to the glass): floor, low walls, console with UP/DOWN buttons, shop screen (placeholder). `BP_RoofRail` is attached to it and the hooks to the rail, so the whole ring + everyone's trolley rides with the gondola.
 - Lift: server sums held buttons (`ChangeHold`, opposite presses cancel), accelerates `LiftVel` (`LiftSpeed`/`LiftAccel` in DA_Tuning), clamps to [MinOffset (-19.1 m), 0], replicates `LiftZ`; clients ease to it (FInterpTo 8).
 - Player: E near the gondola (`BoardDistance` 4 m) boards -> `bOnGondola` (RepNotify: rope hidden, Walking, `WalkSpeed`), WASD relative to camera. E while looking at UP/DOWN holds that button (`ServerLift`). E elsewhere on the gondola leaves: trolley jumps next to the gondola, you hang 4 m below it. Falling >4 m below the floor auto-returns you to the rope.
