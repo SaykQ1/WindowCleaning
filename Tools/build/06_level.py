@@ -44,21 +44,31 @@ def box(label, loc, size, folder="P0/Building", mat=None):
 sun = spawn(unreal.DirectionalLight, (0, 0, 30000), (0, -35, -30), "P0/Sky", "Sun")  # light travels toward +X, onto the facade
 sun.light_component.set_editor_property("atmosphere_sun_light", True)
 sun.light_component.set_editor_property("intensity", 10.0)
+# stylized look: warm sun, slightly soft shadow edges; cool sky fill (see docs/decisions.md "Fortnite-like look")
+sun.light_component.set_editor_property("light_color", unreal.Color(r=255, g=244, b=226, a=255))
+sun.light_component.set_editor_property("cloud_scattered_luminance_scale", unreal.LinearColor(3.0, 3.0, 3.2, 1.0))   # white clouds, not brown
+sun.light_component.set_editor_property("light_source_angle", 1.2)
 sun.light_component.set_editor_property("cast_cloud_shadows", False)   # the deck sits over the city: no overcast gloom on the streets
-spawn(unreal.SkyAtmosphere, (0, 0, 0), folder="P0/Sky", label="SkyAtmosphere")
+atmo = spawn(unreal.SkyAtmosphere, (0, 0, 0), folder="P0/Sky", label="SkyAtmosphere")
+atmo.get_component_by_class(unreal.SkyAtmosphereComponent).set_editor_property("sky_luminance_factor", unreal.LinearColor(1.7, 1.8, 2.0, 1.0))   # brighter blue sky
+atmo.get_component_by_class(unreal.SkyAtmosphereComponent).set_editor_property("aerial_pespective_view_distance_scale", 0.5)   # less milky distance
 sky = spawn(unreal.SkyLight, (0, 0, 30000), folder="P0/Sky", label="SkyLight")
 sky.light_component.set_editor_property("real_time_capture", True)
 # movable: a stationary sky light needs baked lighting (none here, GI method None) and left every shadow pitch black
 sky.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-sky.light_component.set_editor_property("intensity", 2.0)
+sky.light_component.set_editor_property("intensity", 1.0)   # stronger fill washed out every shadow (stylized needs sun/shade contrast)
+sky.light_component.set_editor_property("lower_hemisphere_is_black", False)
+sky.light_component.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.28, 0.34, 0.45, 1.0))
 clouds = spawn(unreal.VolumetricCloud, (0, 0, 0), folder="P0/Sky", label="Clouds")
 cc = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
 cc.set_editor_property("layer_bottom_altitude", 0.6)   # km: cloud deck 0.6-1.6 km, the roof (1.9 km) pierces it
 cc.set_editor_property("layer_height", 1.0)            # M_Clouds clears a bubble around the camera, so the facade stays visible inside
+cc.set_editor_property("sky_light_cloud_bottom_occlusion", 0.0)   # bright cloud undersides from the street
 cc.set_editor_property("material", unreal.load_asset("/Game/WindowCleaning/Environment/Materials/MI_Clouds"))
 fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), folder="P0/Sky", label="Fog")
-fog.component.set_editor_property("fog_density", 0.01)          # haze over the city
+fog.component.set_editor_property("fog_density", 0.003)         # light haze only: crisp, saturated city
 fog.component.set_editor_property("fog_height_falloff", 0.35)
+fog.component.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.45, 0.62, 0.9, 1.0))   # blue aerial haze
 # toon look everywhere: unbound post-process volume with M_ToonPost (cel bands + ink outlines, see 02d_toon.py)
 ppv = spawn(unreal.PostProcessVolume, (0, 0, 0), folder="P0/Sky", label="ToonPost")
 ppv.set_editor_property("unbound", True)
@@ -71,9 +81,22 @@ wb.set_editor_property("array", [blend])
 pps.set_editor_property("weighted_blendables", unreal.WeightedBlendables())   # outlines dropped (developer); M_ToonPost kept but unused
 for k, v in {"override_auto_exposure_method": True, "auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL,
              "override_auto_exposure_apply_physical_camera_exposure": True, "auto_exposure_apply_physical_camera_exposure": False,
-             "override_auto_exposure_bias": True, "auto_exposure_bias": -0.3, "override_color_saturation": True,
+             "override_auto_exposure_bias": True, "auto_exposure_bias": -0.7, "override_color_saturation": True,
              "color_saturation": unreal.Vector4(1.2, 1.2, 1.2, 1.0)}.items():   # fixed: street canyons made auto exposure blow out the sunlit facades
     pps.set_editor_property(k, v)
+# stylized grade: cool shadows, warm highlights, a little bloom + vignette, soft AO
+for k, v in {"override_color_contrast": True, "color_contrast": unreal.Vector4(1.05, 1.05, 1.05, 1.0),
+             "override_color_gain_shadows": True, "color_gain_shadows": unreal.Vector4(0.9, 0.96, 1.12, 1.0),
+             "override_color_gain_highlights": True, "color_gain_highlights": unreal.Vector4(1.04, 1.0, 0.95, 1.0),
+             "override_bloom_intensity": True, "bloom_intensity": 0.6,
+             "override_vignette_intensity": True, "vignette_intensity": 0.25,
+             "override_ambient_occlusion_intensity": True, "ambient_occlusion_intensity": 0.6,
+             "override_dynamic_global_illumination_method": True,   # Lumen would need mesh distance fields for a 6 M tri city
+             "dynamic_global_illumination_method": unreal.DynamicGlobalIlluminationMethod.NONE}.items():
+    try:
+        pps.set_editor_property(k, v)
+    except Exception as ex:
+        print("post setting skipped", k, ex)
 ppv.set_editor_property("settings", pps)
 
 # skyscraper core: square tower, front facade plane at X = 0, building extends into +X, glass on all 4 faces

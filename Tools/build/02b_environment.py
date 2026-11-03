@@ -4,6 +4,7 @@ import os
 import unreal
 MEL = unreal.MaterialEditingLibrary
 exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/interior.py", encoding="utf-8").read())
+exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/stylize.py", encoding="utf-8").read())   # shared stylized look
 EAL = unreal.EditorAssetLibrary
 if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
@@ -168,7 +169,7 @@ def building_material():
         MEL.connect_material_expressions(win, "", e, "Alpha")
         return e
 
-    MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    stylize(mat, base)
     MEL.connect_material_property(lerp_const(0.0, 0.0, 100), "", unreal.MaterialProperty.MP_METALLIC)
     MEL.connect_material_property(lerp_const(0.9, 0.65, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)
@@ -183,7 +184,7 @@ def flat_material(name, rgb, rough):
     c.set_editor_property("default_value", unreal.LinearColor(*rgb, 1.0))
     r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -400, 200)
     r.set_editor_property("r", rough)
-    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    stylize(mat, c)
     MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)
     EAL.save_asset(path)
@@ -261,7 +262,11 @@ def clouds_material():
     return base
 
 
-mi_clouds = instance("MI_Clouds", clouds_material(), {}, {"Cloud_GlobalCoverage": 0.45, "Cloud_GlobalDensity": 0.03})
+# stylized: smaller, patchier cloud shapes (gaps show the city / sky), pure white albedo, more multiple scattering
+mi_clouds = instance("MI_Clouds", clouds_material(), {"Cloud_AlbedoColor": (1.0, 1.0, 1.0)},
+                     {"Cloud_GlobalCoverage": 0.25, "Cloud_GlobalDensity": 0.03, "Layout_CloudGlobalScale": 48.0})
+MEL.set_material_instance_vector_parameter_value(unreal.load_asset(mi_clouds), "Multiscatter_Controls", unreal.LinearColor(0.9, 0.4, 0.3, 1.0))
+EAL.save_asset(mi_clouds)
 # ---------------------------------------------------------------- New York city palette (slots of the Tools/city tiles)
 NYC = {
     "Brick": instance("MI_Brick", m_bld, {"WallColor": (0.66, 0.28, 0.17), "WindowColor": (0.3, 0.48, 0.66)},
@@ -381,7 +386,7 @@ def distant_city():
     outc = E(unreal.MaterialExpressionLinearInterpolate, 400, 0)
     MEL.connect_material_expressions(base, "", outc, "A"); MEL.connect_material_expressions(avg, "", outc, "B")
     MEL.connect_material_expressions(farf, "", outc, "Alpha")
-    MEL.connect_material_property(outc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    stylize(mat, outc)
     r = E(unreal.MaterialExpressionConstant, 200, 300)
     r.set_editor_property("r", 0.85)
     MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -484,7 +489,7 @@ def car_body():
     MEL.connect_material_expressions(ch[0], "", rg, "A"); MEL.connect_material_expressions(ch[1], "", rg, "B")
     rgb = E(unreal.MaterialExpressionAppendVector, -250, 60)
     MEL.connect_material_expressions(rg, "", rgb, "A"); MEL.connect_material_expressions(ch[2], "", rgb, "B")
-    MEL.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    stylize(mat, rgb)
     r = E(unreal.MaterialExpressionConstant, -250, 250)
     r.set_editor_property("r", 0.35)
     MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
