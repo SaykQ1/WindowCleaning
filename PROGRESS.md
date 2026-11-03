@@ -1,6 +1,6 @@
 # Progress
 
-## 2026-11-03 — G2: gondola shop (tools + upgrades) — BUILT, awaiting user test
+## 2026-11-03 — G2: gondola shop (tools + upgrades) — DONE (user-tested)
 - Data: `DT_Tools` (FToolRow: Sponge free, Small squeegee $400, Large $1500, Double-headed $4000, Rotating brush $9000; Radius/Power) and `DT_Upgrades` (FUpgradeRow: Trolley/Winch/Push $300/900/2500, Lift $500/1500/4000, x1.25/1.5/1.75). Provisional numbers; edit the tables. `00_shop_data.py` only fills new tables.
 - Ownership: tool + Trolley/Winch/Push levels per buyer on `BP_CleanerPlayerState` (replicated); gondola Lift level team-wide on `BP_CleaningGameState.LiftLvl`. Money is the shared pool.
 - `BP_ShopLib` (function library): `ToolInfo(Index)`, `UpgradeInfo(Row, Level)`.
