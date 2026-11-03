@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-03 — D2+D3: street detail + traffic — BUILT (street detail AI-checked in editor views; traffic NOT run yet, developer to test)
+- Within 450 m of the tower (`build_city.py` STREET_R, separate rng2 so the building layout did not change): lane dashes + parking lines, zebra crosswalks on all four sides of every intersection, stop lines, NYC-style signal poles on the far-right corner with a mast arm and heads facing the approaching traffic (avenue + street groups), cobra street lamps, street trees on cross streets, hydrants and bins on corners, a subway entrance across 6th Ave, shop awnings + sign boards on the ground floor of non-residential lots.
+- Directions follow NYC: avenues alternate one-way from 6th Ave northbound, even-numbered streets eastbound, odd westbound.
+- Signals: `M_Sig{Red,Yel,Grn}{A,S}` light up from material Time: 30 s cycle, avenue green 0-13 s, yellow 13-15 s, red 15-30 s; streets half a cycle later.
+- Traffic: `05c_traffic.py` -> `BP_Traffic` (not replicated, cosmetic, runs locally on every machine), sedans (`SM_Car`, paint colour via per-instance custom data, `M_CarBody`) and yellow cabs (`SM_Taxi`) from `Tools/city/build_cars.py`; 38 lanes / 124 cars from `traffic.json` set on the placed actor by 06_level. StepCar: follow the car ahead (fixed cyclic order), brake for the next stop line on red/yellow (runs a yellow when too close), wrap at lane end (~500 m out).
+- 02c stamps tiles by content crc32 (unchanged tiles are not re-imported); tiles the map still uses are parked in City/_old and cleaned by 06_level. A tile left half-imported by the earlier editor crash needed an editor restart.
+
 ## 2026-11-03 — D1: interior mapping (fake rooms behind windows) — BUILT (AI checked editor views; developer to test)
 - `Tools/build/interior.py`: world-space interior mapping in a Custom node shared by `M_Building` (all city + tower shaft windows, fades to the flat window colour beyond ~60-300 m) and `M_Glass` (rooms behind the dirty panes, appear as you clean). Room grid = bay x bay x floor; per-room hashed wall colours, wood/carpet floor + rug, ceiling light panel, furniture band, wall picture, blinds, lights on/off. Params: `InteriorAmount`, `InteriorOffset`, `GlassTint`.
 

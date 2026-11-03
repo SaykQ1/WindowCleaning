@@ -1,6 +1,6 @@
 """Import the New York city tiles (Tools/city/out/*.glb, made by `python Tools/city/build_city.py`) as Nanite static
 meshes under /Game/WindowCleaning/Environment/City and give every material slot the project material of the same name
-(see NYC in 02b_environment.py). Incremental: a tile is re-imported only when its .glb changed (size + mtime stamp in the
+(see NYC in 02b_environment.py). Incremental: a tile is re-imported only when its .glb changed (size + crc32 stamp in the
 asset's metadata). Imports at most BATCH tiles per run so one MCP call stays short; run again until 'remaining 0'."""
 import json
 import os
@@ -16,12 +16,19 @@ SLOTS = {"Brick": "MI_Brick", "BrickDark": "MI_BrickDark", "Brownstone": "MI_Bro
          "Deco": "MI_Deco", "GlassDark": "MI_GlassDark", "GlassBlue": "MI_GlassBlue", "GlassSteel": "MI_GlassSteel",
          "Concrete": "MI_City_Concrete", "Roof": "M_Roof", "Sidewalk": "M_Sidewalk", "Street": "M_Street", "Grass": "M_Grass",
          "Trees": "M_Trees", "TreesLight": "M_TreesLight", "Bark": "M_Bark", "WoodTank": "M_WoodTank", "Metal": "M_Metal", "Water": "M_Water", "Land": "M_DistantCity"}
+SLOTS.update({n: "M_" + n for n in ("CarBody", "CarGlass", "CarTire", "CarHeadlight", "CarTaillight", "TaxiBody", "TaxiSign")})
+SLOTS.update({n: "M_" + n for n in ("Paint", "Awning1", "Awning2", "Awning3", "Awning4", "Sign", "SignalBody", "Hydrant",
+                                   "BinGreen", "SubwayGreen", "SubwayStairs", "GlobeLight", "LampHead")})
+SLOTS.update({f"Sig{l}{g}": f"M_Sig{l}{g}" for l in ("Red", "Yel", "Grn") for g in ("A", "S")})
 
-manifest = json.load(open(os.path.join(SRC, "manifest.json")))["tiles"]
+_mf = json.load(open(os.path.join(SRC, "manifest.json")))
+PROPS = _mf.get("props", [])                 # car meshes for BP_Traffic (not placed as tiles)
+manifest = _mf["tiles"] + PROPS
 todo = []
 for name in manifest:
-    st = os.stat(os.path.join(SRC, name + ".glb"))
-    stamp = f"{st.st_size}-{int(st.st_mtime)}"
+    import zlib
+    data = open(os.path.join(SRC, name + ".glb"), "rb").read()
+    stamp = f"{len(data)}-{zlib.crc32(data):08x}"                 # content hash: unchanged tiles are not re-imported
     path = f"{DST}/{name}"
     if EAL.does_asset_exist(path) and EAL.get_metadata_tag(unreal.load_asset(path), "SourceStamp") == stamp:
         continue
@@ -45,7 +52,8 @@ for name, stamp in todo[:BATCH]:
         for a in eas.get_all_level_actors():
             if a.get_actor_label() == name:
                 eas.destroy_actor(a)
-        EAL.delete_asset(final)
+        if not EAL.delete_asset(final):           # still referenced (undo buffer / map): park it, 06_level cleans _old up
+            assert EAL.rename_asset(final, f"{DST}/_old/{name}_{stamp}"), f"park old {name}"
     assert EAL.rename_asset(sm_path.split(".")[0], final), f"rename {name}"
     sm = unreal.load_asset(final)
     mats = sm.get_editor_property("static_materials")
@@ -54,7 +62,7 @@ for name, stamp in todo[:BATCH]:
         assert slot in SLOTS, f"{name}: unknown material slot {slot}"
         sm.set_material(i, unreal.load_asset(f"{MATD}/{SLOTS[slot]}"))
     ns = sm.get_editor_property("nanite_settings")
-    ns.enabled = True
+    ns.enabled = name not in PROPS              # small instanced cars: classic meshes (per-instance colour data)
     sm.set_editor_property("nanite_settings", ns)
     EAL.set_metadata_tag(sm, "SourceStamp", stamp)
     EAL.save_asset(final)

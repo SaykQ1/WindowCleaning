@@ -30,6 +30,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 os.makedirs(OUT, exist_ok=True)
 CM = 100.0
 rng = random.Random(1811)
+rng2 = random.Random(42)          # street furniture / storefront details (keeps the building layout unchanged)
+STREET_R = 450.0                  # m around the tower: lane paint, signals, lamps, hydrants, storefronts
 TILE = 1500.0                      # m, building tiles
 NEAR = 900.0                       # m from the tower: extra detail (cornices, fire escapes, rooftop clutter)
 BOROUGH_R = 9000.0                 # m: 3D low-rise blocks in the other boroughs out to this radius
@@ -368,8 +370,34 @@ def build_block(F, W, D, z, residential_rows, sidewalk=4.5, is_grid=True):
                 build_lot(m, F, u, D / 2, u + w, D - s, z, lx, ly, ave_lot, near)
             else:
                 build_lot(m, F, u, s, u + w, D - s, z, lx, ly, ave_lot, near)
+            if math.hypot(lx, ly) < STREET_R and not (residential_rows and not ave_lot):
+                storefronts(m, F, u, u + w, s, D - s, first, end - (u + w) < 1)
         u += w
         first = False
+
+
+AWNINGS = ["Awning1", "Awning2", "Awning3", "Awning4"]
+
+
+def storefronts(m, F, u0, u1, v0, v1, first, last):
+    """ground-floor shops on the street faces of a lot: awning slab + sign board (only near the tower)."""
+    faces = [("v", v0, -1), ("v", v1, 1)] + ([("u", u0, -1)] if first else []) + ([("u", u1, 1)] if last else [])
+    for ax, at, sgn in faces:
+        a0, a1 = (u0, u1) if ax == "v" else (v0, v1)
+        x = a0 + 0.8
+        while x < a1 - 3:
+            w = min(rng2.uniform(6, 14), a1 - 0.8 - x)
+            if rng2.random() < 0.8 and w > 3:
+                mat = rng2.choice(AWNINGS)
+                if ax == "v":
+                    aw = F.rect(x + 0.3, min(at, at + 1.6 * sgn), x + w - 0.3, max(at, at + 1.6 * sgn))
+                    sg = F.rect(x + 0.6, min(at, at + 0.15 * sgn), x + w - 0.6, max(at, at + 0.15 * sgn))
+                else:
+                    aw = F.rect(min(at, at + 1.6 * sgn), x + 0.3, max(at, at + 1.6 * sgn), x + w - 0.3)
+                    sg = F.rect(min(at, at + 0.15 * sgn), x + 0.6, max(at, at + 0.15 * sgn), x + w - 0.6)
+                extrude(m, aw, 2.9, 3.25, mat, mat)
+                extrude(m, sg, 3.35, 4.1, "Sign", "Sign")
+            x += w
 
 
 def park(poly_m, tree_density, waters=(), clear=()):
@@ -460,6 +488,171 @@ for pred, ang, bu, bv, st in SUBZONES:
             build_block(F, bu, bv, z, residential_rows=z in ("village", "les"))
             n_blocks += 1
 print("manhattan blocks", n_blocks)
+
+# ------------------------------------------------------------------ street detail around the tower (NYC rules: one-way avenues
+# alternating from 6th Ave northbound, even-numbered streets eastbound / odd westbound; signals on the far-right corner)
+AVE_DIR = {}
+for _i, (_x, _n) in enumerate(AVES):
+    AVE_DIR[_x] = 1 if (_i - 6) % 2 == 0 else -1
+traffic = {"lanes": [], "signals": {"cycle": 30.0, "ave_green": 13.0, "yellow": 2.0}}
+
+
+def street_y(k):
+    return 40 + STREET_P * k
+
+
+def paint(m, x0, y0, x1, y1, mat="Paint"):
+    extrude(m, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], -0.15, -0.13, mat, mat)
+
+
+def dashes_y(m, x, y0, y1, dash=3.0, gap=6.0, w=0.15):
+    y = y0
+    while y + dash < y1:
+        paint(m, x - w, y, x + w, y + dash)
+        y += dash + gap
+
+
+def dashes_x(m, y, x0, x1, dash=3.0, gap=6.0, w=0.15):
+    x = x0
+    while x + dash < x1:
+        paint(m, x, y - w, x + dash, y + w)
+        x += dash + gap
+
+
+def bx(m, x0, y0, z0, x1, y1, z1, mat):
+    m.box(min(x0, x1) * CM, min(y0, y1) * CM, z0 * CM, max(x0, x1) * CM, max(y0, y1) * CM, z1 * CM, mat)
+
+
+def pole(m, x, y, h, r=0.12, mat="Metal"):
+    m.prism(x * CM, y * CM, 0, h * CM, r * CM, 8, mat, mat)
+
+
+def signal_head(m, x, y, z, face, group):
+    """housing with red/yellow/green lenses on the side facing `face` (towards the approaching cars)."""
+    fx, fy = face
+    bx(m, x - .22, y - .22, z - 1.1, x + .22, y + .22, z, "SignalBody")
+    for i, lamp in enumerate(("Red", "Yel", "Grn")):
+        lz = z - 0.2 - i * 0.35
+        lx, ly = x + fx * 0.22, y + fy * 0.22
+        if fx:
+            bx(m, lx, ly - .13, lz - .13, lx + fx * .05, ly + .13, lz + .13, f"Sig{lamp}{group}")
+        else:
+            bx(m, lx - .13, ly, lz - .13, lx + .13, ly + fy * .05, lz + .13, f"Sig{lamp}{group}")
+
+
+def signal_pole(m, x, y, arm_dx, arm_dy, arm_len, face, group):
+    pole(m, x, y, 6.5, 0.14, "SignalBody")
+    ex, ey = x + arm_dx * arm_len, y + arm_dy * arm_len
+    if arm_dx:
+        bx(m, x, y - .08, 6.1, ex, y + .08, 6.3, "SignalBody")
+    else:
+        bx(m, x - .08, y, 6.1, x + .08, ey, 6.3, "SignalBody")
+    signal_head(m, ex, ey, 6.1, face, group)
+    signal_head(m, x + face[0] * 0.3, y + face[1] * 0.3, 4.2, face, group)
+
+
+def street_lamp(m, x, y, dx, dy):
+    pole(m, x, y, 8.0, 0.11, "Metal")
+    ex, ey = x + dx * 2.2, y + dy * 2.2
+    bx(m, x - .06, y - .06, 7.8, ex + .06 * (1 if dx >= 0 else -1), ey + .06 * (1 if dy >= 0 else -1), 7.95, "Metal")
+    bx(m, ex - .35, ey - .2, 7.6, ex + .35, ey + .2, 7.85, "LampHead")
+
+
+near_aves = [x for x, _n in AVES if abs(x) < STREET_R + 300]
+for k in range(-12, 13):
+    ys = street_y(k)
+    for ax in near_aves:
+        if math.hypot(ax, ys) > STREET_R:
+            continue
+        m = tile_of(ax, ys)
+        ad, sd = AVE_DIR[ax], (1 if (42 + k) % 2 == 0 else -1)
+        hx, hy = AVE_W / 2, STREET_W / 2
+        for side in (-1, 1):                     # crosswalks across the avenue (north/south) and the street (east/west)
+            yb = ys + side * (hy + 0.6)
+            x = ax - hx + 0.6
+            while x < ax + hx - 0.6:
+                paint(m, x, min(yb, yb + side * 3.4), x + 0.6, max(yb, yb + side * 3.4))
+                x += 1.2
+            xb = ax + side * (hx + 0.6)
+            y = ys - hy + 0.6
+            while y < ys + hy - 0.6:
+                paint(m, min(xb, xb + side * 3.4), y, max(xb, xb + side * 3.4), y + 0.6)
+                y += 1.2
+        sy = ys - ad * (hy + 4.6)                # stop lines on the approach side
+        paint(m, ax - 12, min(sy, sy - ad * 0.5), ax + 12, max(sy, sy - ad * 0.5))
+        sx = ax - sd * (hx + 4.6)
+        paint(m, min(sx, sx - sd * 0.5), ys - 7, max(sx, sx - sd * 0.5), ys + 7)
+        signal_pole(m, ax + ad * (hx + 1.2), ys + ad * (hy + 1.2), -ad, 0, 7.0, (0, -ad), "A")
+        signal_pole(m, ax + sd * (hx + 1.2), ys - sd * (hy + 1.2), 0, sd, 5.0, (-sd, 0), "S")
+        for cx_, cy_ in ((1, 1), (-1, -1), (1, -1), (-1, 1)):   # corner clutter
+            px, py = ax + cx_ * (hx + 2.5), ys + cy_ * (hy + 2.5)
+            r = rng2.random()
+            if r < 0.35:
+                m.prism(px * CM, py * CM, 0, 0.75 * CM, 0.16 * CM, 8, "Hydrant", "Hydrant")
+                m.prism(px * CM, py * CM, 0.75 * CM, 0.9 * CM, 0.12 * CM, 8, "Hydrant", r_top=0.05 * CM)
+            elif r < 0.7:
+                m.prism(px * CM, py * CM, 0, 0.95 * CM, 0.3 * CM, 10, "BinGreen", "Metal")
+for k in range(-12, 13):                         # lane paint, lamps, street trees
+    y0, y1 = street_y(k) + STREET_W / 2 + 4.5, street_y(k + 1) - STREET_W / 2 - 4.5
+    for ax in near_aves:
+        if math.hypot(ax, (y0 + y1) / 2) > STREET_R:
+            continue
+        m = tile_of(ax, y0)
+        for i in range(1, 6):
+            dashes_y(m, ax - 12 + 4 * i, y0, y1)
+        paint(m, ax - 12.1, y0, ax - 11.9, y1)
+        paint(m, ax + 11.9, y0, ax + 12.1, y1)
+        for side in (-1, 1):
+            yy = y0 + 6
+            while yy < y1 - 4:
+                street_lamp(m, ax + side * (AVE_W / 2 + 0.7), yy, -side, 0)
+                yy += 28
+    ys = street_y(k)
+    for i in range(len(near_aves) - 1):
+        xa, xb = near_aves[i] + AVE_W / 2 + 4.5, near_aves[i + 1] - AVE_W / 2 - 4.5
+        if xb <= xa or math.hypot((xa + xb) / 2, ys) > STREET_R:
+            continue
+        m = tile_of((xa + xb) / 2, ys)
+        dashes_x(m, ys, xa, xb)
+        for side in (-1, 1):
+            xx = xa + 5
+            while xx < xb - 3:
+                cy_ = ys + side * (STREET_W / 2 + 1.2)
+                if rng2.random() < 0.55 and not (TOWER_RECT[0] - 5 < xx < TOWER_RECT[2] + 5 and abs(cy_) < 45):
+                    r = rng2.uniform(1.6, 2.3)
+                    m.prism(xx * CM, cy_ * CM, 0, 2.6 * CM, 0.12 * CM, 6, "Bark", "Bark")
+                    m.sphere(xx * CM, cy_ * CM, (2.6 + r * 0.7) * CM, r * CM, r * 0.85 * CM, "TreesLight" if rng2.random() < 0.5 else "Trees")
+                xx += rng2.uniform(9, 14)
+            street_lamp(m, (xa + xb) / 2, ys + side * (STREET_W / 2 + 0.7), 0, -side)
+# subway entrance across 6th Ave from the tower: green railings + globe lamps
+m = tile_of(-60, 20)
+sx0, sy0 = -62.0, 14.0
+extrude(m, [(sx0, sy0), (sx0 + 3.2, sy0), (sx0 + 3.2, sy0 + 7), (sx0, sy0 + 7)], 0, 0.05, "Metal", "SubwayStairs")
+for a, b, c, d in ((sx0, sy0, sx0 + 0.08, sy0 + 7), (sx0 + 3.12, sy0, sx0 + 3.2, sy0 + 7), (sx0, sy0 + 6.92, sx0 + 3.2, sy0 + 7)):
+    extrude(m, [(a, b), (c, b), (c, d), (a, d)], 0, 1.1, "SubwayGreen", "SubwayGreen")
+for gx in (sx0, sx0 + 3.2):
+    pole(m, gx, sy0, 1.6, 0.06, "SubwayGreen")
+    m.sphere(gx * CM, sy0 * CM, 1.8 * CM, 0.22 * CM, 0.22 * CM, "GlobeLight")
+
+# traffic lanes for the car system (metres; s runs along the driving direction from the lane start)
+for ax in near_aves:
+    if abs(ax) > 500:
+        continue
+    d = AVE_DIR[ax]
+    for i in (1, 2, 3, 4):
+        lx = ax - 12 + 4 * i - 2
+        stops = sorted((street_y(k) - d * (STREET_W / 2 + 5.0)) * d + 520.0 for k in range(-8, 8))
+        traffic["lanes"].append({"start": [lx, -d * 520.0], "dir": [0, d], "len": 1040.0, "group": "A",
+                                 "stops": [v for v in stops if 0 < v < 1040]})
+for k in range(-5, 6):
+    ys = street_y(k)
+    d = 1 if (42 + k) % 2 == 0 else -1
+    for off in (-2.5, 2.5):
+        stops = sorted((ax - d * (AVE_W / 2 + 5.0)) * d + 600.0 for ax in near_aves)
+        traffic["lanes"].append({"start": [-d * 600.0, ys + off], "dir": [d, 0], "len": 1200.0, "group": "S",
+                                 "stops": [v for v in stops if 0 < v < 1200]})
+json.dump(traffic, open(os.path.join(OUT, "traffic.json"), "w"), indent=1)
+print("traffic lanes", len(traffic["lanes"]))
 
 # ------------------------------------------------------------------ parks
 cpx0, cpy0, cpx1, cpy1 = CENTRAL_PARK
@@ -611,7 +804,8 @@ for (i, j), m in sorted(tiles.items()):
     manifest["tiles"].append(name)
     total += m.tri_count()
 for f in os.listdir(OUT):                         # stale tiles from an older layout
-    if f.endswith(".glb") and f[:-4] not in manifest["tiles"]:
+    if f.endswith(".glb") and f.startswith("SM_NYC_") and f[:-4] not in manifest["tiles"]:
         os.remove(os.path.join(OUT, f))
 json.dump(manifest, open(os.path.join(OUT, "manifest.json"), "w"), indent=1)
 print("tiles", len(manifest["tiles"]), "triangles", total)
+import build_cars  # noqa: E402,F401  (car meshes for BP_Traffic, adds "props" to the manifest)

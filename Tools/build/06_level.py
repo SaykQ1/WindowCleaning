@@ -121,6 +121,41 @@ for t in manifest:
     a.static_mesh_component.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
 print("city blocks", len(manifest), "tiles")
 
+# street traffic (cosmetic, local on every machine): lanes from Tools/city traffic.json, cars placed here
+traffic = json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/city/out/traffic.json"))
+import random as _random
+trng = _random.Random(5)
+tr = spawn(unreal.load_class(None, f"{BPD}/BP_Traffic.BP_Traffic_C"), (0, 0, 0), folder="P0/City", label="Traffic")
+L = {"LaneStart": [], "LaneDir": [], "LaneLen": [], "LaneGroup": [], "LaneStopFirst": [], "LaneStopCount": [], "StopS": []}
+C = {"CarLane": [], "CarS": [], "CarV": [], "CarLeader": [], "CarNext": [], "CarTaxi": [], "CarColor": [], "CarInst": []}
+PAINT = [(0.75, 0.10, 0.08), (0.10, 0.22, 0.55), (0.92, 0.92, 0.90), (0.08, 0.08, 0.09), (0.55, 0.57, 0.60), (0.12, 0.40, 0.25), (0.85, 0.45, 0.10)]
+for li, ln in enumerate(traffic["lanes"]):
+    L["LaneStart"].append(unreal.Vector(ln["start"][0] * 100, ln["start"][1] * 100, 0))
+    L["LaneDir"].append(unreal.Vector(ln["dir"][0], ln["dir"][1], 0))
+    length = ln["len"] * 100
+    L["LaneLen"].append(length)
+    L["LaneGroup"].append(0 if ln["group"] == "A" else 1)
+    stops = [s * 100 for s in ln["stops"]]
+    L["LaneStopFirst"].append(len(L["StopS"]))
+    L["LaneStopCount"].append(len(stops))
+    L["StopS"].extend(stops)
+    n = 5 if ln["group"] == "A" else 2
+    first = len(C["CarLane"])
+    for j in range(n):
+        s = (j + trng.uniform(0.0, 0.6)) * length / n
+        C["CarLane"].append(li)
+        C["CarS"].append(s)
+        C["CarV"].append(500.0)
+        C["CarLeader"].append(first + (j + 1) % n)                  # next car ahead (cyclic order never changes)
+        nxt = next((L["LaneStopFirst"][li] + k for k, st in enumerate(stops) if st - 150 > s), -1)
+        C["CarNext"].append(nxt)
+        C["CarTaxi"].append(trng.random() < 0.35)
+        C["CarColor"].append(unreal.Vector(*trng.choice(PAINT)))
+        C["CarInst"].append(0)
+for k, v in {**L, **C}.items():
+    tr.set_editor_property(k, v)
+print("traffic", len(L["LaneLen"]), "lanes", len(C["CarLane"]), "cars")
+
 # faces in rail order: (name, point on face plane, outward normal, panel yaw so local -X faces outward)
 FACES = [("Front", (0, 0), (-1, 0), 0), ("Right", (W / 2, W / 2), (0, 1), -90),
          ("Back", (W, 0), (1, 0), 180), ("Left", (W / 2, -W / 2), (0, -1), 90)]
@@ -177,6 +212,8 @@ ws.set_editor_property("default_game_mode", unreal.load_class(None, f"{gm}.BP_Cl
 les.save_current_level()
 if EAL.does_asset_exist(f"{ENV}/Meshes/SM_TowerPodium"):     # replaced by the street entrance
     print("delete podium", EAL.delete_asset(f"{ENV}/Meshes/SM_TowerPodium"))
+if EAL.does_directory_exist(f"{ENV}/City/_old"):              # tiles replaced by 02c_city while the map still used them
+    print("old tiles removed", EAL.delete_directory(f"{ENV}/City/_old"))
 for i in range(1, 7):                                          # retired OpenSCAD city blocks (Tools/city replaced them)
     if EAL.does_asset_exist(f"{ENV}/Meshes/SM_CityBlock_{i}"):
         EAL.delete_asset(f"{ENV}/Meshes/SM_CityBlock_{i}")

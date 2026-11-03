@@ -39,3 +39,5 @@
 | 2026-11-03 | (AI, pending review) Tower placed on 42nd St / 6th Ave (Bryant Park next door), facing west onto 6th Ave | AI choice inside the Manhattan layout |
 | 2026-11-03 | Art direction: toony and smooth, not realistic (cel shading, ink outlines, saturated pastel palette, round trees) | Developer request |
 | 2026-11-03 | (AI, pending review) Toon done as a post-process (cel bands + outlines) over standard lit materials; band thresholds / ink width are material parameters | Lets every existing asset go toon at once |
+| 2026-11-03 | (AI, pending review) Street traffic is cosmetic and local per machine (not replicated): players may see different car positions | Zero network cost; cars do not affect gameplay |
+| 2026-11-03 | (AI, pending review) Interior mapping is procedural (no textures) with a toon palette | Matches the toon direction; can be swapped for painted room atlases later |

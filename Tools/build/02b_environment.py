@@ -314,6 +314,98 @@ def distant_city():
 
 
 NYC["Land"] = distant_city()
+
+# ---------------------------------------------------------------- street furniture (D2)
+for _n, _rgb, _r in [("Paint", (0.92, 0.92, 0.88), 0.7), ("Awning1", (0.78, 0.16, 0.12), 0.8), ("Awning2", (0.10, 0.48, 0.26), 0.8),
+                     ("Awning3", (0.13, 0.22, 0.55), 0.8), ("Awning4", (0.92, 0.52, 0.10), 0.8), ("Sign", (0.96, 0.91, 0.76), 0.6),
+                     ("SignalBody", (0.13, 0.14, 0.13), 0.6), ("Hydrant", (0.82, 0.12, 0.08), 0.6), ("BinGreen", (0.10, 0.32, 0.18), 0.7),
+                     ("SubwayGreen", (0.10, 0.36, 0.20), 0.5), ("SubwayStairs", (0.30, 0.30, 0.32), 0.8),
+                     ("GlobeLight", (0.98, 0.92, 0.60), 0.4), ("LampHead", (0.88, 0.88, 0.78), 0.5)]:
+    NYC[_n] = flat_material("M_" + _n, _rgb, _r)
+
+
+def signal_material(name, lamp, phase, on_rgb):
+    """traffic light lens: lit (bright base colour) during its part of the 30 s cycle. Avenue group phase 0, street
+    group phase 0.5: avenue green 0-13 s, yellow 13-15 s, red 15-30 s. BP_Traffic uses the same timing."""
+    mat, path = new_material(name)
+    E = lambda cls, x, y: MEL.create_material_expression(mat, cls, x, y)
+    tm = E(unreal.MaterialExpressionTime, -900, 0)
+    dv = E(unreal.MaterialExpressionDivide, -750, 0)
+    dv.set_editor_property("const_b", 30.0)
+    MEL.connect_material_expressions(tm, "", dv, "A")
+    ad = E(unreal.MaterialExpressionAdd, -600, 0)
+    ad.set_editor_property("const_b", phase)
+    MEL.connect_material_expressions(dv, "", ad, "A")
+    t = E(unreal.MaterialExpressionFrac, -450, 0)
+    MEL.connect_material_expressions(ad, "", t, "")
+
+    def step_ge(edge, y):                      # 1 when t >= edge
+        e = E(unreal.MaterialExpressionStep, -300, y)
+        e.set_editor_property("const_y", edge)
+        MEL.connect_material_expressions(t, "", e, "X")
+        return e
+    if lamp == "Red":
+        on = step_ge(0.5, 0)
+    elif lamp == "Yel":
+        on = E(unreal.MaterialExpressionSubtract, -150, 0)
+        MEL.connect_material_expressions(step_ge(13.0 / 30.0, -100), "", on, "A")
+        MEL.connect_material_expressions(step_ge(0.5, 100), "", on, "B")
+    else:
+        on = E(unreal.MaterialExpressionOneMinus, -150, 0)
+        MEL.connect_material_expressions(step_ge(13.0 / 30.0, 0), "", on, "")
+    lit = E(unreal.MaterialExpressionConstant3Vector, -150, 200)
+    lit.set_editor_property("constant", unreal.LinearColor(*on_rgb, 1))
+    off = E(unreal.MaterialExpressionConstant3Vector, -150, 350)
+    off.set_editor_property("constant", unreal.LinearColor(*[c * 0.12 for c in on_rgb], 1))
+    lp = E(unreal.MaterialExpressionLinearInterpolate, 50, 200)
+    MEL.connect_material_expressions(off, "", lp, "A"); MEL.connect_material_expressions(lit, "", lp, "B")
+    MEL.connect_material_expressions(on, "", lp, "Alpha")
+    MEL.connect_material_property(lp, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    em = E(unreal.MaterialExpressionMultiply, 200, 350)
+    em.set_editor_property("const_b", 4.0)
+    MEL.connect_material_expressions(lp, "", em, "A")
+    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(mat)
+    EAL.save_asset(path)
+    return path
+
+
+# ---------------------------------------------------------------- cars (BP_Traffic)
+for _n, _rgb, _r in [("CarGlass", (0.10, 0.16, 0.24), 0.2), ("CarTire", (0.04, 0.04, 0.045), 0.8),
+                     ("CarHeadlight", (1.0, 0.97, 0.85), 0.3), ("CarTaillight", (0.85, 0.05, 0.05), 0.3),
+                     ("TaxiBody", (0.98, 0.72, 0.05), 0.45), ("TaxiSign", (0.95, 0.95, 0.90), 0.5)]:
+    NYC[_n] = flat_material("M_" + _n, _rgb, _r)
+
+
+def car_body():
+    """sedan paint: RGB from the instance's custom data 0..2 (BP_Traffic sets a colour per car)."""
+    mat, path = new_material("M_CarBody")
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    E = lambda cls, x, y: MEL.create_material_expression(mat, cls, x, y)
+    ch = []
+    for i in range(3):
+        e = E(unreal.MaterialExpressionPerInstanceCustomData, -600, i * 120)
+        e.set_editor_property("data_index", i)
+        e.set_editor_property("const_default_value", 0.5)
+        ch.append(e)
+    rg = E(unreal.MaterialExpressionAppendVector, -400, 0)
+    MEL.connect_material_expressions(ch[0], "", rg, "A"); MEL.connect_material_expressions(ch[1], "", rg, "B")
+    rgb = E(unreal.MaterialExpressionAppendVector, -250, 60)
+    MEL.connect_material_expressions(rg, "", rgb, "A"); MEL.connect_material_expressions(ch[2], "", rgb, "B")
+    MEL.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    r = E(unreal.MaterialExpressionConstant, -250, 250)
+    r.set_editor_property("r", 0.35)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(mat)
+    EAL.save_asset(path)
+    return path
+
+
+NYC["CarBody"] = car_body()
+
+for _g, _ph in (("A", 0.0), ("S", 0.5)):
+    for _l, _rgb in (("Red", (1.0, 0.08, 0.05)), ("Yel", (1.0, 0.75, 0.05)), ("Grn", (0.1, 1.0, 0.35))):
+        NYC[f"Sig{_l}{_g}"] = signal_material(f"M_Sig{_l}{_g}", _l, _ph, _rgb)
 print("nyc palette", all(EAL.does_asset_exist(v) for v in NYC.values()))
 for p in (m_bld, mi_tower, mi_city_a, mi_city_b, mi_city_c, m_ground, mi_clouds):
     print("material", p, EAL.does_asset_exist(p))
