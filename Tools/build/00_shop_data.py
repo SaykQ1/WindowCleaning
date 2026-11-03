@@ -9,7 +9,8 @@ if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
 
 STRUCTS = {
-    "FToolRow": [("DisplayName", "FString", ""), ("Price", "float", "0.0"), ("Radius", "float", "12.0"), ("Power", "float", "0.6")],
+    "FToolRow": [("DisplayName", "FString", ""), ("Price", "float", "0.0"), ("Radius", "float", "12.0"), ("Power", "float", "0.6"),
+                 ("Thickness", "float", "0.0")],   # >0: squeegee blade, Radius = half blade length
     "FUpgradeRow": [("DisplayName", "FString", ""), ("bTeamWide", "bool", "false"),
                      ("Price1", "float", "0.0"), ("Price2", "float", "0.0"), ("Price3", "float", "0.0"),
                      ("Mult1", "float", "1.25"), ("Mult2", "float", "1.5"), ("Mult3", "float", "1.75")],
@@ -26,9 +27,9 @@ for sname, fields in STRUCTS.items():
     EAL.save_asset(path)
 
 # tool order = upgrade order; each replaces the previous one (GDD 8.1). Radius cm, Power = cleanliness per tool-diameter moved
-TOOLS = [("Sponge", "Sponge", 0, 12, 0.6), ("SmallSqueegee", "Small squeegee", 400, 15, 1.0),
-         ("LargeSqueegee", "Large squeegee", 1500, 25, 1.0), ("DoubleSqueegee", "Double-headed squeegee", 4000, 25, 1.8),
-         ("RotaryBrush", "Rotating brush", 9000, 30, 2.5)]
+TOOLS = [("Sponge", "Sponge", 0, 12, 0.6, 0), ("SmallSqueegee", "Small squeegee", 400, 15, 1.0, 3),
+         ("LargeSqueegee", "Large squeegee", 1500, 25, 1.0, 3), ("DoubleSqueegee", "Double-headed squeegee", 4000, 25, 1.8, 6),
+         ("RotaryBrush", "Rotating brush", 9000, 30, 2.5, 0)]
 UPGRADES = [("Trolley", "Trolley speed", False, 300, 900, 2500), ("Winch", "Rope winch speed", False, 300, 900, 2500),
             ("Push", "Push-off power", False, 300, 900, 2500), ("Lift", "Gondola speed", True, 500, 1500, 4000)]
 
@@ -47,7 +48,15 @@ def table(name, struct, rows):
 
 
 dt_tools = table("DT_Tools", "FToolRow",
-                 [{"Name": k, "DisplayName": n, "Price": p, "Radius": r, "Power": w} for k, n, p, r, w in TOOLS])
+                 [{"Name": k, "DisplayName": n, "Price": p, "Radius": r, "Power": w, "Thickness": t} for k, n, p, r, w, t in TOOLS])
+# one-time migration: tables created before the Thickness column get the squeegee thickness values
+_col = next(c for c in unreal.DataTableFunctionLibrary.get_data_table_column_names(dt_tools) if str(c).startswith("Thickness"))   # UDS columns carry GUID suffixes
+_thk = [float(x) for x in unreal.DataTableFunctionLibrary.get_data_table_column_as_string(dt_tools, _col)]
+if not any(_thk):
+    assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(
+        [{"Name": k, "DisplayName": n, "Price": p, "Radius": r, "Power": w, "Thickness": t} for k, n, p, r, w, t in TOOLS]))
+    EAL.save_asset(f"{D}/DT_Tools", False)
+    print("migrated DT_Tools Thickness")
 dt_up = table("DT_Upgrades", "FUpgradeRow",
               [{"Name": k, "DisplayName": n, "bTeamWide": t, "Price1": a, "Price2": b, "Price3": c, "Mult1": 1.25, "Mult2": 1.5, "Mult3": 1.75}
                for k, n, t, a, b, c in UPGRADES])

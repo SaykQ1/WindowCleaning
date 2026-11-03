@@ -3,6 +3,20 @@
     "unreal": {
       "type": "http",
       "url": "http://127.0.0.1:8000/mcp"
+    },
+    "openscad": {
+      "type": "stdio",
+      "command": "C:/Tools/OpenSCAD-MCP-Server/.venv/Scripts/openscad-mcp.exe",
+      "args": [
+        "--output-dir",
+        "C:/Dev/Unreal/WindowCleaning/Tools/scad/out",
+        "--timeout",
+        "180"
+      ],
+      "env": {
+        "OPENSCAD_EXECUTABLE": "C:/Program Files/OpenSCAD/openscad.com",
+        "OPENSCADPATH": "C:/Users/MER~1/Documents/OpenSCAD/libraries"
+      }
     }
   }
 }

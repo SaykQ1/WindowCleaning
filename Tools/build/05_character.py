@@ -42,6 +42,8 @@ for n, t, d, e in [
     ("WalkSpeed", "float", "300.0", True), ("InteractReach", "float", "300.0", True), ("BoardDistance", "float", "400.0", True),
     ("Base_TrolleySpeed", "float", "300.0", False), ("Base_WinchSpeed", "float", "250.0", False), ("Base_PushOut", "float", "650.0", False),
     ("ShopWidget", "WBP_Shop", "", False),
+    ("ToolThickness", "float", "0.0", False),   # >0 = squeegee blade (half thickness, cm)
+    ("StampRadius", "float", "12.0", False), ("StampHalfWidth", "float", "0.0", False),   # stroke shape sent to panels
     ("S_PS", "BP_CleanerPlayerState", "", False), ("S_GS", "BP_CleaningGameState", "", False), ("S_Lvl", "int", "0", False),
     ("Gravity", "float", "980.0", True),
     ("Damping", "float", "0.25", True),            # fraction of velocity lost per second
@@ -373,12 +375,19 @@ cr = g.key(CR)
 ok = g.branch((cr, "bOk"))
 ti = g.call(LIB, "ToolInfo", Index=psg(g, "ToolIndex"))
 sR, sP = g.set("ToolRadius", (ti, "Radius")), g.set("CleanPower", (ti, "Power"))
+sT = g.set("ToolThickness", (ti, "Thickness"))
+blade = R(g.call(KML, "Greater_DoubleDouble", A=R(g.get("ToolThickness"), "ToolThickness"), B=0.0))
+sSR = g.set("StampRadius", R(g.call(KML, "SelectFloat", A=R(g.get("ToolThickness"), "ToolThickness"), B=R(g.get("ToolRadius"), "ToolRadius"), bPickA=blade)))
+sSH = g.set("StampHalfWidth", R(g.call(KML, "SelectFloat", B=0.0, bPickA=blade,
+            A=R(g.call(KML, "FMax", B=0.0, A=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("ToolRadius"), "ToolRadius"), B=R(g.get("ToolThickness"), "ToolThickness"))))))))
 k = g.call(KML, "Divide_DoubleDouble", A=(ti, "Radius"), B=12.0)
+# sponge/brush: block scaled with radius; squeegee: blade 2*Radius wide, 5 cm tall
 scl = g.call("SceneComponent", "SetRelativeScale3D", target=R(g.get("Tool"), "Tool"),
-             NewScale3D=R(g.call(KML, "MakeVector", X=0.05, Y=R(g.call(KML, "Multiply_DoubleDouble", A=R(k), B=0.22)),
-                                 Z=R(g.call(KML, "Multiply_DoubleDouble", A=R(k), B=0.12)))))
+             NewScale3D=R(g.call(KML, "MakeVector", X=0.05,
+                 Y=R(g.call(KML, "SelectFloat", A=R(g.call(KML, "Divide_DoubleDouble", A=(ti, "Radius"), B=50.0)), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(k), B=0.22)), bPickA=blade)),
+                 Z=R(g.call(KML, "SelectFloat", A=0.05, B=R(g.call(KML, "Multiply_DoubleDouble", A=R(k), B=0.12)), bPickA=blade)))))
 chain = [cr, (ok, "execute")]
-after_ok = [ti, sR, sP, scl]
+after_ok = [ti, sR, sP, sT, sSR, sSH, scl]
 for row, lvlv, stat in [("Trolley", "TrolleyLvl", "TrolleySpeed"), ("Winch", "WinchLvl", "WinchSpeed"), ("Push", "PushLvl", "PushOut")]:
     ui = g.call(LIB, "UpgradeInfo", RowName=row, Level=psg(g, lvlv))
     st = g.set(stat, R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Base_" + stat), "Base_" + stat), B=(ui, "Mult"))))
@@ -581,7 +590,7 @@ EP_REFS = tuple(g.ids[r] for r in (ok, free, acast))   # EndPlay nodes, extended
 # Owning client predicts the stroke locally, ServerStroke applies it authoritatively (grid, money,
 # completion), MC_Stroke replays it on every other machine. Strokes replicate, textures never do.
 eg = "EventGraph"
-NET_IN = [("Panel", "BP_GlassPanel"), ("WorldLocation", "FVector"), ("Radius", "float"), ("Amount", "float")]
+NET_IN = [("Panel", "BP_GlassPanel"), ("From", "FVector"), ("To", "FVector"), ("Radius", "float"), ("HalfWidth", "float"), ("Amount", "float")]
 g = G(bp, eg)
 ev_srv = g.node("custom_event", {"name": "ServerStroke", "replication": "server", "reliable": "true"}, {}, "ce")
 ev_mc = g.node("custom_event", {"name": "MC_Stroke", "replication": "multicast", "reliable": "false"}, {}, "ce")
@@ -593,7 +602,7 @@ for gid in (ev_srv, ev_mc):
 print("net events", compile_bp(bp))
 
 def stroke_args(ev):
-    return dict(WorldLocation=(ev, "WorldLocation"), Radius=(ev, "Radius"), Amount=(ev, "Amount"))
+    return dict(From=(ev, "From"), To=(ev, "To"), Radius=(ev, "Radius"), HalfWidth=(ev, "HalfWidth"), Amount=(ev, "Amount"))
 
 g = G(bp, eg)
 # ServerStroke: authoritative apply + money + panel/section completion, then fan out
@@ -879,16 +888,21 @@ onloc = g.call(KML, "Add_VectorVector", A=(hit, "Location"), B=R(g.call(KML, "Mu
 sOn = g.set("S_ToolLoc", R(onloc))
 moved = g.call(KML, "Vector_Distance", V1=(hit, "Location"), V2=R(g.get("LastToolLoc"), "LastToolLoc"))
 c1 = g.call(KML, "Greater_DoubleDouble", A=R(moved), B=0.3)
-c2 = g.call(KML, "Less_DoubleDouble", A=R(moved), B=60.0)
+c2 = g.call(KML, "Less_DoubleDouble", A=R(moved), B=150.0)   # bigger jumps = teleport/panel switch
 cond = g.call(KML, "BooleanAND", A=R(g.call(KML, "BooleanAND", A=R(c1), B=R(c2))),
               B=R(g.call(KML, "BooleanAND", A=R(g.get("bToolOnGlass"), "bToolOnGlass"), B=R(g.get("bCleaning"), "bCleaning"))))
 stroke = g.branch(R(cond))
-amount = g.call(KML, "Divide_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("CleanPower"), "CleanPower"), B=R(moved))),
-                B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("ToolRadius"), "ToolRadius"), B=2.0)))
-rad = R(g.get("ToolRadius"), "ToolRadius")
+# swept stroke from last frame's contact point: a full pass (moved >= 2x stamp radius) adds CleanPower, less adds a share
+amount = g.call(KML, "Multiply_DoubleDouble", A=R(g.get("CleanPower"), "CleanPower"),
+                B=R(g.call(KML, "FMin", B=1.0, A=R(g.call(KML, "Divide_DoubleDouble", A=R(moved),
+                    B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("StampRadius"), "StampRadius"), B=2.0)))))))
+rad = R(g.get("StampRadius"), "StampRadius")
+hw = R(g.get("StampHalfWidth"), "StampHalfWidth")
 auth = g.branch(R(g.call("Actor", "HasAuthority")))
-predict = g.call(PANEL, "ApplyStroke", target=panel, WorldLocation=(hit, "Location"), Radius=rad, Amount=R(amount))
-rpc = g.call("BP_CleanerCharacter_C", "ServerStroke", Panel=panel, WorldLocation=(hit, "Location"), Radius=rad, Amount=R(amount))
+last = R(g.get("LastToolLoc"), "LastToolLoc")
+predict = g.call(PANEL, "ApplyStroke", target=panel, From=last, To=(hit, "Location"), Radius=rad, HalfWidth=hw, Amount=R(amount))
+rpc = g.call("BP_CleanerCharacter_C", "ServerStroke", Panel=panel, From=R(g.get("LastToolLoc"), "LastToolLoc"), To=(hit, "Location"),
+             Radius=R(g.get("StampRadius"), "StampRadius"), HalfWidth=R(g.get("StampHalfWidth"), "StampHalfWidth"), Amount=R(amount))
 glassT = g.set("bToolOnGlass", "true")
 sLast = g.set("LastToolLoc", (hit, "Location"))
 # not on glass: hold the sponge in front of the camera
@@ -913,6 +927,19 @@ for old in ("ToolOffset", "ToolSensitivity", "ToolRangeX", "ToolMinY", "ToolMaxY
     if BS.variable_exists(bp, old):
         print("remove var", old, BS.remove_member_variable(bp, old, False))
 
+# guard: RPC flags come from the locally patched VibeUE build_graph ("replication" param). A stock/unpatched plugin
+# DLL silently creates plain events, which breaks multiplayer without any compile error.
+import re as _re
+_rpc = {}
+for _n in BS.get_nodes_in_graph(bp, "EventGraph", 0, "", False):
+    if "CustomEvent" in _n.node_type:
+        _first = _n.node_title.splitlines()[0]
+        _rpc[_re.match(r"[A-Za-z_]+?(?=RELIABLE|Replicated|$)", _first).group(0)] = _n.node_title
+for _ev, _tag in [("ServerStroke", "Executes On Server"), ("MC_Stroke", "Executes On All"), ("ServerRail", "Executes On Server"),
+                  ("ServerBoard", "Executes On Server"), ("ServerUnboard", "Executes On Server"), ("ServerLift", "Executes On Server"),
+                  ("ServerBuyTool", "Executes On Server"), ("ServerBuyUpgrade", "Executes On Server")]:
+    assert _tag in _rpc.get(_ev, ""), f"{_ev} is not an RPC - VibeUE RPC patch not loaded (rebuild the plugin), title={_rpc.get(_ev)!r}"
+print("rpc flags ok", len(_rpc))
 ok = compile_bp(bp)
 print("final", ok)
 cmc = unreal.get_default_object(unreal.load_class(None, f"{bp}.BP_CleanerCharacter_C")).get_editor_property("character_movement")

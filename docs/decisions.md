@@ -25,4 +25,6 @@
 | 2026-11-03 | Shop: a tool is bought by and for the buyer (from the shared pool); tools replace each other in DT order | Developer choice |
 | 2026-11-03 | Upgrades: Trolley, Winch, Push (per buyer) and Gondola speed (team-wide), 3 levels each | Developer chose the four; per-buyer vs team split proposed by AI |
 | 2026-11-03 | Provisional tool table: Sponge 0/12cm/0.6, Small squeegee 400/15/1.0, Large 1500/25/1.0, Double 4000/25/1.8, Rotating brush 9000/30/2.5 | Developer approved draft |
+| 2026-11-03 | (AI, pending review) Squeegees clean a horizontal blade strip: Radius = half blade length, new Thickness column (3 cm; double-headed 6 cm); sponge/brush stay round | Developer away; keeps the approved Radius/Price/Power numbers |
+| 2026-11-03 | (AI, pending review) Cleaning amount per stroke = Power x min(1, distance moved / tool thickness) — one full pass of a squeegee = Power | Same feel as the sponge rule, works for thin blades |
 
