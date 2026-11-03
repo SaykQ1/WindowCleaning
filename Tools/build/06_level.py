@@ -47,17 +47,51 @@ sun.light_component.set_editor_property("intensity", 10.0)
 spawn(unreal.SkyAtmosphere, (0, 0, 0), folder="P0/Sky", label="SkyAtmosphere")
 sky = spawn(unreal.SkyLight, (0, 0, 30000), folder="P0/Sky", label="SkyLight")
 sky.light_component.set_editor_property("real_time_capture", True)
-spawn(unreal.VolumetricCloud, (0, 0, 0), folder="P0/Sky", label="Clouds")
+clouds = spawn(unreal.VolumetricCloud, (0, 0, 0), folder="P0/Sky", label="Clouds")
+cc = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
+cc.set_editor_property("layer_bottom_altitude", 1.5)   # km: cloud deck 1.5-3.5 km, the work zone (3.8 km) sits above it
+cc.set_editor_property("layer_height", 2.0)            # thinner decks render nothing with the engine cloud material
+cc.set_editor_property("material", unreal.load_asset("/Game/WindowCleaning/Environment/Materials/MI_Clouds"))
 fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), folder="P0/Sky", label="Fog")
-fog.component.set_editor_property("fog_density", 0.002)
+fog.component.set_editor_property("fog_density", 0.01)          # haze over the city
+fog.component.set_editor_property("fog_height_falloff", 0.35)
 
 # skyscraper core: square tower, front facade plane at X = 0, building extends into +X, glass on all 4 faces
 import math
 COLS, ROWS, PW, PH, GAP = 6, 8, 300.0, 250.0, 20.0
-BASE_Z = 21000.0
+BASE_Z = 380000.0                    # bottom glass row at 3.8 km, above the clouds
 W = COLS * (PW + GAP) + 400          # square footprint (cm)
 top = BASE_Z + ROWS * (PH + GAP) + 600
-box("Tower", (W / 2, 0, top / 2), (W, W, top))
+ENV = "/Game/WindowCleaning/Environment"
+box("Tower", (W / 2, 0, top / 2), (W, W, top), mat=f"{ENV}/Materials/MI_TowerShaft")   # ground to roof
+
+
+def mesh_actor(label, mesh, loc, yaw=0.0, folder="P0/Building", mat=None):
+    a = spawn(unreal.StaticMeshActor, loc, (0, 0, yaw), folder=folder, label=label)
+    a.static_mesh_component.set_static_mesh(unreal.load_asset(mesh))
+    if mat:
+        a.static_mesh_component.set_material(0, unreal.load_asset(mat))
+    return a
+
+
+mesh_actor("TowerCrown", f"{ENV}/Meshes/SM_TowerCrown", (W / 2, 0, top), mat=f"{ENV}/Materials/MI_TowerShaft")
+mesh_actor("TowerPodium", f"{ENV}/Meshes/SM_TowerPodium", (W / 2, 0, 0), mat=f"{ENV}/Materials/MI_City_Concrete")
+
+# ground + city far below: 100 m blocks on a 120 m grid (20 m streets), plaza around the tower
+box("Ground", (W / 2, 0, -50), (40000000, 40000000, 100), folder="P0/City", mat=f"{ENV}/Materials/M_Ground")   # 400 km: edge sits in the horizon haze
+import random
+rng = random.Random(7)
+GRID, HALF = 12000.0, 13
+city_mats = [f"{ENV}/Materials/MI_City_Concrete", f"{ENV}/Materials/MI_City_Brick", f"{ENV}/Materials/MI_City_Glass"]
+n_blocks = 0
+for i in range(-HALF, HALF + 1):
+    for j in range(-HALF, HALF + 1):
+        if abs(i) <= 1 and abs(j) <= 1:
+            continue                                  # plaza + podium
+        mesh_actor(f"Block_{i}_{j}", f"{ENV}/Meshes/SM_CityBlock_{rng.randint(1, 6)}", (W / 2 + i * GRID, j * GRID, 0),
+                   yaw=90.0 * rng.randint(0, 3), folder="P0/City", mat=rng.choice(city_mats))
+        n_blocks += 1
+print("city blocks", n_blocks)
 
 # faces in rail order: (name, point on face plane, outward normal, panel yaw so local -X faces outward)
 FACES = [("Front", (0, 0), (-1, 0), 0), ("Right", (W / 2, W / 2), (0, 1), -90),

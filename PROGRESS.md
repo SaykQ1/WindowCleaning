@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-03 — E1: city, clouds, 3.8 km tower (OpenSCAD) — DONE (AI-checked visually in PIE while developer away)
+- OpenSCAD sources in `Tools/scad/`: `city_block.scad` (100 m plot, 3x3 lots, seeded massing with setbacks + plant rooms; 6 variants), `tower_parts.scad` (crown with setbacks/fins + 150 m mast; podium). `python Tools/scad/build_meshes.py` renders STL with `openscad.com` and writes flat-shaded OBJ (cm, Z up) to `Tools/scad/out/`; `02b_environment.py` imports them to `/Game/WindowCleaning/Environment/Meshes`.
+- OpenSCAD MCP server added to `.mcp.json` (same server as the developer's other projects); not loadable mid-session, so this pass used the same `openscad.com` CLI directly.
+- Materials: `M_Building` (world-aligned floor bands + window bays, so any stretched box gets right-sized windows), instances `MI_TowerShaft`, `MI_City_Concrete/Brick/Glass`; `M_Ground`; `MI_Clouds` (child of the engine cloud instance, coverage 0.12).
+- Level: work zone moved from 210 m to **3.8 km** (`BASE_Z = 380000`), tower shaft from the ground, crown + mast on the roof, podium at the base; 720 city blocks on a 120 m grid (~3.2 km square, plaza around the tower), 400 km ground, cloud deck 1.5-3.5 km, haze over the city.
+- Checked in PIE: both players still get hooks and hang at 3819 m; captures show clouds below with gaps and the city through them.
+Gotchas: a VolumetricCloud layer thinner than ~2 km renders nothing with the engine cloud material; a cloud MI parented to `m_SimpleVolumetricCloud` (not `_Inst`) renders nothing; a 1000 km ground box is culled (400 km is fine).
+
 ## 2026-11-03 — T1: squeegee strip + swept strokes — DONE (AI-tested in 2-player PIE while developer away)
 - `ApplyStroke(From, To, Radius, HalfWidth, Amount)`: every cell within a horizontal stadium swept along last->current contact point gains Amount (no more skipped cells on fast moves). Owner sends From/To/Radius/HalfWidth via ServerStroke/MC_Stroke.
 - `DT_Tools.Thickness` (new column; migrated once): >0 = squeegee blade, Radius = half blade length (Small 15/3, Large 25/3, Double 25/6); Sponge/Brush stay round. Amount = CleanPower x min(1, moved / (2 x stamp radius)). Tool mesh becomes a thin blade for squeegees.

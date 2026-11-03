@@ -8,3 +8,6 @@ Plugins/*/Binaries/
 Plugins/*/Intermediate/
 Tools/shot_*.png
 OpenSCAD/out/
+
+# OpenSCAD render output (rebuild with python Tools/scad/build_meshes.py)
+Tools/scad/out/*.stl
