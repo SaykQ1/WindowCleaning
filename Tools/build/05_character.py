@@ -31,6 +31,11 @@ for _c, _mesh, _loc, _rot, _scl in [("Body", "/Engine/BasicShapes/Cylinder.Cylin
     BS.set_component_property(bp, _c, "bOwnerNoSee", "True")
     BS.set_collision_settings(bp, _c, "NoCollision", "", "NoCollision", {})
 BS.set_component_property(bp, "Rope", "RelativeLocation", "(X=0,Y=0,Z=30)")
+# bosun chair (Tools/city/build_rig.py): hangs from the rope point, seat under the hips; shown only while on the rope
+comp("Chair", "StaticMeshComponent")
+assert BS.set_component_property(bp, "Chair", "StaticMesh", "/Game/WindowCleaning/Environment/City/SM_BosunChair.SM_BosunChair"), "chair mesh"
+BS.set_component_property(bp, "Chair", "RelativeLocation", "(X=-10,Y=0,Z=30)")
+BS.set_collision_settings(bp, "Chair", "NoCollision", "", "NoCollision", {})
 for k, v in {"CableWidth": "2.5", "NumSegments": "20", "SolverIterations": "4", "bAttachEnd": "true",
              "EndLocation": "(X=0,Y=0,Z=0)", "CableLength": "800"}.items():
     BS.set_component_property(bp, "Rope", k, v)
@@ -214,7 +219,8 @@ valid = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R
                           B=R(g.call(KSL, "IsValid", Object=R(g.get("Rail"), "Rail"))))))
 sS = g.set("RailS", R(g.get("RepRailS"), "RepRailS"))
 fr = g.key(RF, S=R(g.get("RailS"), "RailS"))
-place = g.call("Actor", "K2_SetActorLocation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(fr, "Location"), bSweep="false", bTeleport="true")
+place = g.call("Actor", "K2_SetActorLocationAndRotation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(fr, "Location"),
+               NewRotation=R(g.call(KML, "MakeRotFromX", X=(fr, "Inward"))), bSweep="false", bTeleport="true")   # trolley faces the facade
 attach = g.call("CableComponent", "SetAttachEndToComponent", target=R(g.get("Rope"), "Rope"),
                 Component=R(g.call("Actor", "K2_GetRootComponent", target=R(g.get("Anchor"), "Anchor"))))
 d0 = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
@@ -290,11 +296,13 @@ g = G(bp, F)
 walking = lambda: R(g.call(KML, "BooleanOR", A=R(g.get("bOnGondola"), "bOnGondola"), B=R(g.get("bOnFoot"), "bOnFoot")))
 vis = g.call("SceneComponent", "SetVisibility", target=R(g.get("Rope"), "Rope"),
              bNewVisibility=R(g.call(KML, "Not_PreBool", A=walking())), bPropagateToChildren="false")
+visC = g.call("SceneComponent", "SetVisibility", target=R(g.get("Chair"), "Chair"),
+              bNewVisibility=R(g.call(KML, "Not_PreBool", A=walking())), bPropagateToChildren="false")
 on = g.branch(walking())
 cmc = lambda: R(g.get("CharacterMovement"), "CharacterMovement")
 walk = g.call("CharacterMovementComponent", "SetMovementMode", target=cmc(), NewMovementMode="MOVE_Walking")
 fly = g.call("CharacterMovementComponent", "SetMovementMode", target=cmc(), NewMovementMode="MOVE_Flying")
-g.exec_((entry, "then"), vis, (on, "execute"))
+g.exec_((entry, "then"), vis, visC, (on, "execute"))
 g.exec_((on, "then"), walk)
 g.exec_((on, "else"), fly)
 g.flush()
@@ -652,7 +660,8 @@ _ns = g.call(KML, "Add_DoubleDouble", A=R(g.get("DispRailS"), "DispRailS"),
 sDisp = g.set("DispRailS", R(g.call(KML, "Subtract_DoubleDouble", A=R(_ns), B=R(g.call(KML, "Multiply_DoubleDouble", A=_L(),
               B=R(g.call(KML, "Conv_IntToDouble", InInt=R(g.call(KML, "FFloor", A=R(g.call(KML, "Divide_DoubleDouble", A=R(_ns), B=_L())))))))))))
 pfr = g.key(RF, S=R(g.get("DispRailS"), "DispRailS"))
-pplace = g.call("Actor", "K2_SetActorLocation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(pfr, "Location"), bSweep="false", bTeleport="true")
+pplace = g.call("Actor", "K2_SetActorLocationAndRotation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(pfr, "Location"),
+               NewRotation=R(g.call(KML, "MakeRotFromX", X=(pfr, "Inward"))), bSweep="false", bTeleport="true")   # trolley faces the facade
 pdist = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
 pcable = g.node("member_set", {"member": "CableLength", "class": "CableComponent"}, {"self": R(g.get("Rope"), "Rope"), "CableLength": R(pdist)}, "ms")
 g.exec_((tick, "then"), (ltick, "execute"))
@@ -808,7 +817,8 @@ wrap = g.call(KML, "Subtract_DoubleDouble", A=R(ns), B=R(g.call(KML, "Multiply_D
               A=R(g.call(KML, "Conv_IntToDouble", InInt=R(g.call(KML, "FFloor", A=R(g.call(KML, "Divide_DoubleDouble", A=R(ns), B=R(L))))))), B=R(L))))
 sS = g.set("RailS", R(wrap))
 fr = g.key(RF, S=R(g.get("RailS"), "RailS"))
-place = g.call("Actor", "K2_SetActorLocation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(fr, "Location"), bSweep="false", bTeleport="true")
+place = g.call("Actor", "K2_SetActorLocationAndRotation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(fr, "Location"),
+               NewRotation=R(g.call(KML, "MakeRotFromX", X=(fr, "Inward"))), bSweep="false", bTeleport="true")   # trolley faces the facade
 rot = g.call(KML, "RInterpTo", Current=R(g.call("Actor", "K2_GetActorRotation")), Target=R(g.call(KML, "MakeRotFromX", X=(fr, "Inward"))),
              DeltaTime=dt, InterpSpeed=R(g.get("TurnSpeed"), "TurnSpeed"))
 face = g.call("Actor", "K2_SetActorRotation", NewRotation=R(rot), bTeleportPhysics="false")
@@ -891,7 +901,8 @@ key = g.call("SplineComponent", "FindInputKeyClosestToWorldLocation", target=rai
 sS = g.set("RailS", R(g.call("SplineComponent", "GetDistanceAlongSplineAtSplineInputKey", target=rail_spline(g), InKey=R(key))))
 sV = g.set("RailVel", 0.0)
 fr = g.key(RF, S=R(g.get("RailS"), "RailS"))
-place = g.call("Actor", "K2_SetActorLocation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(fr, "Location"), bSweep="false", bTeleport="true")
+place = g.call("Actor", "K2_SetActorLocationAndRotation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(fr, "Location"),
+               NewRotation=R(g.call(KML, "MakeRotFromX", X=(fr, "Inward"))), bSweep="false", bTeleport="true")   # trolley faces the facade
 spot = g.call(KML, "Add_VectorVector", A=(fr, "Location"),
               B=R(g.call(KML, "Add_VectorVector", A=R(g.call(KML, "Multiply_VectorFloat", A=(fr, "Inward"), B=-30.0)), B="(X=0,Y=0,Z=-400)")))
 tp = g.call("Actor", "K2_SetActorLocation", NewLocation=R(spot), bSweep="false", bTeleport="true")

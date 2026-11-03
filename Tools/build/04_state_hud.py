@@ -8,8 +8,10 @@ anc = f"{BPD}/BP_RopeAnchor"
 ensure_bp(anc, unreal.Actor)
 if not BS.component_exists(anc, "Mesh"):
     BS.add_component(anc, "StaticMeshComponent", "Mesh")
-BS.set_component_property(anc, "Mesh", "StaticMesh", "/Engine/BasicShapes/Cube.Cube")
-BS.set_component_property(anc, "Mesh", "RelativeScale3D", "(X=0.12,Y=0.12,Z=0.12)")  # one small hook per player
+# trolley hook (Tools/city/build_rig.py): origin on the rail centreline, +X towards the facade (the character turns it)
+assert BS.set_component_property(anc, "Mesh", "StaticMesh", "/Game/WindowCleaning/Environment/City/SM_TrolleyHook.SM_TrolleyHook"), "hook mesh"
+BS.set_component_property(anc, "Mesh", "RelativeScale3D", "(X=1.0,Y=1.0,Z=1.0)")
+BS.set_collision_settings(anc, "Mesh", "NoCollision", "", "NoCollision", {})
 var(anc, "HookIndex", "int", "0", editable=True)   # server hands out free hooks lowest index first
 var(anc, "bTaken", "bool", "false")               # server-only bookkeeping: hook already handed out
 BS.set_property(anc, "bReplicates", "True")        # characters replicate a reference to their hook

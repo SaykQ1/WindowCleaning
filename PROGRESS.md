@@ -3,7 +3,7 @@
 ## 2026-11-03 — A4: city variety + landscape (Fable workers) — BUILT (AI checked editor views; lead review pending)
 - Worker A `Tools/city/buildings.py` (+56 palette slots): every lot within 1 km gets its own seeded look — setback / podium / prism / ribbon / fin / twin+skybridge / terraced / piloti towers, five mid-rise types, 14 crown types, bases, cornices, balconies, bands, billboards, roof gardens. Layout outside 1 km byte-identical.
 - Worker B `Tools/city/landscape.py` (+45 slots): curbs, paving, ~3.4 k trees in pits, benches, planters, bike racks, cafes, kiosks, bus shelters, carts; tower plaza (fountain, seating steps, totem, pocket park), Bryant Park (lawn, gravel, fountain, chairs), Broadway paving + TKTS steps, Park Ave medians. Keep-clear zones asserted by the generator.
-- City now 6.4 M triangles (139 tiles). Rig pack (rail, trolley hook, bosun chair) merged + imported, not yet wired into the BPs.
+- City now 6.4 M triangles (139 tiles). Rig pack wired: rail ring = SM_RailStraight runs + SM_RailCorner arcs (attached to the rail, ride with the gondola), BP_RopeAnchor shows SM_TrolleyHook turned to face the facade (character sets location + MakeRotFromX(Inward)), bosun chair on every character while on the rope.
 
 ## 2026-11-03 — A3: gondola art — BUILT (AI checked editor views; developer to test)
 - `Tools/city/build_gondola.py` (Fable worker): `SM_GondolaBody`, chunky toon BMU cradle (teal/orange/cream, hazard bands, two orange masts with hoist housings + amber beacons, wire ropes, work lights, water tank, buckets, squeegee rack, hose reel, first-aid box, extinguisher, lockers + pump under the floor, bumper rollers on the building side), 5.5 k tris, palette_gondola.json. Open +X side and the walkway are asserted clear by the generator.

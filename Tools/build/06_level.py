@@ -198,12 +198,20 @@ for (kx, ky), a0 in corners:
         pts.append(unreal.Vector(kx + RAIL_OFF * math.cos(a), ky + RAIL_OFF * math.sin(a), anchor_z))
 rail = spawn(unreal.load_class(None, f"{BPD}/BP_RoofRail.BP_RoofRail_C"), (W / 2, 0, anchor_z), folder="P0/Rail", label="RoofRail")
 rail.set_editor_property("RailPoints", pts)
-for nm, ctr, size in [("Front", (-RAIL_OFF, 0), (8, W, 8)), ("Right", (W / 2, W / 2 + RAIL_OFF), (W, 8, 8)),
-                      ("Back", (W + RAIL_OFF, 0), (8, W, 8)), ("Left", (W / 2, -W / 2 - RAIL_OFF), (W, 8, 8))]:
-    beam = box(f"RailBeam_{nm}", (ctr[0], ctr[1], anchor_z + 10), size, folder="P0/Rail")   # rail ring visual, rides with it
-    beam.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    beam.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-    beam.attach_to_actor(rail, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
+# rail visuals (Tools/city/build_rig.py): straight runs of SM_RailStraight (100 cm along local +Y, local +X = facade)
+# stretched to each face, SM_RailCorner quarter arcs (r 40) at the corners; all ride with the rail / gondola
+KWr = unreal.AttachmentRule.KEEP_WORLD
+for nm, start, yaw in (("Front", (-RAIL_OFF, -W / 2), 0.0), ("Right", (0.0, W / 2 + RAIL_OFF), -90.0),
+                       ("Back", (W + RAIL_OFF, W / 2), 180.0), ("Left", (W, -W / 2 - RAIL_OFF), 90.0)):
+    seg = mesh_actor(f"RailBeam_{nm}", f"{ENV}/City/SM_RailStraight", (start[0], start[1], anchor_z), yaw=yaw, folder="P0/Rail")
+    seg.set_actor_scale3d(unreal.Vector(1, W / 100.0, 1))
+for nm, c, yaw in (("FL", (0.0, W / 2), 90.0), ("BR", (W, W / 2), 0.0), ("BL", (W, -W / 2), -90.0), ("FR", (0.0, -W / 2), 180.0)):
+    mesh_actor(f"RailCorner_{nm}", f"{ENV}/City/SM_RailCorner", (c[0], c[1], anchor_z), yaw=yaw, folder="P0/Rail")
+for a_ in eas.get_all_level_actors():
+    if a_.get_actor_label().startswith(("RailBeam_", "RailCorner_")):
+        a_.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        a_.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        a_.attach_to_actor(rail, "", KWr, KWr, KWr, False)
 
 # shared gondola in front of the front face (open side towards the glass); the rail ring + hooks ride with it
 gondola = spawn(unreal.load_class(None, f"{BPD}/BP_Gondola.BP_Gondola_C"), (-RAIL_OFF - 140, 0, GONDOLA_Z), folder="P0/Gondola", label="Gondola")
