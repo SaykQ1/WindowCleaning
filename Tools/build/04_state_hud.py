@@ -162,6 +162,11 @@ var(gs, "PaidSections", "int", "", array=True)
 var(gs, "S_AllDone", "bool", "true")
 var(gs, "S_Sum", "float", "0.0")
 var(gs, "S_Count", "int", "0")
+var(gs, "LastNotice", "FString", "")       # team-wide message (section bonus); HUDs show it when NoticeSerial changes
+var(gs, "NoticeSerial", "int", "0")
+compile_bp(gs)
+for _n in ("LastNotice", "NoticeSerial"):
+    unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)
 compile_bp(gs)
 exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/tuning.py", encoding="utf-8").read())
 build_load_tuning(gs, "gamestate")
@@ -198,14 +203,15 @@ paid = g.call("KismetArrayLibrary", "Array_Contains", TargetArray=R(g.get("PaidS
 ok = g.branch(R(g.call(KML, "BooleanAND", A=R(g.get("S_AllDone"), "S_AllDone"), B=R(g.call(KML, "Not_PreBool", A=R(paid))))))
 add = g.call("KismetArrayLibrary", "Array_Add", TargetArray=R(g.get("PaidSections"), "PaidSections"), NewItem=(entry, "SectionId"))
 s3 = g.set("Money", R(g.call(KML, "Add_DoubleDouble", A=R(g.get("Money"), "Money"), B=R(g.get("SectionBonus"), "SectionBonus"))))
-msg = g.call("KismetSystemLibrary", "PrintString", InString="Section complete! Bonus paid.", Duration=4.0,
-             TextColor="(R=0.2,G=1.0,B=0.3,A=1.0)")
+msg = g.set("LastNotice", R(g.call("KismetStringLibrary", "Concat_StrStr", A="Section complete!  Team bonus +$",
+             B=R(g.call("KismetStringLibrary", "Conv_IntToString", InInt=R(g.call(KML, "Round", A=R(g.get("SectionBonus"), "SectionBonus"))))))))
+bump = g.set("NoticeSerial", R(g.call(KML, "Add_IntInt", A=R(g.get("NoticeSerial"), "NoticeSerial"), B=1)))
 g.exec_((entry, "then"), s1, all_, (loop, "execute"))
 g.exec_((loop, "LoopBody"), (cast, "execute"))
 g.exec_((cast, "then"), (br, "execute"))
 g.exec_((br, "then"), s2)
 g.exec_((loop, "Completed"), (ok, "execute"))
-g.exec_((ok, "then"), add, s3, msg)
+g.exec_((ok, "then"), add, s3, msg, bump)
 g.flush()
 
 # GetFacadeCleanFraction -> Fraction (average over all panels)
@@ -368,6 +374,16 @@ for n in ["MoneyText", "CleanText", "RopeText"]:
     WS.set_property(hud, n, "Font.Size", "26")
     WS.set_property(hud, n, "ShadowOffset", "(X=2.0,Y=2.0)")
     WS.set_property(hud, n, "ShadowColorAndOpacity", "(R=0.0,G=0.0,B=0.0,A=0.8)")
+if not WS.widget_exists(hud, "NoticeText"):
+    WS.add_component(hud, "TextBlock", "NoticeText", "Root", True)
+for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "0", "Anchor Max Y": "0", "Alignment X": "0.5",
+             "Alignment Y": "0", "Position X": "0", "Position Y": "90", "Size X": "1000", "Size Y": "50"}.items():
+    WS.set_property(hud, "NoticeText", k, v)
+WS.set_property(hud, "NoticeText", "Font.Size", "28")
+WS.set_property(hud, "NoticeText", "Justification", "Center")
+WS.set_property(hud, "NoticeText", "ColorAndOpacity", "(SpecifiedColor=(R=1.0,G=0.85,B=0.2,A=1.0),ColorUseRule=UseColor_Specified)")
+WS.set_property(hud, "NoticeText", "ShadowOffset", "(X=2.0,Y=2.0)")
+WS.set_property(hud, "NoticeText", "Text", "")
 if not WS.widget_exists(hud, "Crosshair"):
     WS.add_component(hud, "TextBlock", "Crosshair", "Root", False)
 WS.set_property(hud, "Crosshair", "Text", "+")

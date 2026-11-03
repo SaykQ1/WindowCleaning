@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-03 — C1: notices + smooth remote hooks — DONE (AI-tested in 2-player PIE)
+- HUD `NoticeText` line (4 s): `Notify(Msg)`; `UpdateNotice` runs in the owner's 5 Hz HUD refresh (chain: ApplyLoadout -> UpdateNotice -> ServerPose).
+- Purchases: server answers the buyer with `ClientNotice` (Client, Reliable): "Purchased: X" / "Upgraded: X" / can't-buy reasons.
+- Section bonus: GameState `LastNotice` + `NoticeSerial` (Replicated) replace the server-only PrintString; every HUD shows it once.
+- Other players' hooks ease along the rail (`DispRailS`, shortest way round the loop, x10/s) instead of jumping at replication rate.
+- PIE checks: broke client upgrade -> notice only on that client; after +$1000 -> Trolley Lv1, speed 300 -> 375, "Upgraded" notice; 24 panels of section 0 cleaned by client RPCs -> money 4500 + 500 bonus on both, notice on both HUDs, gone after 4 s; client trolley moved 4.5 m, host sees the same hook position.
+- Not done: gondola sway (needs visual-only meshes split from collision to honour the "sway only on visual mesh" decision).
+
 ## 2026-11-03 — V1: other players visible (body, head look, tool) — DONE (AI-tested in 2-player PIE)
 - `BP_CleanerCharacter`: placeholder `Body` (leaning cylinder) + `Head` (sphere), `bOwnerNoSee` so your own camera is clear.
 - Owner sends `ServerPose(ToolLoc, Look)` (Server, Unreliable) from the 5 Hz HUD timer -> `RepToolLoc`/`RepLook` (Replicated). Non-owner copies ease the tool (VInterp 12) and head (RInterp 12) to it.

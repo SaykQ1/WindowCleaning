@@ -80,6 +80,8 @@ for n, t, d, e in [
     ("HUD", "WBP_HUD", "", False),
     ("RepToolLoc", "FVector", "", False), ("RepLook", "FRotator", "", False),   # owner pose for other players (5 Hz)
     ("S_HeadRot", "FRotator", "", False),
+    ("NoticeUntil", "float", "0.0", False), ("SeenNoticeSerial", "int", "0", False),   # HUD notice line
+    ("DispRailS", "float", "0.0", False),   # smoothed RepRailS for other players' hooks
     ("S_Vel", "FVector", "", False), ("S_ToolLoc", "FVector", "", False),
 ]:
     var(bp, n, t, d, editable=e)
@@ -477,6 +479,43 @@ g.exec_((pc, "then"), mode, cur)
 g.flush()
 compile_bp(bp)
 
+# ------------------------------------------------------------------ Notify(Msg): HUD notice line for ~4 s (owner)
+func(bp, "Notify", inputs=[("Msg", "FString")])
+entry, _ = entry_result(bp, "Notify")
+g = G(bp, "Notify")
+hv = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("HUD"), "HUD"))))
+nt = g.node("member_get", {"member": "NoticeText", "class": "WBP_HUD_C"}, {"self": R(g.get("HUD"), "HUD")}, "mg")
+st = g.call("TextBlock", "SetText", target=(nt, "NoticeText"), InText=R(g.call("KismetTextLibrary", "Conv_StringToText", InString=(entry, "Msg"))))
+su = g.set("NoticeUntil", R(g.call(KML, "Add_DoubleDouble", A=R(g.call(KSL, "GetGameTimeInSeconds")), B=4.0)))
+g.exec_((entry, "then"), (hv, "execute"))
+g.exec_((hv, "then"), st, su)
+g.flush()
+compile_bp(bp)
+
+# UpdateNotice (owner, 5 Hz): clear an expired notice, show a new team notice from the GameState
+func(bp, "UpdateNotice")
+entry, _ = entry_result(bp, "UpdateNotice")
+g = G(bp, "UpdateNotice")
+gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
+gsr = (gsc, "AsBP Cleaning Game State")
+hv = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("HUD"), "HUD"))))
+nser = g.node("member_get", {"member": "NoticeSerial", "class": GSC}, {"self": gsr}, "mg")
+newn = g.branch(R(g.call(KML, "NotEqual_IntInt", A=(nser, "NoticeSerial"), B=R(g.get("SeenNoticeSerial"), "SeenNoticeSerial"))))
+seen = g.set("SeenNoticeSerial", (nser, "NoticeSerial"))
+ntext = g.node("member_get", {"member": "LastNotice", "class": GSC}, {"self": gsr}, "mg")
+shown = g.key("FUNC BP_CleanerCharacter_C::Notify", Msg=(ntext, "LastNotice"))
+expired = g.branch(R(g.call(KML, "Greater_DoubleDouble", A=R(g.call(KSL, "GetGameTimeInSeconds")), B=R(g.get("NoticeUntil"), "NoticeUntil"))))
+clear = g.call("TextBlock", "SetText", target=(g.node("member_get", {"member": "NoticeText", "class": "WBP_HUD_C"}, {"self": R(g.get("HUD"), "HUD")}, "mg"), "NoticeText"),
+               InText="")
+g.exec_((entry, "then"), (hv, "execute"))
+g.exec_((hv, "then"), (gsc, "execute"))
+g.exec_((gsc, "then"), (expired, "execute"))
+g.exec_((expired, "then"), clear, (newn, "execute"))
+g.exec_((expired, "else"), (newn, "execute"))
+g.exec_((newn, "then"), seen, shown)
+g.flush()
+compile_bp(bp)
+
 # ------------------------------------------------------------------ EventGraph
 clear_graph(bp, "EventGraph")
 eg = "EventGraph"
@@ -539,7 +578,15 @@ urail = g.key("FUNC BP_CleanerCharacter_C::UpdateRail", DeltaTime=(tick, "DeltaS
 pens = g.key(ER)
 pvalid = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))),
                            B=R(g.call(KSL, "IsValid", Object=R(g.get("Rail"), "Rail"))))))
-pfr = g.key(RF, S=R(g.get("RepRailS"), "RepRailS"))
+_L = lambda: R(g.call("SplineComponent", "GetSplineLength", target=rail_spline(g)))
+_d0 = g.call(KML, "Subtract_DoubleDouble", A=R(g.get("RepRailS"), "RepRailS"), B=R(g.get("DispRailS"), "DispRailS"))
+_d = g.call(KML, "Subtract_DoubleDouble", A=R(_d0), B=R(g.call(KML, "Multiply_DoubleDouble", A=_L(),
+            B=R(g.call(KML, "Conv_IntToDouble", InInt=R(g.call(KML, "Round", A=R(g.call(KML, "Divide_DoubleDouble", A=R(_d0), B=_L())))))))))
+_ns = g.call(KML, "Add_DoubleDouble", A=R(g.get("DispRailS"), "DispRailS"),
+             B=R(g.call(KML, "Multiply_DoubleDouble", A=R(_d), B=R(g.call(KML, "FMin", A=1.0, B=R(g.call(KML, "Multiply_DoubleDouble", A=(tick, "DeltaSeconds"), B=10.0)))))))
+sDisp = g.set("DispRailS", R(g.call(KML, "Subtract_DoubleDouble", A=R(_ns), B=R(g.call(KML, "Multiply_DoubleDouble", A=_L(),
+              B=R(g.call(KML, "Conv_IntToDouble", InInt=R(g.call(KML, "FFloor", A=R(g.call(KML, "Divide_DoubleDouble", A=R(_ns), B=_L())))))))))))
+pfr = g.key(RF, S=R(g.get("DispRailS"), "DispRailS"))
 pplace = g.call("Actor", "K2_SetActorLocation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(pfr, "Location"), bSweep="false", bTeleport="true")
 pdist = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
 pcable = g.node("member_set", {"member": "CableLength", "class": "CableComponent"}, {"self": R(g.get("Rope"), "Rope"), "CableLength": R(pdist)}, "ms")
@@ -559,7 +606,7 @@ sHR = g.set("S_HeadRot", R(g.call(KML, "RInterpTo", Current=R(g.get("S_HeadRot")
 vh0 = g.call("SceneComponent", "K2_SetRelativeRotation", target=headc(), bSweep="false", bTeleport="false",
              NewRotation=(sHR, "Output_Get"))
 g.exec_((ltick, "else"), pens, (pvalid, "execute"))
-g.exec_((pvalid, "then"), pplace, pcable, vt, sHR, vh0)
+g.exec_((pvalid, "then"), sDisp, pplace, pcable, vt, sHR, vh0)
 g.exec_((pvalid, "else"), vt)
 
 # Input: move (WASD)
@@ -610,10 +657,11 @@ upd = g.call("WBP_HUD_C", "UpdateHUD", target=R(g.get("HUD"), "HUD"), Money=(mon
              RopeLength=R(g.get("RopeLength"), "RopeLength"))
 g.exec_(rh, (gsc, "execute"))
 alo = g.key("FUNC BP_CleanerCharacter_C::ApplyLoadout")
-g.exec_((gsc, "then"), frac, upd, alo)
+unot = g.key("FUNC BP_CleanerCharacter_C::UpdateNotice")
+g.exec_((gsc, "then"), frac, upd, alo, unot)
 g.flush()
 EP_REFS = tuple(g.ids[r] for r in (ok, free, acast))   # EndPlay nodes, extended by the gondola section
-HUD_TAIL = g.ids[alo]                                   # owner 5 Hz refresh, extended by the pose RPC
+HUD_TAIL = g.ids[unot]                                  # owner 5 Hz refresh, extended by the pose RPC
 
 # ------------------------------------------------------------------ Networked cleaning
 # Owning client predicts the stroke locally, ServerStroke applies it authoritatively (grid, money,
@@ -844,6 +892,15 @@ g.flush()
 ev_pose = g.ids[ev_pose]
 assert BS.add_custom_event_input(bp, eg, ev_pose, "ToolLoc", "FVector")
 assert BS.add_custom_event_input(bp, eg, ev_pose, "Look", "FRotator")
+g = G(bp, eg)
+ev_cn = g.node("custom_event", {"name": "ClientNotice", "replication": "client", "reliable": "true"}, {}, "ce")
+g.flush()
+ev_cn = g.ids[ev_cn]
+assert BS.add_custom_event_input(bp, eg, ev_cn, "Msg", "FString")
+compile_bp(bp)
+g = G(bp, eg)
+g.exec_((ev_cn, "then"), g.key("FUNC BP_CleanerCharacter_C::Notify", Msg=(ev_cn, "Msg")))
+g.flush()
 compile_bp(bp)
 _BEL.set_blueprint_variable_replication(unreal.load_asset(bp), "RepToolLoc", unreal.BlueprintVariableReplication.REPLICATED)
 _BEL.set_blueprint_variable_replication(unreal.load_asset(bp), "RepLook", unreal.BlueprintVariableReplication.REPLICATED)
@@ -881,7 +938,10 @@ pay = g.node("member_set", {"member": "Money", "class": GSC},
 give = g.node("member_set", {"member": "ToolIndex", "class": PSC}, {"self": R(g.get("S_PS"), "S_PS"), "ToolIndex": (ev_t, "Index")}, "ms")
 g.exec_((ev_t, "then"), cr, (ok, "execute"))
 g.exec_((ok, "then"), ti, (can, "execute"))
-g.exec_((can, "then"), pay, give)
+okmsg = g.call("BP_CleanerCharacter_C", "ClientNotice", Msg=R(g.call("KismetStringLibrary", "Concat_StrStr", A="Purchased: ", B=(ti, "DisplayName"))))
+nomsg = g.call("BP_CleanerCharacter_C", "ClientNotice", Msg="Can't buy that tool (need a later tool and enough team money)")
+g.exec_((can, "then"), pay, give, okmsg)
+g.exec_((can, "else"), nomsg)
 
 # ServerBuyUpgrade(Row): next level if not maxed and affordable; Lift also re-tunes the gondola
 cr = g.key(CR)
@@ -896,7 +956,10 @@ pay = g.node("member_set", {"member": "Money", "class": GSC},
 new = lambda: R(g.call(KML, "Add_IntInt", A=R(g.get("S_Lvl"), "S_Lvl"), B=1))
 g.exec_((ev_p, "then"), cr, (ok, "execute"))
 g.exec_((ok, "then"), ul, sL, ui, (can, "execute"))
-g.exec_((can, "then"), pay)
+upmsg = g.call("BP_CleanerCharacter_C", "ClientNotice", Msg=R(g.call("KismetStringLibrary", "Concat_StrStr", A="Upgraded: ", B=(ui, "DisplayName"))))
+nomsg2 = g.call("BP_CleanerCharacter_C", "ClientNotice", Msg="Can't upgrade (maxed or not enough team money)")
+g.exec_((can, "then"), upmsg, pay)      # message first; pay.then continues into the level branches below
+g.exec_((can, "else"), nomsg2)
 prev = pay
 for row, member, owner in [("Trolley", "TrolleyLvl", "ps"), ("Winch", "WinchLvl", "ps"), ("Push", "PushLvl", "ps"), ("Lift", "LiftLvl", "gs")]:
     b = g.branch(R(g.call(KML, "EqualEqual_NameName", A=(ev_p, "Row"), B=row)))
@@ -913,6 +976,7 @@ for row, member, owner in [("Trolley", "TrolleyLvl", "ps"), ("Winch", "WinchLvl"
         g.exec_(st, eg_, (gv, "execute"))
         g.exec_((gv, "then"), al)
     prev = (b, "else")
+g.exec_(prev, upmsg)
 g.flush()
 print("shop rpcs", compile_bp(bp))
 
@@ -985,7 +1049,8 @@ for _n in BS.get_nodes_in_graph(bp, "EventGraph", 0, "", False):
         _rpc[_re.match(r"[A-Za-z_]+?(?=RELIABLE|Replicated|$)", _first).group(0)] = _n.node_title
 for _ev, _tag in [("ServerStroke", "Executes On Server"), ("MC_Stroke", "Executes On All"), ("ServerRail", "Executes On Server"),
                   ("ServerBoard", "Executes On Server"), ("ServerUnboard", "Executes On Server"), ("ServerLift", "Executes On Server"),
-                  ("ServerBuyTool", "Executes On Server"), ("ServerBuyUpgrade", "Executes On Server"), ("ServerPose", "Executes On Server")]:
+                  ("ServerBuyTool", "Executes On Server"), ("ServerBuyUpgrade", "Executes On Server"), ("ServerPose", "Executes On Server"),
+                  ("ClientNotice", "Executes on Owning Client")]:
     assert _tag in _rpc.get(_ev, ""), f"{_ev} is not an RPC - VibeUE RPC patch not loaded (rebuild the plugin), title={_rpc.get(_ev)!r}"
 print("rpc flags ok", len(_rpc))
 ok = compile_bp(bp)
