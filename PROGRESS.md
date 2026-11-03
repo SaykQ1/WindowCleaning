@@ -1,13 +1,14 @@
 # Progress
 
-## 2026-11-03 — P1c: glass state catch-up (late join / lost strokes) — BUILT, awaiting user test
+## 2026-11-03 — P1c: glass state catch-up (late join / lost strokes) — DONE (user-tested, PIE late join)
 - `BP_GlassPanel.CleanBytes` (byte per cell, 0..255) written by the server inside `ApplyStroke`, replicated RepNotify at NetUpdateFrequency 2 Hz.
 - `SyncFromServer` (OnRep + end of client `InitPanel`) merges with max(local, server) — cleaning only goes up, so the owner's predicted strokes never flicker back. Redraws only cells that changed.
 - Strokes still go RPC + multicast for instant feedback; CleanBytes is the eventual-consistency backstop.
 - Note: UE 5.8 has no 2048-element rep array cap (Iris limit 65535), so 60x50 = 3000 cells is fine.
+PIE late join: Editor Preferences > General > Experimental > PIE > Allow late joining (`bAllowLateJoinInPIE` on `/Script/UnrealEd.EditorExperimentalSettings`), then toolbar "Add Client".
 Gotcha: `unreal.SystemLibrary.execute_console_command(None, ...)` for a net cvar asserted (invalid world context) and killed the editor's Python interpreter until restart. Don't pass None world for world-dependent commands.
 
-## 2026-11-03 — P1b: per-player rope hooks + mouse look — BUILT, awaiting user test
+## 2026-11-03 — P1b: per-player rope hooks + mouse look — DONE (user-tested)
 - Gondola has 8 `BP_RopeAnchor` hooks (`RopeHook_0..7`, 60 cm apart, `HookIndex`). Server `AssignHook` (BeginPlay) gives the lowest free hook, marks `bTaken`, teleports the player under it; EndPlay frees it. 9th player gets a warning, no rope.
 - `Anchor` is RepNotify → `OnRep_Anchor` attaches the cable + inits rope length on every machine. Remote players' cable length follows their distance each tick (only the owner simulates the rope).
 - Controls changed (developer decision): mouse = camera look (yaw unlimited 360°, pitch ±80°, body keeps facing the facade); hold LMB = scrub where the crosshair hits glass within `ArmReach` 220 cm. Sponge hovers 10 cm off glass when LMB is up and is held in front of the camera when not aiming at glass. HUD crosshair added. `IA_Tool`/`IA_FreeLook` replaced by `IA_Look`/`IA_Clean`.
