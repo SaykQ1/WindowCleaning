@@ -17,6 +17,7 @@ BS.set_component_property(bp, "Mesh", "OverrideMaterials", '("/Game/WindowCleani
 BS.set_component_property(bp, "Mesh", "RelativeScale3D", "(X=0.04,Y=3.0,Z=2.5)")
 
 BS.set_property(bp, "bReplicates", "True")  # net-addressable so stroke RPCs can reference placed panels
+print("net freq", BS.set_property(bp, "NetUpdateFrequency", "2.0"))  # CleanBytes catch-up only; strokes go via RPC
 
 # --- variables ----------------------------------------------------------------
 var(bp, "Width", "float", "300.0", editable=True)      # cm, along facade (local Y)
@@ -30,6 +31,9 @@ var(bp, "CleanSum", "float", "0.0")
 var(bp, "bCompleted", "bool", "false")
 var(bp, "MaskRT", "UTextureRenderTarget2D")
 var(bp, "MID", "UMaterialInstanceDynamic")
+var(bp, "CleanBytes", "byte", "", array=True)        # server-written 0..255 copy of Clean; replicated for late join / lost strokes
+var(bp, "S_Tx", "int", "0")
+unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(bp), "CleanBytes", unreal.BlueprintVariableReplication.REP_NOTIFY)
 print("compile vars", compile_bp(bp))
 
 KML = "KismetMathLibrary"
@@ -44,6 +48,54 @@ h = g.call(KML, "Divide_DoubleDouble", A=R(g.get("Height"), "Height"), B=100.0)
 mv = g.call(KML, "MakeVector", X=0.04, Y=R(w), Z=R(h))
 sc = g.call("SceneComponent", "SetRelativeScale3D", target=R(g.get("Mesh"), "Mesh"), NewScale3D=R(mv))
 g.exec_((entry, "then"), sc)
+g.flush()
+
+# --- SyncFromServer: merge replicated CleanBytes into the local grid (max, cleaning only goes up) -----
+func(bp, "SyncFromServer")
+entry, _ = entry_result(bp, "SyncFromServer")
+g = G(bp, "SyncFromServer")
+n = g.call(KML, "Multiply_IntInt", A=R(g.get("GridX"), "GridX"), B=R(g.get("GridY"), "GridY"))
+ready = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Greater_IntInt", A=R(n), B=0)),
+                          B=R(g.call(KML, "EqualEqual_IntInt", A=R(g.call("KismetArrayLibrary", "Array_Length", TargetArray=R(g.get("CleanBytes"), "CleanBytes"))), B=R(n))))))
+begin = g.call("KismetRenderingLibrary", "BeginDrawCanvasToRenderTarget", TextureRenderTarget=R(g.get("MaskRT"), "MaskRT"))
+sC = g.set("S_Cnv", (begin, "Canvas"))
+sX = g.set("S_Ctx", (begin, "Context"))
+last = g.call(KML, "Subtract_IntInt", A=R(n), B=1)
+loop = g.macro("ForLoop", FirstIndex=0, LastIndex=R(last))
+i = (loop, "Index")
+gb = g.spawn("SPAWN K2Node_GetArrayItem|Get (a copy)")
+g.link(R(g.get("CleanBytes"), "CleanBytes"), (gb, "Array"))
+g.link(i, (gb, "Dimension 1"))
+sN = g.set("S_New", R(g.call(KML, "Divide_DoubleDouble", A=R(g.call(KML, "Conv_ByteToDouble", InByte=(gb, "Output"))), B=255.0)))
+go = g.spawn("SPAWN K2Node_GetArrayItem|Get (a copy)")
+g.link(R(g.get("Clean"), "Clean"), (go, "Array"))
+g.link(i, (go, "Dimension 1"))
+sO = g.set("S_Old", (go, "Output"))
+up = g.branch(R(g.call(KML, "Greater_DoubleDouble", A=R(g.get("S_New"), "S_New"),
+                       B=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("S_Old"), "S_Old"), B=0.002)))))
+aset = g.call("KismetArrayLibrary", "Array_Set", TargetArray=R(g.get("Clean"), "Clean"), Index=i, Item=R(g.get("S_New"), "S_New"), bSizeToFit="false")
+sSum = g.set("CleanSum", R(g.call(KML, "Add_DoubleDouble", A=R(g.get("CleanSum"), "CleanSum"),
+                                  B=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("S_New"), "S_New"), B=R(g.get("S_Old"), "S_Old"))))))
+nv = R(g.get("S_New"), "S_New")
+col = g.call(KML, "MakeColor", R=nv, G=nv, B=nv, A=1.0)
+pos = g.call(KML, "MakeVector2D", X=R(g.call(KML, "Conv_IntToDouble", InInt=R(g.call(KML, "Percent_IntInt", A=i, B=R(g.get("GridX"), "GridX"))))),
+             Y=R(g.call(KML, "Conv_IntToDouble", InInt=R(g.call(KML, "Divide_IntInt", A=i, B=R(g.get("GridX"), "GridX"))))))
+draw = g.call("Canvas", "K2_DrawTexture", target=R(g.get("S_Cnv"), "S_Cnv"), ScreenPosition=R(pos),
+              ScreenSize="(X=1.0,Y=1.0)", CoordinatePosition="(X=0.0,Y=0.0)", CoordinateSize="(X=1.0,Y=1.0)",
+              RenderColor=R(col), BlendMode="BLEND_Opaque")
+end = g.call("KismetRenderingLibrary", "EndDrawCanvasToRenderTarget", Context=R(g.get("S_Ctx"), "S_Ctx"))
+g.exec_((entry, "then"), (ready, "execute"))
+g.exec_((ready, "then"), begin, sC, sX, (loop, "execute"))
+g.exec_((loop, "LoopBody"), sN, sO, (up, "execute"))
+g.exec_((up, "then"), aset, sSum, draw)
+g.exec_((loop, "Completed"), end)
+g.flush()
+
+# OnRep_CleanBytes -> SyncFromServer
+entry, _ = entry_result(bp, "OnRep_CleanBytes")
+clear_graph(bp, "OnRep_CleanBytes")
+g = G(bp, "OnRep_CleanBytes")
+g.exec_((entry, "then"), g.key("FUNC BP_GlassPanel_C::SyncFromServer"))
 g.flush()
 
 # --- InitPanel: grid, mask render target, dynamic material -------------------------
@@ -65,7 +117,12 @@ smid = g.set("MID", R(mid))
 tp = g.call("MaterialInstanceDynamic", "SetTextureParameterValue", target=R(smid, "Output_Get"), ParameterName="CleanMask",
             Value=R(srt, "Output_Get"))
 s0 = g.set("CleanSum", 0.0)
-g.exec_((entry, "then"), sgx, sgy, resize, rt, srt, mid, smid, tp, s0)
+isauth = g.branch(R(g.call("Actor", "HasAuthority")))
+rsb = g.call("KismetArrayLibrary", "Array_Resize", TargetArray=R(g.get("CleanBytes"), "CleanBytes"), Size=R(size))
+sync = g.key("FUNC BP_GlassPanel_C::SyncFromServer")
+g.exec_((entry, "then"), sgx, sgy, resize, rt, srt, mid, smid, tp, s0, (isauth, "execute"))
+g.exec_((isauth, "then"), rsb)
+g.exec_((isauth, "else"), sync)
 g.flush()
 
 # --- GetCleanFraction (pure) -----------------------------------------------------
@@ -160,7 +217,14 @@ g.exec_((entry, "then"), sU, sV, sR, sA, begin, sC, sX, (loopY, "execute"))
 g.exec_((loopY, "LoopBody"), (loopX, "execute"))
 g.exec_((loopX, "LoopBody"), (inside, "execute"))
 g.exec_((inside, "then"), sI, sO, (dirty, "execute"))
-g.exec_((dirty, "then"), sN, aset, sAcc, draw)
+srvB = g.branch(R(g.call("Actor", "HasAuthority")))
+bset = g.call("KismetArrayLibrary", "Array_Set", TargetArray=R(g.get("CleanBytes"), "CleanBytes"), Index=R(g.get("S_Idx"), "S_Idx"),
+              Item=R(g.call(KML, "Conv_IntToByte", InInt=R(g.call(KML, "Round", A=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("S_New"), "S_New"), B=255.0)))))),
+              bSizeToFit="false")
+g.exec_((dirty, "then"), sN, aset, (srvB, "execute"))
+g.exec_((srvB, "then"), bset, sAcc)
+g.exec_((srvB, "else"), sAcc)
+g.exec_(sAcc, draw)
 g.exec_((loopY, "Completed"), end, sSum, (result, "execute"))
 g.link(R(g.get("S_Acc"), "S_Acc"), (result, "Cleaned"))
 g.flush()
