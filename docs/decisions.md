@@ -11,3 +11,6 @@
 | 2026-11-03 | Cleaning: low-res grid per glass panel (gameplay + replication) + render-target mask (visuals); replicate brush strokes, not textures | Cheap to replicate; GPU readback avoided |
 | 2026-11-03 | Gondola: kinematic level base, sway only on visual mesh | Physics-rotating platforms jitter in MP |
 | 2026-11-03 | Project path `C:\Dev\Unreal\WindowCleaning` | MSVC breaks on `Ö` in user-profile path |
+| 2026-11-03 | Cleaning net flow: owner predicts → Server RPC (reliable) authoritative → Multicast (unreliable) cosmetic replay | Responsive locally, server owns grid + money; cosmetic loss acceptable |
+| 2026-11-03 | Vendored VibeUE patched locally (custom event RPC flags in build_graph) | No other scripted way to set RPC flags; editor tooling, not gameplay C++ |
+| 2026-11-03 | User does all play-testing; AI only compiles/static-checks | Developer request |

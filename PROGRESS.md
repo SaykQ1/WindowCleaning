@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-03 — P1a: networked cleaning — BUILT, awaiting user's 2-player test
+Bug: cleaning was local only (UpdateTool called ApplyStroke directly; no RPC; Money not replicated).
+- `BP_CleanerCharacter`: owning client predicts the stroke locally (skipped on authority), then `ServerStroke` (Server, Reliable) applies it on the server: grid, money, panel/section completion. Server then calls `MC_Stroke` (Multicast, Unreliable), which replays the stroke on every machine except the server and the owner.
+- `BP_CleaningGameState.Money` replicated; `BP_GlassPanel` bReplicates=true (so RPCs can reference placed panels).
+- VibeUE local patch: `build_graph` `custom_event` accepts `replication` (server|multicast|client) + `reliable` params (`UBlueprintService.cpp`, marked `[WindowCleaning local patch]`). Hot-reloaded via Live Coding.
+- Test (user): PIE, 2 players, Listen Server. Clean as client → host sees it, money rises on both; clean as host → client sees it.
+Known gaps: late joiners don't get past cleaning (no grid snapshot yet); dropped MC packets → small visual divergence on remote clients only (server grid stays correct); section bonus message prints on server only; stroke RPC per tick (batch to ~15 Hz later).
+
 ## 2026-11-03 — P0: rope + cleaning prototype (single player) — DONE, needs hands-on feel test
 Map: `/Game/WindowCleaning/Maps/L_P0_Facade` (startup map). All gameplay is Blueprint; built by scripts in `Tools/build/0*.py` (re-runnable).
 - `BP_CleanerCharacter`: hangs on a rope from `BP_RopeAnchor`. Movement = Flying CMC + BP pendulum in `UpdateRope` (gravity, A/D accel, damping, rope-length constraint by velocity correction). W/S winch, Space push-off (only when feet on glass), RMB free look. CMC client-authoritative flags set for later MP.

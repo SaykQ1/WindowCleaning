@@ -10350,6 +10350,20 @@ UEdGraphNode* UBlueprintService::CreateNodeFromDesc(
 		const FString* EventName = Desc.Params.Find(TEXT("name"));
 		FName CustomEventName = EventName && !EventName->IsEmpty() ? FName(**EventName) : NAME_None;
 
+		// [WindowCleaning local patch] optional params "replication" = none|server|multicast|client
+		// and "reliable" = true|false, i.e. the node's "Replicates" dropdown + "Reliable" checkbox.
+		auto ApplyReplication = [&Desc](UK2Node_Event* Node)
+		{
+			const FString* Rep = Desc.Params.Find(TEXT("replication"));
+			if (!Node || !Rep) { return; }
+			Node->FunctionFlags &= ~(FUNC_Net | FUNC_NetServer | FUNC_NetMulticast | FUNC_NetClient | FUNC_NetReliable);
+			if (Rep->Equals(TEXT("server"), ESearchCase::IgnoreCase))         { Node->FunctionFlags |= (FUNC_Net | FUNC_NetServer); }
+			else if (Rep->Equals(TEXT("multicast"), ESearchCase::IgnoreCase)) { Node->FunctionFlags |= (FUNC_Net | FUNC_NetMulticast); }
+			else if (Rep->Equals(TEXT("client"), ESearchCase::IgnoreCase))    { Node->FunctionFlags |= (FUNC_Net | FUNC_NetClient); }
+			const FString* Rel = Desc.Params.Find(TEXT("reliable"));
+			if (Rel && Rel->ToBool() && (Node->FunctionFlags & FUNC_Net)) { Node->FunctionFlags |= FUNC_NetReliable; }
+		};
+
 		// Custom event names are unique per Blueprint — adopt an existing node instead of stacking
 		// a duplicate, matching CreateNodeByKey's contract (issue #551).
 		if (CustomEventName != NAME_None)
@@ -10362,6 +10376,7 @@ UEdGraphNode* UBlueprintService::CreateNodeFromDesc(
 						*Desc.Ref, *CustomEventName.ToString(), *GetNameSafe(ExistingCustom->GetGraph()));
 					return nullptr;
 				}
+				ApplyReplication(ExistingCustom);
 				return ExistingCustom;
 			}
 		}
@@ -10378,6 +10393,7 @@ UEdGraphNode* UBlueprintService::CreateNodeFromDesc(
 		{
 			OutError = FString::Printf(TEXT("Node '%s': Failed to spawn custom event"), *Desc.Ref);
 		}
+		ApplyReplication(Cast<UK2Node_Event>(SpawnedNode));
 		return SpawnedNode;
 	}
 

@@ -116,60 +116,9 @@ g.exec_((taut, "else"), setV)
 g.exec_(setV, setCable)
 g.flush()
 
-# ------------------------------------------------------------------ UpdateTool(DeltaTime)
+# ------------------------------------------------------------------ UpdateTool(DeltaTime): declared here, body built after
+# the EventGraph because it calls the ServerStroke RPC defined there
 func(bp, "UpdateTool", inputs=[("DeltaTime", "float")])
-entry, _ = entry_result(bp, "UpdateTool")
-g = G(bp, "UpdateTool")
-off = g.call(KML, "BreakVector2D", InVec=R(g.get("ToolOffset"), "ToolOffset"))
-cam = R(g.call("SceneComponent", "K2_GetComponentLocation", target=R(g.get("Camera"), "Camera")))
-right = R(g.call("Actor", "GetActorRightVector")); up = R(g.call("Actor", "GetActorUpVector")); fwd = R(g.call("Actor", "GetActorForwardVector"))
-start = g.call(KML, "Add_VectorVector", A=cam, B=R(g.call(KML, "Add_VectorVector",
-               A=R(g.call(KML, "Multiply_VectorFloat", A=right, B=(off, "X"))),
-               B=R(g.call(KML, "Multiply_VectorFloat", A=up, B=(off, "Y"))))))
-tend = g.call(KML, "Add_VectorVector", A=R(start), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=R(g.get("ArmReach"), "ArmReach"))))
-trace = g.call(KSL, "LineTraceSingle", Start=R(start), End=R(tend), TraceChannel="TraceTypeQuery1", bTraceComplex="false",
-               DrawDebugType="None", bIgnoreSelf="true")
-hit = g.call("GameplayStatics", "BreakHitResult", Hit=(trace, "OutHit"))
-cast = g.node("cast", {"target_class": "BP_GlassPanel"}, {"Object": (hit, "HitActor")}, "cast")
-panel = (cast, "AsBP Glass Panel")
-onloc = g.call(KML, "Subtract_VectorVector", A=(hit, "Location"), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=3.0)))
-sOn = g.set("S_ToolLoc", R(onloc))
-moved = g.call(KML, "Vector_Distance", V1=R(g.get("S_ToolLoc"), "S_ToolLoc"), V2=R(g.get("LastToolLoc"), "LastToolLoc"))
-c1 = g.call(KML, "Greater_DoubleDouble", A=R(moved), B=0.3)
-c2 = g.call(KML, "Less_DoubleDouble", A=R(moved), B=60.0)
-cond = g.call(KML, "BooleanAND", A=R(g.call(KML, "BooleanAND", A=R(c1), B=R(c2))), B=R(g.get("bToolOnGlass"), "bToolOnGlass"))
-stroke = g.branch(R(cond))
-amount = g.call(KML, "Divide_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("CleanPower"), "CleanPower"), B=R(moved))),
-                B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("ToolRadius"), "ToolRadius"), B=2.0)))
-apply = g.call(PANEL, "ApplyStroke", target=panel, WorldLocation=(hit, "Location"), Radius=R(g.get("ToolRadius"), "ToolRadius"), Amount=R(amount))
-gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
-cellm = g.call(KML, "Divide_DoubleDouble", A=R(g.node("member_get", {"member": "CellSize", "class": PANEL}, {"self": panel}, "mg"), "CellSize"), B=100.0)
-area = g.call(KML, "Multiply_DoubleDouble", A=(apply, "Cleaned"), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(cellm), B=R(cellm))))
-addm = g.call(GSC, "AddCleanedArea", target=(gsc, "AsBP Cleaning Game State"), AreaM2=R(area))
-frac = g.call(PANEL, "GetCleanFraction", target=panel)
-notdone = g.call(KML, "Not_PreBool", A=R(g.node("member_get", {"member": "bCompleted", "class": PANEL}, {"self": panel}, "mg"), "bCompleted"))
-fin = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "GreaterEqual_DoubleDouble", A=(frac, "Fraction"), B=0.98)), B=R(notdone))))
-mark = g.node("member_set", {"member": "bCompleted", "class": PANEL}, {"self": panel, "bCompleted": "true"}, "ms")
-sid = g.node("member_get", {"member": "SectionId", "class": PANEL}, {"self": panel}, "mg")
-pc = g.call(GSC, "PanelCompleted", target=(gsc, "AsBP Cleaning Game State"), SectionId=(sid, "SectionId"))
-glassT = g.set("bToolOnGlass", "true")
-offloc = g.call(KML, "Subtract_VectorVector", A=R(tend), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=40.0)))
-sOff = g.set("S_ToolLoc", R(offloc))
-glassF = g.set("bToolOnGlass", "false")
-place = g.call("SceneComponent", "K2_SetWorldLocation", target=R(g.get("Tool"), "Tool"), NewLocation=R(g.get("S_ToolLoc"), "S_ToolLoc"),
-               bSweep="false", bTeleport="true")
-sLast = g.set("LastToolLoc", R(g.get("S_ToolLoc"), "S_ToolLoc"))
-g.exec_((entry, "then"), trace, (cast, "execute"))
-g.exec_((cast, "then"), sOn, (stroke, "execute"))
-g.exec_((stroke, "then"), apply, (gsc, "execute"))
-g.exec_((gsc, "then"), addm, (fin, "execute"))
-g.exec_((fin, "then"), mark, pc, glassT)
-g.exec_((fin, "else"), glassT)
-g.exec_((gsc, "CastFailed"), glassT)
-g.exec_((stroke, "else"), glassT)
-g.exec_((cast, "CastFailed"), sOff, glassF, place)
-g.exec_(glassT, place, sLast)
-g.flush()
 
 # ------------------------------------------------------------------ EventGraph
 clear_graph(bp, "EventGraph")
@@ -279,6 +228,100 @@ upd = g.call("WBP_HUD_C", "UpdateHUD", target=R(g.get("HUD"), "HUD"), Money=(mon
              RopeLength=R(g.get("RopeLength"), "RopeLength"))
 g.exec_(rh, (gsc, "execute"))
 g.exec_((gsc, "then"), frac, upd)
+g.flush()
+
+# ------------------------------------------------------------------ Networked cleaning
+# Owning client predicts the stroke locally, ServerStroke applies it authoritatively (grid, money,
+# completion), MC_Stroke replays it on every other machine. Strokes replicate, textures never do.
+eg = "EventGraph"
+NET_IN = [("Panel", "BP_GlassPanel"), ("WorldLocation", "FVector"), ("Radius", "float"), ("Amount", "float")]
+g = G(bp, eg)
+ev_srv = g.node("custom_event", {"name": "ServerStroke", "replication": "server", "reliable": "true"}, {}, "ce")
+ev_mc = g.node("custom_event", {"name": "MC_Stroke", "replication": "multicast", "reliable": "false"}, {}, "ce")
+g.flush()
+ev_srv, ev_mc = g.ids[ev_srv], g.ids[ev_mc]
+for gid in (ev_srv, ev_mc):
+    for n, t in NET_IN:
+        assert BS.add_custom_event_input(bp, eg, gid, n, t), f"event input {n}"
+print("net events", compile_bp(bp))
+
+def stroke_args(ev):
+    return dict(WorldLocation=(ev, "WorldLocation"), Radius=(ev, "Radius"), Amount=(ev, "Amount"))
+
+g = G(bp, eg)
+# ServerStroke: authoritative apply + money + panel/section completion, then fan out
+panel = (ev_srv, "Panel")
+apply = g.call(PANEL, "ApplyStroke", target=panel, **stroke_args(ev_srv))
+gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
+cellm = g.call(KML, "Divide_DoubleDouble", A=R(g.node("member_get", {"member": "CellSize", "class": PANEL}, {"self": panel}, "mg"), "CellSize"), B=100.0)
+area = g.call(KML, "Multiply_DoubleDouble", A=(apply, "Cleaned"), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(cellm), B=R(cellm))))
+addm = g.call(GSC, "AddCleanedArea", target=(gsc, "AsBP Cleaning Game State"), AreaM2=R(area))
+frac = g.call(PANEL, "GetCleanFraction", target=panel)
+notdone = g.call(KML, "Not_PreBool", A=R(g.node("member_get", {"member": "bCompleted", "class": PANEL}, {"self": panel}, "mg"), "bCompleted"))
+fin = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "GreaterEqual_DoubleDouble", A=(frac, "Fraction"), B=0.98)), B=R(notdone))))
+mark = g.node("member_set", {"member": "bCompleted", "class": PANEL}, {"self": panel, "bCompleted": "true"}, "ms")
+sid = g.node("member_get", {"member": "SectionId", "class": PANEL}, {"self": panel}, "mg")
+pc = g.call(GSC, "PanelCompleted", target=(gsc, "AsBP Cleaning Game State"), SectionId=(sid, "SectionId"))
+mc = g.call("BP_CleanerCharacter_C", "MC_Stroke", Panel=panel, **stroke_args(ev_srv))
+g.exec_((ev_srv, "then"), apply, (gsc, "execute"))
+g.exec_((gsc, "then"), addm, (fin, "execute"))
+g.exec_((fin, "then"), mark, pc, mc)
+g.exec_((fin, "else"), mc)
+g.exec_((gsc, "CastFailed"), mc)
+# MC_Stroke: skip on the server (already applied) and on the owner (already predicted)
+skip = g.branch(R(g.call(KML, "BooleanOR", A=R(g.call("Actor", "HasAuthority")), B=R(g.call("Pawn", "IsLocallyControlled")))))
+replay = g.call(PANEL, "ApplyStroke", target=(ev_mc, "Panel"), **stroke_args(ev_mc))
+g.exec_((ev_mc, "then"), (skip, "execute"))
+g.exec_((skip, "else"), replay)
+g.flush()
+print("net graph", compile_bp(bp))
+
+# ------------------------------------------------------------------ UpdateTool(DeltaTime) body (owning client only)
+F = "UpdateTool"
+entry, _ = entry_result(bp, F)
+clear_graph(bp, F)
+g = G(bp, F)
+off = g.call(KML, "BreakVector2D", InVec=R(g.get("ToolOffset"), "ToolOffset"))
+cam = R(g.call("SceneComponent", "K2_GetComponentLocation", target=R(g.get("Camera"), "Camera")))
+right = R(g.call("Actor", "GetActorRightVector")); up = R(g.call("Actor", "GetActorUpVector")); fwd = R(g.call("Actor", "GetActorForwardVector"))
+start = g.call(KML, "Add_VectorVector", A=cam, B=R(g.call(KML, "Add_VectorVector",
+               A=R(g.call(KML, "Multiply_VectorFloat", A=right, B=(off, "X"))),
+               B=R(g.call(KML, "Multiply_VectorFloat", A=up, B=(off, "Y"))))))
+tend = g.call(KML, "Add_VectorVector", A=R(start), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=R(g.get("ArmReach"), "ArmReach"))))
+trace = g.call(KSL, "LineTraceSingle", Start=R(start), End=R(tend), TraceChannel="TraceTypeQuery1", bTraceComplex="false",
+               DrawDebugType="None", bIgnoreSelf="true")
+hit = g.call("GameplayStatics", "BreakHitResult", Hit=(trace, "OutHit"))
+cast = g.node("cast", {"target_class": "BP_GlassPanel"}, {"Object": (hit, "HitActor")}, "cast")
+panel = (cast, "AsBP Glass Panel")
+onloc = g.call(KML, "Subtract_VectorVector", A=(hit, "Location"), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=3.0)))
+sOn = g.set("S_ToolLoc", R(onloc))
+moved = g.call(KML, "Vector_Distance", V1=R(g.get("S_ToolLoc"), "S_ToolLoc"), V2=R(g.get("LastToolLoc"), "LastToolLoc"))
+c1 = g.call(KML, "Greater_DoubleDouble", A=R(moved), B=0.3)
+c2 = g.call(KML, "Less_DoubleDouble", A=R(moved), B=60.0)
+cond = g.call(KML, "BooleanAND", A=R(g.call(KML, "BooleanAND", A=R(c1), B=R(c2))), B=R(g.get("bToolOnGlass"), "bToolOnGlass"))
+stroke = g.branch(R(cond))
+amount = g.call(KML, "Divide_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("CleanPower"), "CleanPower"), B=R(moved))),
+                B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("ToolRadius"), "ToolRadius"), B=2.0)))
+rad = R(g.get("ToolRadius"), "ToolRadius")
+auth = g.branch(R(g.call("Actor", "HasAuthority")))
+predict = g.call(PANEL, "ApplyStroke", target=panel, WorldLocation=(hit, "Location"), Radius=rad, Amount=R(amount))
+rpc = g.call("BP_CleanerCharacter_C", "ServerStroke", Panel=panel, WorldLocation=(hit, "Location"), Radius=rad, Amount=R(amount))
+glassT = g.set("bToolOnGlass", "true")
+offloc = g.call(KML, "Subtract_VectorVector", A=R(tend), B=R(g.call(KML, "Multiply_VectorFloat", A=fwd, B=40.0)))
+sOff = g.set("S_ToolLoc", R(offloc))
+glassF = g.set("bToolOnGlass", "false")
+place = g.call("SceneComponent", "K2_SetWorldLocation", target=R(g.get("Tool"), "Tool"), NewLocation=R(g.get("S_ToolLoc"), "S_ToolLoc"),
+               bSweep="false", bTeleport="true")
+sLast = g.set("LastToolLoc", R(g.get("S_ToolLoc"), "S_ToolLoc"))
+g.exec_((entry, "then"), trace, (cast, "execute"))
+g.exec_((cast, "then"), sOn, (stroke, "execute"))
+g.exec_((stroke, "then"), (auth, "execute"))
+g.exec_((auth, "else"), predict, rpc)
+g.exec_((auth, "then"), rpc)
+g.exec_(rpc, glassT)
+g.exec_((stroke, "else"), glassT)
+g.exec_((cast, "CastFailed"), sOff, glassF, place)
+g.exec_(glassT, place, sLast)
 g.flush()
 
 ok = compile_bp(bp)

@@ -16,6 +16,7 @@ print("anchor", compile_bp(anc)[0]); EAL.save_asset(anc)
 gs = f"{BPD}/BP_CleaningGameState"
 ensure_bp(gs, unreal.GameStateBase)
 var(gs, "Money", "float", "0.0")
+unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), "Money", unreal.BlueprintVariableReplication.REPLICATED)  # server-owned, HUD reads it on clients
 var(gs, "PricePerM2", "float", "25.0", editable=True)      # $ per m2 of glass cleaned
 var(gs, "SectionBonus", "float", "500.0", editable=True)   # one-time bonus per finished section
 var(gs, "PaidSections", "int", "", array=True)

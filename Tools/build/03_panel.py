@@ -16,6 +16,8 @@ BS.set_component_property(bp, "Mesh", "StaticMesh", "/Engine/BasicShapes/Cube.Cu
 BS.set_component_property(bp, "Mesh", "OverrideMaterials", '("/Game/WindowCleaning/Materials/M_Glass.M_Glass")')
 BS.set_component_property(bp, "Mesh", "RelativeScale3D", "(X=0.04,Y=3.0,Z=2.5)")
 
+BS.set_property(bp, "bReplicates", "True")  # net-addressable so stroke RPCs can reference placed panels
+
 # --- variables ----------------------------------------------------------------
 var(bp, "Width", "float", "300.0", editable=True)      # cm, along facade (local Y)
 var(bp, "Height", "float", "250.0", editable=True)     # cm, vertical (local Z)
