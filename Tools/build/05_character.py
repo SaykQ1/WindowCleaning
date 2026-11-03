@@ -334,9 +334,8 @@ def cat(g, *parts):
 func(bp, "CacheShopRefs", outputs=[("bOk", "bool")])
 entry, result = entry_result(bp, "CacheShopRefs")
 g = G(bp, "CacheShopRefs")
-c1 = g.node("cast", {"target_class": "BP_CleanerPlayerState"},
-            {"Object": (g.node("member_get", {"member": "PlayerState", "class": "Controller"},
-                                {"self": R(g.call("Pawn", "GetController"))}, "mg"), "PlayerState")}, "cast")   # owner + server only
+pst = g.spawn("SPAWN K2Node_VariableGet|Get Player State")   # self's APawn::PlayerState (replicated to everyone)
+c1 = g.node("cast", {"target_class": "BP_CleanerPlayerState"}, {"Object": (pst, "PlayerState")}, "cast")
 c2 = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
 s1, s2 = g.set("S_PS", (c1, "AsBP Cleaner Player State")), g.set("S_GS", (c2, "AsBP Cleaning Game State"))
 g.exec_((entry, "then"), (c1, "execute"))
