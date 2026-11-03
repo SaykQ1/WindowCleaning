@@ -18,7 +18,7 @@ SLOTS = {"Brick": "MI_Brick", "BrickDark": "MI_BrickDark", "Brownstone": "MI_Bro
          "Trees": "M_Trees", "TreesLight": "M_TreesLight", "Bark": "M_Bark", "WoodTank": "M_WoodTank", "Metal": "M_Metal", "Water": "M_Water", "Land": "M_DistantCity"}
 import glob as _glob
 for _pf in sorted(_glob.glob(os.path.join(os.path.dirname(SRC), "palette_*.json"))):
-    SLOTS.update({n: "M_" + n for n in json.load(open(_pf))})
+    SLOTS.update({n: ("MI_" if isinstance(v, dict) else "M_") + n for n, v in json.load(open(_pf)).items()})
 SLOTS.update({"Pier": "M_TowerPier", "Beam": "M_TowerBeam", "Granite": "M_Granite", "Gold": "M_Gold",
               "FlagRed": "M_FlagRed", "FlagBlue": "M_FlagBlue", "FlagWhite": "M_FlagWhite"})
 SLOTS.update({n: "M_" + n for n in ("CarBody", "CarGlass", "CarTire", "CarHeadlight", "CarTaillight", "TaxiBody", "TaxiSign",

@@ -397,7 +397,12 @@ NYC["Land"] = distant_city()
 import glob as _glob, json as _json
 for _pf in sorted(_glob.glob(r"C:/Dev/Unreal/WindowCleaning/Tools/city/palette_*.json")):
     for _n, _v in _json.load(open(_pf)).items():
-        NYC[_n] = flat_material("M_" + _n, tuple(_v[:3]), _v[3] if len(_v) > 3 else 0.8)
+        if isinstance(_v, dict):   # facade with windows: {"wall": [r,g,b], "window": [r,g,b], "floor": cm, "bay": cm, "spandrel": 0-1, "mullion": 0-1}
+            NYC[_n] = instance("MI_" + _n, m_bld, {"WallColor": tuple(_v["wall"]), "WindowColor": tuple(_v["window"])},
+                               {"FloorHeight": _v.get("floor", 360.0), "BayWidth": _v.get("bay", 220.0),
+                                "SpandrelFraction": _v.get("spandrel", 0.35), "MullionFraction": _v.get("mullion", 0.3)})
+        else:
+            NYC[_n] = flat_material("M_" + _n, tuple(_v[:3]), _v[3] if len(_v) > 3 else 0.8)
 
 # ---------------------------------------------------------------- street furniture (D2)
 for _n, _rgb, _r in [("Paint", (0.92, 0.92, 0.88), 0.7), ("Awning1", (0.78, 0.16, 0.12), 0.8), ("Awning2", (0.10, 0.48, 0.26), 0.8),
