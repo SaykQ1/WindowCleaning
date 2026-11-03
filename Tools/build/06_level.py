@@ -7,6 +7,7 @@ ensure_bp(gm, unreal.GameModeBase)
 compile_bp(gm)
 gm_cdo = unreal.get_default_object(unreal.load_class(None, f"{gm}.BP_CleanerGameMode_C"))
 gm_cdo.set_editor_property("default_pawn_class", unreal.load_class(None, f"{BPD}/BP_CleanerCharacter.BP_CleanerCharacter_C"))
+gm_cdo.set_editor_property("player_state_class", unreal.load_class(None, f"{BPD}/BP_CleanerPlayerState.BP_CleanerPlayerState_C"))
 gm_cdo.set_editor_property("game_state_class", unreal.load_class(None, f"{BPD}/BP_CleaningGameState.BP_CleaningGameState_C"))
 EAL.save_asset(gm)
 

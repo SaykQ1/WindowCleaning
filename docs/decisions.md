@@ -22,3 +22,7 @@
 | 2026-11-03 | Anyone on the gondola can hold UP/DOWN on its panel; opposite presses cancel; server-simulated | Developer choice |
 | 2026-11-03 | E near the gondola boards it (walk on the platform); panel and shop screen are inside; E again returns to the rope | Developer choice |
 | 2026-11-03 | Shop = on-screen menu opened from the gondola screen | Developer choice |
+| 2026-11-03 | Shop: a tool is bought by and for the buyer (from the shared pool); tools replace each other in DT order | Developer choice |
+| 2026-11-03 | Upgrades: Trolley, Winch, Push (per buyer) and Gondola speed (team-wide), 3 levels each | Developer chose the four; per-buyer vs team split proposed by AI |
+| 2026-11-03 | Provisional tool table: Sponge 0/12cm/0.6, Small squeegee 400/15/1.0, Large 1500/25/1.0, Double 4000/25/1.8, Rotating brush 9000/30/2.5 | Developer approved draft |
+

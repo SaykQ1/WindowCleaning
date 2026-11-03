@@ -40,6 +40,9 @@ for n, t, d, e in [
     ("LiftDir", "int", "0", False),          # server: this player's held lift button (-1/0/1)
     ("LocalHold", "int", "0", False),        # owner: button currently held with E
     ("WalkSpeed", "float", "300.0", True), ("InteractReach", "float", "300.0", True), ("BoardDistance", "float", "400.0", True),
+    ("Base_TrolleySpeed", "float", "300.0", False), ("Base_WinchSpeed", "float", "250.0", False), ("Base_PushOut", "float", "650.0", False),
+    ("ShopWidget", "WBP_Shop", "", False),
+    ("S_PS", "BP_CleanerPlayerState", "", False), ("S_GS", "BP_CleaningGameState", "", False), ("S_Lvl", "int", "0", False),
     ("Gravity", "float", "980.0", True),
     ("Damping", "float", "0.25", True),            # fraction of velocity lost per second
     ("WallAccel", "float", "900.0", True),         # A/D while feet on glass
@@ -302,6 +305,157 @@ g.exec_((entry, "then"), a1, a2, ens, (fell, "execute"))
 g.exec_((fell, "then"), ub)
 g.flush()
 
+# ------------------------------------------------------------------ Shop: loadout, labels, open/close
+LIB, PSC = "BP_ShopLib_C", "BP_CleanerPlayerState_C"
+CR = "FUNC BP_CleanerCharacter_C::CacheShopRefs"
+UL = "FUNC BP_CleanerCharacter_C::UpgradeLevel"
+
+
+def psg(g, member):
+    return (g.node("member_get", {"member": member, "class": PSC}, {"self": R(g.get("S_PS"), "S_PS")}, "mg"), member)
+
+
+def gsg(g, member):
+    return (g.node("member_get", {"member": member, "class": GSC}, {"self": R(g.get("S_GS"), "S_GS")}, "mg"), member)
+
+
+def istr(g, value):
+    return R(g.call("KismetStringLibrary", "Conv_IntToString", InInt=R(g.call(KML, "Round", A=value))))
+
+
+def cat(g, *parts):
+    out = parts[0]
+    for p in parts[1:]:
+        out = R(g.call("KismetStringLibrary", "Concat_StrStr", A=out, B=p))
+    return out
+
+
+# CacheShopRefs -> bOk: S_PS (my PlayerState) + S_GS (GameState)
+func(bp, "CacheShopRefs", outputs=[("bOk", "bool")])
+entry, result = entry_result(bp, "CacheShopRefs")
+g = G(bp, "CacheShopRefs")
+c1 = g.node("cast", {"target_class": "BP_CleanerPlayerState"},
+            {"Object": (g.node("member_get", {"member": "PlayerState", "class": "Controller"},
+                                {"self": R(g.call("Pawn", "GetController"))}, "mg"), "PlayerState")}, "cast")   # owner + server only
+c2 = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
+s1, s2 = g.set("S_PS", (c1, "AsBP Cleaner Player State")), g.set("S_GS", (c2, "AsBP Cleaning Game State"))
+g.exec_((entry, "then"), (c1, "execute"))
+g.exec_((c1, "then"), s1, (c2, "execute"))
+g.exec_((c1, "CastFailed"), (c2, "execute"))
+g.exec_((c2, "then"), s2, (result, "execute"))
+g.exec_((c2, "CastFailed"), (result, "execute"))
+g.link(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.get("S_PS"), "S_PS"))),
+                B=R(g.call(KSL, "IsValid", Object=R(g.get("S_GS"), "S_GS"))))), (result, "bOk"))
+g.flush()
+compile_bp(bp)
+
+# UpgradeLevel(Row) -> Level: Lift lives on the GameState (team), the rest on my PlayerState
+func(bp, "UpgradeLevel", inputs=[("Row", "FName")], outputs=[("Level", "int")])
+entry, result = entry_result(bp, "UpgradeLevel")
+g = G(bp, "UpgradeLevel")
+cr = g.key(CR)
+isn = lambda n: R(g.call(KML, "EqualEqual_NameName", A=(entry, "Row"), B=n))
+lvl = g.call(KML, "SelectInt", A=gsg(g, "LiftLvl"), bPickA=isn("Lift"),
+             B=R(g.call(KML, "SelectInt", A=psg(g, "TrolleyLvl"), bPickA=isn("Trolley"),
+                        B=R(g.call(KML, "SelectInt", A=psg(g, "WinchLvl"), B=psg(g, "PushLvl"), bPickA=isn("Winch"))))))
+ok = g.branch((cr, "bOk"))
+g.exec_((entry, "then"), cr, (ok, "execute"))
+g.exec_((ok, "then"), (result, "execute"))
+g.exec_((ok, "else"), (result, "execute"))
+g.link(R(lvl), (result, "Level"))
+g.flush()
+compile_bp(bp)
+
+# ApplyLoadout (owner, 5 Hz): equipped tool stats + personal upgrade multipliers on top of the tuned bases
+func(bp, "ApplyLoadout")
+entry, _ = entry_result(bp, "ApplyLoadout")
+g = G(bp, "ApplyLoadout")
+cr = g.key(CR)
+ok = g.branch((cr, "bOk"))
+ti = g.call(LIB, "ToolInfo", Index=psg(g, "ToolIndex"))
+sR, sP = g.set("ToolRadius", (ti, "Radius")), g.set("CleanPower", (ti, "Power"))
+k = g.call(KML, "Divide_DoubleDouble", A=(ti, "Radius"), B=12.0)
+scl = g.call("SceneComponent", "SetRelativeScale3D", target=R(g.get("Tool"), "Tool"),
+             NewScale3D=R(g.call(KML, "MakeVector", X=0.05, Y=R(g.call(KML, "Multiply_DoubleDouble", A=R(k), B=0.22)),
+                                 Z=R(g.call(KML, "Multiply_DoubleDouble", A=R(k), B=0.12)))))
+chain = [cr, (ok, "execute")]
+after_ok = [ti, sR, sP, scl]
+for row, lvlv, stat in [("Trolley", "TrolleyLvl", "TrolleySpeed"), ("Winch", "WinchLvl", "WinchSpeed"), ("Push", "PushLvl", "PushOut")]:
+    ui = g.call(LIB, "UpgradeInfo", RowName=row, Level=psg(g, lvlv))
+    st = g.set(stat, R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Base_" + stat), "Base_" + stat), B=(ui, "Mult"))))
+    after_ok += [ui, st]
+g.exec_((entry, "then"), *chain)
+g.exec_((ok, "then"), *after_ok)
+g.flush()
+
+# ShopToolLabel(Index) -> "Large squeegee   $1500" / "EQUIPPED" / "-" (already past it)
+func(bp, "ShopToolLabel", inputs=[("Index", "int")], outputs=[("Label", "FString")])
+entry, result = entry_result(bp, "ShopToolLabel")
+g = G(bp, "ShopToolLabel")
+cr = g.key(CR)
+ok = g.branch((cr, "bOk"))
+ti = g.call(LIB, "ToolInfo", Index=(entry, "Index"))
+cur = psg(g, "ToolIndex")
+status = g.call(KML, "SelectString", A="EQUIPPED", bPickA=R(g.call(KML, "EqualEqual_IntInt", A=(entry, "Index"), B=cur)),
+                B=R(g.call(KML, "SelectString", A="-", B=cat(g, "$", istr(g, (ti, "Price"))),
+                           bPickA=R(g.call(KML, "Less_IntInt", A=(entry, "Index"), B=psg(g, "ToolIndex"))))))
+g.exec_((entry, "then"), cr, (ok, "execute"))
+g.exec_((ok, "then"), ti, (result, "execute"))
+g.exec_((ok, "else"), (result, "execute"))
+g.link(cat(g, (ti, "DisplayName"), "      ", R(status)), (result, "Label"))
+g.flush()
+
+# ShopUpgradeLabel(Row) -> "Trolley speed   Lv 1/3   $900" / "... MAX", "(team)" for team-wide
+func(bp, "ShopUpgradeLabel", inputs=[("Row", "FName")], outputs=[("Label", "FString")])
+entry, result = entry_result(bp, "ShopUpgradeLabel")
+g = G(bp, "ShopUpgradeLabel")
+ul = g.key(UL, Row=(entry, "Row"))
+ui = g.call(LIB, "UpgradeInfo", RowName=(entry, "Row"), Level=(ul, "Level"))
+team = g.call(KML, "SelectString", A=" (team)", B="", bPickA=(ui, "bTeamWide"))
+nxt = g.call(KML, "SelectString", A="MAX", B=cat(g, "$", istr(g, (ui, "NextPrice"))), bPickA=(ui, "bMaxed"))
+lvls = R(g.call("KismetStringLibrary", "Conv_IntToString", InInt=(ul, "Level")))
+g.exec_((entry, "then"), ul, ui, (result, "execute"))
+g.link(cat(g, (ui, "DisplayName"), R(team), "      Lv ", lvls, "/3      ", R(nxt)), (result, "Label"))
+g.flush()
+
+# OpenShop / CloseShop (owner): menu with mouse cursor, game input paused while it is open
+func(bp, "OpenShop")
+entry, _ = entry_result(bp, "OpenShop")
+g = G(bp, "OpenShop")
+isopen = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("ShopWidget"), "ShopWidget"))))
+pc = g.node("cast", {"target_class": "PlayerController"}, {"Object": R(g.call("Pawn", "GetController"))}, "cast")
+pcr = (pc, "AsPlayer Controller")
+cw = g.spawn("SPAWN K2Node_CreateWidget|Create Widget")
+BS.set_node_pin_value(bp, "OpenShop", cw, "Class", "/Game/WindowCleaning/UI/WBP_Shop.WBP_Shop_C")
+g.link(pcr, (cw, "OwningPlayer"))
+sW = g.set("ShopWidget", (cw, "ReturnValue"))
+view = g.call("UserWidget", "AddToViewport", target=(sW, "Output_Get"), ZOrder=10)
+mode = g.call("WidgetBlueprintLibrary", "SetInputMode_UIOnlyEx", PlayerController=pcr, InWidgetToFocus=R(g.get("ShopWidget"), "ShopWidget"),
+              InMouseLockMode="DoNotLock")
+cur = g.node("member_set", {"member": "bShowMouseCursor", "class": "PlayerController"}, {"self": pcr, "bShowMouseCursor": "true"}, "ms")
+z1, z2 = g.set("MoveInput", "(X=0,Y=0)"), g.set("bCleaning", "false")
+g.exec_((entry, "then"), (isopen, "execute"))
+g.exec_((isopen, "else"), (pc, "execute"))
+g.exec_((pc, "then"), (cw, "execute"))
+g.exec_((cw, "then"), sW, view, mode, cur, z1, z2)
+g.flush()
+
+func(bp, "CloseShop")
+entry, _ = entry_result(bp, "CloseShop")
+g = G(bp, "CloseShop")
+isopen = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("ShopWidget"), "ShopWidget"))))
+rm = g.call("Widget", "RemoveFromParent", target=R(g.get("ShopWidget"), "ShopWidget"))
+clr = g.set("ShopWidget", None)
+pc = g.node("cast", {"target_class": "PlayerController"}, {"Object": R(g.call("Pawn", "GetController"))}, "cast")
+pcr = (pc, "AsPlayer Controller")
+mode = g.call("WidgetBlueprintLibrary", "SetInputMode_GameOnly", PlayerController=pcr, bFlushInput="true")
+cur = g.node("member_set", {"member": "bShowMouseCursor", "class": "PlayerController"}, {"self": pcr, "bShowMouseCursor": "false"}, "ms")
+g.exec_((entry, "then"), (isopen, "execute"))
+g.exec_((isopen, "then"), rm, clr, (pc, "execute"))
+g.exec_((pc, "then"), mode, cur)
+g.flush()
+compile_bp(bp)
+
 # ------------------------------------------------------------------ EventGraph
 clear_graph(bp, "EventGraph")
 eg = "EventGraph"
@@ -330,7 +484,8 @@ tmr = g.call(KSL, "K2_SetTimerDelegate", Time=0.2, bLooping="true")
 lt = g.key("FUNC BP_CleanerCharacter_C::LoadTuning")
 wsp = g.node("member_set", {"member": "MaxWalkSpeed", "class": "CharacterMovementComponent"},
              {"self": R(g.get("CharacterMovement"), "CharacterMovement"), "MaxWalkSpeed": R(g.get("WalkSpeed"), "WalkSpeed")}, "ms")
-g.exec_(bpl, lt, wsp, mode, (srv, "execute"))
+bases = [g.set("Base_" + n, R(g.get(n), n)) for n in ("TrolleySpeed", "WinchSpeed", "PushOut")]   # pre-upgrade values
+g.exec_(bpl, lt, *bases, wsp, mode, (srv, "execute"))
 g.exec_((srv, "then"), assign, (local, "execute"))
 g.exec_((srv, "else"), (local, "execute"))
 g.exec_((local, "then"), (pcast, "execute"))
@@ -418,7 +573,8 @@ money = g.node("member_get", {"member": "Money", "class": GSC}, {"self": gsr}, "
 upd = g.call("WBP_HUD_C", "UpdateHUD", target=R(g.get("HUD"), "HUD"), Money=(money, "Money"), CleanFraction=(frac, "Fraction"),
              RopeLength=R(g.get("RopeLength"), "RopeLength"))
 g.exec_(rh, (gsc, "execute"))
-g.exec_((gsc, "then"), frac, upd)
+alo = g.key("FUNC BP_CleanerCharacter_C::ApplyLoadout")
+g.exec_((gsc, "then"), frac, upd, alo)
 g.flush()
 EP_REFS = tuple(g.ids[r] for r in (ok, free, acast))   # EndPlay nodes, extended by the gondola section
 
@@ -611,7 +767,7 @@ def is_part(part):
 bUp, bDown, bScr = is_part("BtnUp"), is_part("BtnDown"), is_part("Screen")
 up1, up2 = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=1), g.set("LocalHold", 1)
 dn1, dn2 = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=-1), g.set("LocalHold", -1)
-shop = g.call(KSL, "PrintString", InString="Shop screen: menu comes in the next step", Duration=3.0)
+shop = g.key("FUNC BP_CleanerCharacter_C::OpenShop")
 bOn = g.branch(R(g.get("bOnGondola"), "bOnGondola"))
 leave = g.key("FUNC BP_CleanerCharacter_C::DoUnboard")
 bpnt = g.node("member_get", {"member": "BoardPoint", "class": GDC}, {"self": R(g.get("Gondola"), "Gondola")}, "mg")
@@ -643,6 +799,66 @@ g.exec_((ep_free, "then"), (ep_ok, "execute"))
 g.exec_((ep_branch, "else"), (ep_ok, "execute"))
 g.exec_((ep_cast, "CastFailed"), (ep_ok, "execute"))
 g.flush()
+
+# ------------------------------------------------------------------ Shop RPCs (server checks money, writes PlayerState / GameState)
+g = G(bp, eg)
+ev_t = g.node("custom_event", {"name": "ServerBuyTool", "replication": "server", "reliable": "true"}, {}, "ce")
+ev_p = g.node("custom_event", {"name": "ServerBuyUpgrade", "replication": "server", "reliable": "true"}, {}, "ce")
+g.flush()
+ev_t, ev_p = g.ids[ev_t], g.ids[ev_p]
+assert BS.add_custom_event_input(bp, eg, ev_t, "Index", "int")
+assert BS.add_custom_event_input(bp, eg, ev_p, "Row", "FName")
+compile_bp(bp)
+
+g = G(bp, eg)
+money = lambda: gsg(g, "Money")
+# ServerBuyTool(Index): only a later tool than the equipped one, if the team can afford it
+cr = g.key(CR)
+ok = g.branch((cr, "bOk"))
+ti = g.call(LIB, "ToolInfo", Index=(ev_t, "Index"))
+can = g.branch(R(g.call(KML, "BooleanAND",
+        A=R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Greater_IntInt", A=(ev_t, "Index"), B=psg(g, "ToolIndex"))),
+                   B=R(g.call(KML, "Less_IntInt", A=(ev_t, "Index"), B=(ti, "Count"))))),
+        B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=money(), B=(ti, "Price"))))))
+pay = g.node("member_set", {"member": "Money", "class": GSC},
+             {"self": R(g.get("S_GS"), "S_GS"), "Money": R(g.call(KML, "Subtract_DoubleDouble", A=money(), B=(ti, "Price")))}, "ms")
+give = g.node("member_set", {"member": "ToolIndex", "class": PSC}, {"self": R(g.get("S_PS"), "S_PS"), "ToolIndex": (ev_t, "Index")}, "ms")
+g.exec_((ev_t, "then"), cr, (ok, "execute"))
+g.exec_((ok, "then"), ti, (can, "execute"))
+g.exec_((can, "then"), pay, give)
+
+# ServerBuyUpgrade(Row): next level if not maxed and affordable; Lift also re-tunes the gondola
+cr = g.key(CR)
+ok = g.branch((cr, "bOk"))
+ul = g.key(UL, Row=(ev_p, "Row"))
+sL = g.set("S_Lvl", (ul, "Level"))
+ui = g.call(LIB, "UpgradeInfo", RowName=(ev_p, "Row"), Level=R(g.get("S_Lvl"), "S_Lvl"))
+can = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Not_PreBool", A=(ui, "bMaxed"))),
+                        B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=money(), B=(ui, "NextPrice"))))))
+pay = g.node("member_set", {"member": "Money", "class": GSC},
+             {"self": R(g.get("S_GS"), "S_GS"), "Money": R(g.call(KML, "Subtract_DoubleDouble", A=money(), B=(ui, "NextPrice")))}, "ms")
+new = lambda: R(g.call(KML, "Add_IntInt", A=R(g.get("S_Lvl"), "S_Lvl"), B=1))
+g.exec_((ev_p, "then"), cr, (ok, "execute"))
+g.exec_((ok, "then"), ul, sL, ui, (can, "execute"))
+g.exec_((can, "then"), pay)
+prev = pay
+for row, member, owner in [("Trolley", "TrolleyLvl", "ps"), ("Winch", "WinchLvl", "ps"), ("Push", "PushLvl", "ps"), ("Lift", "LiftLvl", "gs")]:
+    b = g.branch(R(g.call(KML, "EqualEqual_NameName", A=(ev_p, "Row"), B=row)))
+    if owner == "ps":
+        st = g.node("member_set", {"member": member, "class": PSC}, {"self": R(g.get("S_PS"), "S_PS"), member: new()}, "ms")
+    else:
+        st = g.node("member_set", {"member": member, "class": GSC}, {"self": R(g.get("S_GS"), "S_GS"), member: new()}, "ms")
+    g.exec_(prev, (b, "execute"))
+    g.exec_((b, "then"), st)
+    if row == "Lift":
+        eg_ = g.key(EG)
+        gv = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))))
+        al = g.call(GDC, "ApplyLiftLevel", target=R(g.get("Gondola"), "Gondola"), Level=gsg(g, "LiftLvl"))
+        g.exec_(st, eg_, (gv, "execute"))
+        g.exec_((gv, "then"), al)
+    prev = (b, "else")
+g.flush()
+print("shop rpcs", compile_bp(bp))
 
 # ------------------------------------------------------------------ UpdateTool(DeltaTime) body (owning client only)
 # The sponge sits where the crosshair meets the glass (within ArmReach); holding LMB presses it on and scrubs.

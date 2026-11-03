@@ -8,14 +8,21 @@ import unreal
 BS = unreal.BlueprintService
 EAL = unreal.EditorAssetLibrary
 
+# never edit while the developer is play-testing: BlueprintService refuses, saves fail, create_asset can pop modal dialogs
+if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
+    raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
+
 
 def ensure_bp(path, parent_class):
     """Create a Blueprint at `path` (package path) with the given parent UClass if it does not exist."""
     if EAL.does_asset_exist(path):
         return unreal.load_asset(path)
     folder, name = path.rsplit("/", 1)
-    f = unreal.BlueprintFactory()
-    f.set_editor_property("parent_class", parent_class)
+    if parent_class == unreal.BlueprintFunctionLibrary:
+        f = unreal.BlueprintFunctionLibraryFactory()   # plain BlueprintFactory pops a modal dialog for function libraries
+    else:
+        f = unreal.BlueprintFactory()
+        f.set_editor_property("parent_class", parent_class)
     return unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.Blueprint, f)
 
 
@@ -154,3 +161,17 @@ def clear_graph(bp, graph):
 
 def pins(bp, graph, gid):
     return [(p.pin_name, p.pin_type, "in" if p.is_input else "out") for p in BS.get_node_pins(bp, graph, gid)]
+
+
+def dt_row(g, table, row_pin):
+    """Get Data Table Row node with its struct output split. Returns (guid, {field: pin}) — pins carry GUID suffixes
+    (e.g. Price_4_B88B...), so look fields up by their authored name. Exec pins: execute / then / RowNotFound."""
+    gid = g.spawn("SPAWN K2Node_GetDataTableRow|Get Data Table Row")
+    assert BS.set_node_pin_value(g.bp, g.graph, gid, "DataTable", table), f"dt_row table {table}"
+    assert BS.split_pin(g.bp, g.graph, gid, "ReturnValue"), "dt_row split"
+    fields = {}
+    for p in BS.get_node_pins(g.bp, g.graph, gid):
+        if p.pin_name.startswith("ReturnValue_"):
+            fields[p.pin_name[len("ReturnValue_"):].split("_")[0]] = p.pin_name
+    g._wire(gid, {"RowName": row_pin})
+    return gid, fields

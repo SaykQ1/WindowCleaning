@@ -65,7 +65,7 @@ for name, loc, scale in PARTS:
     BS.set_component_property(gd, name, "RelativeLocation", loc)
     BS.set_component_property(gd, name, "RelativeScale3D", scale)
 for name, loc, text in [("LabelUp", "(X=-41,Y=130,Z=115)", "UP"), ("LabelDown", "(X=-41,Y=170,Z=115)", "DOWN"),
-                        ("LabelScreen", "(X=-85,Y=-140,Z=130)", "SHOP (next step)")]:
+                        ("LabelScreen", "(X=-85,Y=-140,Z=130)", "SHOP  (E)")]:
     if not BS.component_exists(gd, name):
         BS.add_component(gd, "TextRenderComponent", name, "Root")
     BS.set_component_property(gd, name, "RelativeLocation", loc)
@@ -85,7 +85,8 @@ for n, t, d, e in [("LiftZ", "float", "0.0", False),        # offset from StartZ
                    ("MinOffset", "float", "-1900.0", True),  # lowest offset (cm, negative), set by the level
                    ("StartZ", "float", "0.0", False),
                    ("UpHolds", "int", "0", False), ("DownHolds", "int", "0", False),
-                   ("LiftSpeed", "float", "200.0", False), ("LiftAccel", "float", "150.0", False)]:
+                   ("LiftSpeed", "float", "200.0", False), ("LiftAccel", "float", "150.0", False),
+                   ("Base_LiftSpeed", "float", "200.0", False)]:
     var(gd, n, t, d, editable=e)
 compile_bp(gd)
 unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gd), "LiftZ", unreal.BlueprintVariableReplication.REPLICATED)
@@ -115,7 +116,8 @@ g = G(gd, "EventGraph")
 bpl = g.event("ReceiveBeginPlay")
 lt = g.key("FUNC BP_Gondola_C::LoadTuning")
 sz = g.set("StartZ", R(g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation"))), "Z"))
-g.exec_(bpl, lt, sz)
+sb = g.set("Base_LiftSpeed", R(g.get("LiftSpeed"), "LiftSpeed"))   # tuned speed before upgrades
+g.exec_(bpl, lt, sb, sz)
 tick = g.event("ReceiveTick")
 dt = (tick, "DeltaSeconds")
 auth = g.branch(R(g.call("Actor", "HasAuthority")))
@@ -227,6 +229,126 @@ g.exec_((loop, "Completed"), (result, "execute"))
 g.link(R(avg), (result, "Fraction"))
 g.flush()
 print("gamestate", compile_bp(gs)); EAL.save_asset(gs)
+
+WS = unreal.WidgetService
+
+# ---------------------------------------------------------------- Shop state + helpers
+# Per player (bought by and for the buyer): tool + Trolley/Winch/Push levels on BP_CleanerPlayerState.
+# Team-wide: gondola Lift level on the GameState. Prices/stats: DT_Tools, DT_Upgrades (00_shop_data.py).
+DT_TOOLS, DT_UPS = "/Game/WindowCleaning/Data/DT_Tools.DT_Tools", "/Game/WindowCleaning/Data/DT_Upgrades.DT_Upgrades"
+BEL = unreal.BlueprintEditorLibrary
+ps = f"{BPD}/BP_CleanerPlayerState"
+ensure_bp(ps, unreal.PlayerState)
+for n in ("ToolIndex", "TrolleyLvl", "WinchLvl", "PushLvl"):
+    var(ps, n, "int", "0")
+    compile_bp(ps)
+    BEL.set_blueprint_variable_replication(unreal.load_asset(ps), n, unreal.BlueprintVariableReplication.REPLICATED)
+print("playerstate", compile_bp(ps)); EAL.save_asset(ps)
+
+var(gs, "LiftLvl", "int", "0")
+compile_bp(gs)
+BEL.set_blueprint_variable_replication(unreal.load_asset(gs), "LiftLvl", unreal.BlueprintVariableReplication.REPLICATED)
+print("gamestate lift", compile_bp(gs)); EAL.save_asset(gs)
+
+lib = f"{BPD}/BP_ShopLib"
+ensure_bp(lib, unreal.BlueprintFunctionLibrary)
+
+# ToolInfo(Index) -> row of DT_Tools by order (index clamped), plus the tool count
+func(lib, "ToolInfo", inputs=[("Index", "int")],
+     outputs=[("DisplayName", "FString"), ("Price", "float"), ("Radius", "float"), ("Power", "float"), ("Count", "int")])
+entry, result = entry_result(lib, "ToolInfo")
+g = G(lib, "ToolInfo")
+names = g.call("DataTableFunctionLibrary", "GetDataTableRowNames", Table=DT_TOOLS)
+cnt = g.call("KismetArrayLibrary", "Array_Length", TargetArray=(names, "OutRowNames"))
+item = g.spawn("SPAWN K2Node_GetArrayItem|Get (a copy)")
+g.link((names, "OutRowNames"), (item, "Array"))
+g.link(R(g.call(KML, "Clamp", Value=(entry, "Index"), Min=0, Max=R(g.call(KML, "Subtract_IntInt", A=R(cnt), B=1)))), (item, "Dimension 1"))
+row, f = dt_row(g, DT_TOOLS, (item, "Output"))
+g.exec_((entry, "then"), names, (row, "execute"))
+g.exec_((row, "then"), (result, "execute"))
+g.exec_((row, "RowNotFound"), (result, "execute"))
+for out, fld in [("DisplayName", "DisplayName"), ("Price", "Price"), ("Radius", "Radius"), ("Power", "Power")]:
+    g.link((row, f[fld]), (result, out))
+g.link(R(cnt), (result, "Count"))
+g.flush()
+
+# UpgradeInfo(RowName, Level) -> current multiplier (1 at level 0), next price, maxed (level 3), team-wide flag
+func(lib, "UpgradeInfo", inputs=[("RowName", "FName"), ("Level", "int")],
+     outputs=[("DisplayName", "FString"), ("Mult", "float"), ("NextPrice", "float"), ("bMaxed", "bool"), ("bTeamWide", "bool")])
+entry, result = entry_result(lib, "UpgradeInfo")
+g = G(lib, "UpgradeInfo")
+row, f = dt_row(g, DT_UPS, (entry, "RowName"))
+lv = (entry, "Level")
+eq = lambda k: R(g.call(KML, "EqualEqual_IntInt", A=lv, B=k))
+mult = g.call(KML, "SelectFloat", A=1.0, B=R(g.call(KML, "SelectFloat", A=(row, f["Mult1"]),
+              B=R(g.call(KML, "SelectFloat", A=(row, f["Mult2"]), B=(row, f["Mult3"]), bPickA=eq(2))), bPickA=eq(1))),
+              bPickA=R(g.call(KML, "LessEqual_IntInt", A=lv, B=0)))
+price = g.call(KML, "SelectFloat", A=(row, f["Price1"]), B=R(g.call(KML, "SelectFloat", A=(row, f["Price2"]), B=(row, f["Price3"]), bPickA=eq(1))),
+               bPickA=R(g.call(KML, "LessEqual_IntInt", A=lv, B=0)))
+g.exec_((entry, "then"), (row, "execute"))
+g.exec_((row, "then"), (result, "execute"))
+g.exec_((row, "RowNotFound"), (result, "execute"))
+g.link((row, f["DisplayName"]), (result, "DisplayName"))
+g.link(R(mult), (result, "Mult"))
+g.link(R(price), (result, "NextPrice"))
+g.link(R(g.call(KML, "GreaterEqual_IntInt", A=lv, B=3)), (result, "bMaxed"))
+g.link((row, f["bTeamWide"]), (result, "bTeamWide"))
+g.flush()
+print("shoplib", compile_bp(lib)); EAL.save_asset(lib)
+
+# WBP_Shop layout (graph is built by 05b_shop_ui.py, after the character exists)
+shop = "/Game/WindowCleaning/UI/WBP_Shop"
+if not EAL.does_asset_exist(shop):
+    f_ = unreal.WidgetBlueprintFactory(); f_.set_editor_property("parent_class", unreal.UserWidget)
+    unreal.AssetToolsHelpers.get_asset_tools().create_asset("WBP_Shop", "/Game/WindowCleaning/UI", unreal.WidgetBlueprint, f_)
+SHOP_ROWS = [f"Tool{i}" for i in range(5)] + ["UpTrolley", "UpWinch", "UpPush", "UpLift"]
+
+
+def wadd(kind, name, parent, is_var=False):
+    if not WS.widget_exists(shop, name):
+        WS.add_component(shop, kind, name, parent, is_var)
+
+
+wadd("CanvasPanel", "Root", "")
+wadd("Border", "Panel", "Root")
+for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "0.5", "Anchor Max Y": "0.5", "Alignment X": "0.5",
+             "Alignment Y": "0.5", "Position X": "0", "Position Y": "0", "Size X": "820", "Size Y": "720"}.items():
+    WS.set_property(shop, "Panel", k, v)
+WS.set_property(shop, "Panel", "BrushColor", "(R=0.02,G=0.03,B=0.05,A=0.92)")
+WS.set_property(shop, "Panel", "Padding", "(Left=30,Top=24,Right=30,Bottom=24)")
+wadd("VerticalBox", "List", "Panel")
+for name, text, size in [("Title", "GONDOLA SHOP", 30), ("MoneyText", "Team money: $0", 22), ("ToolsHeader", "Tools (for you, replaces your current tool)", 18)]:
+    wadd("TextBlock", name, "List", name == "MoneyText")
+    WS.set_property(shop, name, "Text", text)
+    WS.set_property(shop, name, "Font.Size", str(size))
+for i, r in enumerate(SHOP_ROWS):
+    if r == "UpTrolley":
+        wadd("TextBlock", "UpHeader", "List")
+        WS.set_property(shop, "UpHeader", "Text", "Upgrades (yours; gondola speed is for the team)")
+        WS.set_property(shop, "UpHeader", "Font.Size", "18")
+    wadd("HorizontalBox", f"Row_{r}", "List")
+    wadd("TextBlock", f"Txt_{r}", f"Row_{r}", True)
+    WS.set_property(shop, f"Txt_{r}", "Font.Size", "18")
+    WS.set_property(shop, f"Txt_{r}", "Size Rule", "Fill")
+    WS.set_property(shop, f"Txt_{r}", "Padding", "(Left=0,Top=6,Right=12,Bottom=6)")
+    wadd("Button", f"Btn_{r}", f"Row_{r}", True)
+    wadd("TextBlock", f"BtnTxt_{r}", f"Btn_{r}")
+    WS.set_property(shop, f"BtnTxt_{r}", "Text", "Buy")
+wadd("Button", "Btn_Close", "List", True)
+wadd("TextBlock", "BtnTxt_Close", "Btn_Close")
+WS.set_property(shop, "BtnTxt_Close", "Text", "Close")
+WS.set_property(shop, "Btn_Close", "Padding", "(Left=0,Top=18,Right=0,Bottom=0)")
+print("shop widget", compile_bp(shop)); EAL.save_asset(shop)
+
+# gondola speed upgrade (team-wide): LiftSpeed = tuned base x level multiplier; server calls it on purchase
+func(gd, "ApplyLiftLevel", inputs=[("Level", "int")])
+entry, _ = entry_result(gd, "ApplyLiftLevel")
+g = G(gd, "ApplyLiftLevel")
+ui = g.call("BP_ShopLib_C", "UpgradeInfo", RowName="Lift", Level=(entry, "Level"))
+sL = g.set("LiftSpeed", R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Base_LiftSpeed"), "Base_LiftSpeed"), B=(ui, "Mult"))))
+g.exec_((entry, "then"), ui, sL)
+g.flush()
+print("gondola lift level", compile_bp(gd)); EAL.save_asset(gd)
 
 # ---------------------------------------------------------------- WBP_HUD
 WS = unreal.WidgetService

@@ -1,0 +1,59 @@
+"""Shop data: row structs + DataTables for tools and upgrades. Rows are only written when a table is first created,
+so values edited in the editor survive re-runs. All numbers are provisional (developer-approved draft, 2026-11-03)."""
+import json
+import unreal
+ES = unreal.EnumStructService
+EAL = unreal.EditorAssetLibrary
+D = "/Game/WindowCleaning/Data"
+if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
+    raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
+
+STRUCTS = {
+    "FToolRow": [("DisplayName", "FString", ""), ("Price", "float", "0.0"), ("Radius", "float", "12.0"), ("Power", "float", "0.6")],
+    "FUpgradeRow": [("DisplayName", "FString", ""), ("bTeamWide", "bool", "false"),
+                     ("Price1", "float", "0.0"), ("Price2", "float", "0.0"), ("Price3", "float", "0.0"),
+                     ("Mult1", "float", "1.25"), ("Mult2", "float", "1.5"), ("Mult3", "float", "1.75")],
+}
+for sname, fields in STRUCTS.items():
+    path = f"{D}/{sname}"
+    if not EAL.does_asset_exist(path):
+        path = ES.create_struct(D, sname)
+        print("struct", path)
+    have = {p.name for p in ES.get_struct_info(path).properties}
+    for n, t, dflt in fields:
+        if n not in have:
+            assert ES.add_struct_property(path, n, t, dflt), f"{sname}.{n}"
+    EAL.save_asset(path)
+
+# tool order = upgrade order; each replaces the previous one (GDD 8.1). Radius cm, Power = cleanliness per tool-diameter moved
+TOOLS = [("Sponge", "Sponge", 0, 12, 0.6), ("SmallSqueegee", "Small squeegee", 400, 15, 1.0),
+         ("LargeSqueegee", "Large squeegee", 1500, 25, 1.0), ("DoubleSqueegee", "Double-headed squeegee", 4000, 25, 1.8),
+         ("RotaryBrush", "Rotating brush", 9000, 30, 2.5)]
+UPGRADES = [("Trolley", "Trolley speed", False, 300, 900, 2500), ("Winch", "Rope winch speed", False, 300, 900, 2500),
+            ("Push", "Push-off power", False, 300, 900, 2500), ("Lift", "Gondola speed", True, 500, 1500, 4000)]
+
+
+def table(name, struct, rows):
+    path = f"{D}/{name}"
+    if EAL.does_asset_exist(path):
+        return unreal.load_asset(path)
+    f = unreal.DataTableFactory()
+    f.set_editor_property("struct", unreal.load_asset(f"{D}/{struct}"))
+    dt = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, D, unreal.DataTable, f)
+    assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt, json.dumps(rows)), name
+    EAL.save_asset(path)
+    print("created", path)
+    return dt
+
+
+dt_tools = table("DT_Tools", "FToolRow",
+                 [{"Name": k, "DisplayName": n, "Price": p, "Radius": r, "Power": w} for k, n, p, r, w in TOOLS])
+dt_up = table("DT_Upgrades", "FUpgradeRow",
+              [{"Name": k, "DisplayName": n, "bTeamWide": t, "Price1": a, "Price2": b, "Price3": c, "Mult1": 1.25, "Mult2": 1.5, "Mult3": 1.75}
+               for k, n, t, a, b, c in UPGRADES])
+for dt in (dt_tools, dt_up):
+    names = unreal.DataTableFunctionLibrary.get_data_table_row_names(dt)
+    cols = unreal.DataTableFunctionLibrary.get_data_table_column_names(dt)
+    print(dt.get_name(), [str(n) for n in names])
+    for c in cols:
+        print("   ", c, list(unreal.DataTableFunctionLibrary.get_data_table_column_as_string(dt, c)))
