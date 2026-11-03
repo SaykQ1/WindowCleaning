@@ -147,6 +147,124 @@ m_ground = flat_material("M_Ground", (0.045, 0.045, 0.05), 0.9)
 # denser cloud deck than the engine default (coverage -0.2) so the tower clearly pierces a sea of clouds
 mi_clouds = instance("MI_Clouds", "/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst", {},   # child of the engine instance: keeps its textures/layout
                      {"Cloud_GlobalCoverage": 0.12, "Cloud_GlobalDensity": 0.01})
+# ---------------------------------------------------------------- New York city palette (slots of the Tools/city tiles)
+NYC = {
+    "Brick": instance("MI_Brick", m_bld, {"WallColor": (0.29, 0.13, 0.085), "WindowColor": (0.035, 0.04, 0.05)},
+                      {"FloorHeight": 330.0, "BayWidth": 190.0, "SpandrelFraction": 0.42, "MullionFraction": 0.38}),
+    "BrickDark": instance("MI_BrickDark", m_bld, {"WallColor": (0.17, 0.09, 0.07), "WindowColor": (0.03, 0.035, 0.04)},
+                          {"FloorHeight": 340.0, "BayWidth": 200.0, "SpandrelFraction": 0.4, "MullionFraction": 0.35}),
+    "Brownstone": instance("MI_Brownstone", m_bld, {"WallColor": (0.21, 0.12, 0.085), "WindowColor": (0.03, 0.03, 0.035)},
+                           {"FloorHeight": 360.0, "BayWidth": 210.0, "SpandrelFraction": 0.45, "MullionFraction": 0.42}),
+    "Limestone": instance("MI_Limestone", m_bld, {"WallColor": (0.58, 0.54, 0.46), "WindowColor": (0.04, 0.05, 0.06)},
+                          {"FloorHeight": 380.0, "BayWidth": 230.0, "SpandrelFraction": 0.38, "MullionFraction": 0.3}),
+    "Deco": instance("MI_Deco", m_bld, {"WallColor": (0.50, 0.46, 0.40), "WindowColor": (0.035, 0.045, 0.055)},
+                     {"FloorHeight": 380.0, "BayWidth": 160.0, "SpandrelFraction": 0.35, "MullionFraction": 0.5}),
+    "GlassDark": instance("MI_GlassDark", m_bld, {"WallColor": (0.05, 0.055, 0.06), "WindowColor": (0.025, 0.04, 0.055)},
+                          {"FloorHeight": 400.0, "BayWidth": 150.0, "SpandrelFraction": 0.12, "MullionFraction": 0.05}),
+    "GlassBlue": instance("MI_GlassBlue", m_bld, {"WallColor": (0.09, 0.14, 0.18), "WindowColor": (0.07, 0.13, 0.19)},
+                          {"FloorHeight": 400.0, "BayWidth": 150.0, "SpandrelFraction": 0.1, "MullionFraction": 0.05}),
+    "GlassSteel": instance("MI_GlassSteel", m_bld, {"WallColor": (0.32, 0.34, 0.36), "WindowColor": (0.06, 0.08, 0.10)},
+                           {"FloorHeight": 400.0, "BayWidth": 150.0, "SpandrelFraction": 0.2, "MullionFraction": 0.12}),
+    "Concrete": mi_city_a,
+    "Roof": flat_material("M_Roof", (0.11, 0.11, 0.105), 0.9),
+    "Sidewalk": flat_material("M_Sidewalk", (0.36, 0.35, 0.33), 0.85),
+    "Street": flat_material("M_Street", (0.045, 0.045, 0.05), 0.8),
+    "Grass": flat_material("M_Grass", (0.06, 0.12, 0.035), 0.95),
+    "Trees": flat_material("M_Trees", (0.035, 0.08, 0.025), 0.9),
+    "WoodTank": flat_material("M_WoodTank", (0.22, 0.15, 0.09), 0.85),
+    "Metal": flat_material("M_Metal", (0.05, 0.05, 0.055), 0.5),
+    "Water": flat_material("M_Water", (0.012, 0.025, 0.032), 0.04),
+}
+
+
+def distant_city():
+    """World-aligned city texture for land beyond the 3D blocks: 200 x 80 m blocks with 16 m streets (same grid as the
+    Tools/city borough blocks, so lines meet), per-block roof tone from a hash, large-scale green patches."""
+    mat, path = new_material("M_DistantCity")
+    E = lambda cls, x, y: MEL.create_material_expression(mat, cls, x, y)
+    wp = E(unreal.MaterialExpressionWorldPosition, -1800, 0)
+    xy = E(unreal.MaterialExpressionComponentMask, -1600, 0)
+    for c, on in (("r", True), ("g", True), ("b", False), ("a", False)):
+        xy.set_editor_property(c, on)
+    MEL.connect_material_expressions(wp, "", xy, "")
+    cellsz = E(unreal.MaterialExpressionConstant2Vector, -1600, 150)
+    cellsz.set_editor_property("r", 20000.0); cellsz.set_editor_property("g", 8000.0)
+    div = E(unreal.MaterialExpressionDivide, -1400, 0)
+    MEL.connect_material_expressions(xy, "", div, "A"); MEL.connect_material_expressions(cellsz, "", div, "B")
+    fr = E(unreal.MaterialExpressionFrac, -1200, 0)
+    MEL.connect_material_expressions(div, "", fr, "")
+    fl = E(unreal.MaterialExpressionFloor, -1200, 250)
+    MEL.connect_material_expressions(div, "", fl, "")
+
+    def comp(src, ch, x, y):
+        e = E(unreal.MaterialExpressionComponentMask, x, y)
+        for c in ("r", "g", "b", "a"):
+            e.set_editor_property(c, c == ch)
+        MEL.connect_material_expressions(src, "", e, "")
+        return e
+
+    def inside(v, lo, x, y):          # 1 when lo <= v <= 1 - lo
+        a = E(unreal.MaterialExpressionStep, x, y)
+        a.set_editor_property("const_y", lo)
+        MEL.connect_material_expressions(v, "", a, "X")
+        b = E(unreal.MaterialExpressionStep, x, y + 80)
+        b.set_editor_property("const_x", 1.0 - lo)
+        MEL.connect_material_expressions(v, "", b, "Y")
+        m = E(unreal.MaterialExpressionMultiply, x + 150, y)
+        MEL.connect_material_expressions(a, "", m, "A"); MEL.connect_material_expressions(b, "", m, "B")
+        return m
+
+    blk = E(unreal.MaterialExpressionMultiply, -800, 0)
+    MEL.connect_material_expressions(inside(comp(fr, "r", -1050, -100), 0.04, -950, -100), "", blk, "A")
+    MEL.connect_material_expressions(inside(comp(fr, "g", -1050, 100), 0.1, -950, 100), "", blk, "B")
+    seed = E(unreal.MaterialExpressionConstant2Vector, -1200, 400)
+    seed.set_editor_property("r", 12.9898); seed.set_editor_property("g", 78.233)
+    dot = E(unreal.MaterialExpressionDotProduct, -1000, 300)
+    MEL.connect_material_expressions(fl, "", dot, "A"); MEL.connect_material_expressions(seed, "", dot, "B")
+    sn = E(unreal.MaterialExpressionSine, -850, 300)
+    MEL.connect_material_expressions(dot, "", sn, "")
+    big = E(unreal.MaterialExpressionMultiply, -700, 300)
+    big.set_editor_property("const_b", 43758.5453)
+    MEL.connect_material_expressions(sn, "", big, "A")
+    h = E(unreal.MaterialExpressionFrac, -550, 300)
+    MEL.connect_material_expressions(big, "", h, "")
+    roof = E(unreal.MaterialExpressionLinearInterpolate, -350, 250)
+    roof.set_editor_property("const_a", 0.07); roof.set_editor_property("const_b", 0.24)
+    MEL.connect_material_expressions(h, "", roof, "Alpha")
+    tint = E(unreal.MaterialExpressionConstant3Vector, -350, 400)
+    tint.set_editor_property("constant", unreal.LinearColor(1.0, 0.93, 0.85, 1))
+    roofc = E(unreal.MaterialExpressionMultiply, -200, 300)
+    MEL.connect_material_expressions(roof, "", roofc, "A"); MEL.connect_material_expressions(tint, "", roofc, "B")
+    noise = E(unreal.MaterialExpressionNoise, -600, 550)
+    noise.set_editor_property("scale", 0.00004)
+    noise.set_editor_property("levels", 3)
+    noise.set_editor_property("output_min", 0.0); noise.set_editor_property("output_max", 1.0)
+    MEL.connect_material_expressions(wp, "", noise, "Position")
+    gstep = E(unreal.MaterialExpressionSmoothStep, -400, 550)
+    gstep.set_editor_property("const_min", 0.62); gstep.set_editor_property("const_max", 0.72)
+    MEL.connect_material_expressions(noise, "", gstep, "Value")
+    green = E(unreal.MaterialExpressionConstant3Vector, -200, 500)
+    green.set_editor_property("constant", unreal.LinearColor(0.045, 0.08, 0.03, 1))
+    land = E(unreal.MaterialExpressionLinearInterpolate, 0, 350)
+    MEL.connect_material_expressions(roofc, "", land, "A"); MEL.connect_material_expressions(green, "", land, "B")
+    MEL.connect_material_expressions(gstep, "", land, "Alpha")
+    street = E(unreal.MaterialExpressionConstant3Vector, 0, 100)
+    street.set_editor_property("constant", unreal.LinearColor(0.04, 0.04, 0.045, 1))
+    base = E(unreal.MaterialExpressionLinearInterpolate, 200, 100)
+    MEL.connect_material_expressions(street, "", base, "A"); MEL.connect_material_expressions(land, "", base, "B")
+    MEL.connect_material_expressions(blk, "", base, "Alpha")
+    MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    r = E(unreal.MaterialExpressionConstant, 200, 300)
+    r.set_editor_property("r", 0.85)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(mat)
+    EAL.save_asset(path)
+    print("diag distant", unreal.MaterialNodeService.get_material_diagnostics(path).is_compiled_ok)
+    return path
+
+
+NYC["Land"] = distant_city()
+print("nyc palette", all(EAL.does_asset_exist(v) for v in NYC.values()))
 for p in (m_bld, mi_tower, mi_city_a, mi_city_b, mi_city_c, m_ground, mi_clouds):
     print("material", p, EAL.does_asset_exist(p))
 print("diag", unreal.MaterialNodeService.get_material_diagnostics(m_bld).is_compiled_ok)

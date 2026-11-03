@@ -322,6 +322,12 @@ Current visual concept:
 -   Strong sense of height, scale, and exposure.
 -   Industrial gondola, ropes, harnesses, and cleaning tools.
 -   Clear visual contrast between dirty and clean glass.
+-   **Confirmed (developer, 2026-11-03):** the city is New York-like and follows
+    Manhattan's real street plan; the city is scenery only (no walking around it),
+    but the buildings near the tower must look good, and no city edge may be
+    visible from the top.
+-   **Confirmed (developer, 2026-11-03):** the shift starts on the street at the
+    tower entrance; the team rises with the gondola and cleans the whole building.
 
 The final art style, palette, architecture, environment progression, and
 visual effects are not yet defined.

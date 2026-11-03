@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-03 — G3: textured glass cleaning + New York city — BUILT (developer to test; AI checked editor views only, no PIE)
+- Glass: `M_Glass` rebuilt as coated curtain-wall glass under a dirt layer from `T_GlassDirt` (procedural, `Tools/textures/make_textures.py`: rain streaks, water-spot rings, dust, edge-breakup noise, extra grime along each pane's bottom). Per-pane U offset from world position so panes differ.
+- Wiping: `ApplyStroke` keeps the gameplay grid (5 cm cells, replication unchanged) but paints the visual mask with soft brush stamps (`T_BrushRound` / `T_BrushBlade`, additive) every half radius along the stroke into a 4x finer mask (`VisScale`). Material uses a noise threshold so the clean border is ragged and half-clean areas show wipe smears. Late-join sync draws cells as 4x4 px blocks.
+- Panes get an aluminium curtain-wall frame (`SM_GlassFrame`, OpenSCAD, `M_Mullion`), which also closes the gaps between panes.
+- City: `Tools/city/build_city.py` generates New York on Manhattan's real plan: 1811 grid (80 m streets, real avenue spacing), Broadway diagonal, rotated downtown grids, district-based buildings (deco setback towers with spires, glass towers, 57th St supertalls, Hudson Yards, pre-war apartments with water tanks, brownstone rows with rear yards, tenements with fire escapes near the tower, SoHo lofts, Harlem projects), Central Park + other parks, piers, Roosevelt/Governors Island, 5 bridges, boroughs + NJ as 3D low-rise to 9 km, then `M_DistantCity` (procedural city texture) on land to 150 km + ocean. 139 Nanite glTF tiles, 2.8 M triangles; `02c_city.py` imports them incrementally (run until `remaining 0`), slots map to the project materials.
+- Tower sits on 42nd St / 6th Ave, Bryant Park + library next door. Old OpenSCAD city blocks and the ground box are gone (water slab at -3.5 m under the land).
+- Gotchas: the Interchange OBJ importer can crash the editor on faces without UVs (OBJ writer now emits UVs); glTF needs a Y mirror + flipped winding to land in Unreal axes (meshkit.AXIS); new BP components may not reach already-placed actors until the level is rebuilt.
+
 ## 2026-11-03 — S1: shift starts on the street, gondola rises from the entrance — BUILT (developer to test)
 - Players spawn on the street in front of a new entrance portal on the front face (8 `PlayerStart_*`, `SM_TowerEntrance` from OpenSCAD replaces the podium). New replicated state `bOnFoot` (RepNotify, walking, rope hidden) next to `bOnGondola`.
 - Gondola parks at street level (floor z = 5 cm) beside the entrance; lift range is now 0 (street) .. `MaxOffset` (6 m under the roof, ~3.82 km). The rail ring, its beams and all 8 hooks ride with it.

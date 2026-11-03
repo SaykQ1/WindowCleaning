@@ -1,0 +1,188 @@
+"""Tiny mesh builder + binary glTF (.glb) writer, standard library only.
+
+Geometry is built in Unreal world units/axes (cm, Z up, X forward, Y right) with triangles wound so that
+cross(b - a, c - a) points outward (same convention the OpenSCAD OBJ path produces). One primitive per material
+name -> one material slot per name after import. The glTF axis conversion (glTF is Y-up, metres) is done here;
+`Tools/city/README` notes how Unreal's Interchange maps it back.
+"""
+import json
+import math
+import struct
+
+
+class Mesh:
+    def __init__(self):
+        self.groups = {}   # material -> [positions(list of floats), normals, uvs, indices]
+
+    def _g(self, mat):
+        if mat not in self.groups:
+            self.groups[mat] = ([], [], [], [])
+        return self.groups[mat]
+
+    def quad(self, mat, a, b, c, d, uv_scale=100.0):
+        """planar quad a-b-c-d (outward CCW), flat normal, box-projected UVs (1 unit = uv_scale cm)."""
+        P, N, U, I = self._g(mat)
+        ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        vx, vy, vz = d[0] - a[0], d[1] - a[1], d[2] - a[2]
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+        nx, ny, nz = nx / ln, ny / ln, nz / ln
+        ax = max(range(3), key=lambda i: abs((nx, ny, nz)[i]))
+        base = len(P) // 3
+        for p in (a, b, c, d):
+            P.extend(p)
+            N.extend((nx, ny, nz))
+            q = [p[i] for i in range(3) if i != ax]
+            U.extend((q[0] / uv_scale, -q[1] / uv_scale))
+        I.extend((base, base + 1, base + 2, base, base + 2, base + 3))
+
+    def tri(self, mat, a, b, c):
+        P, N, U, I = self._g(mat)
+        ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+        base = len(P) // 3
+        for p in (a, b, c):
+            P.extend(p)
+            N.extend((nx / ln, ny / ln, nz / ln))
+            U.extend((p[0] / 100.0, p[1] / 100.0))
+        I.extend((base, base + 1, base + 2))
+
+    def box(self, x0, y0, z0, x1, y1, z1, side, top=None, bottom=False):
+        """axis-aligned box; `side` material on the walls, `top` on the roof (default side), no bottom unless asked."""
+        top = top or side
+        self.quad(top, (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))
+        if bottom:
+            self.quad(side, (x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0))
+        self.quad(side, (x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1))   # -Y
+        self.quad(side, (x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1))   # +Y
+        self.quad(side, (x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1))   # -X
+        self.quad(side, (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))   # +X
+
+    def prism(self, cx, cy, z0, z1, r, n, side, top=None, r_top=None):
+        """n-sided prism / frustum around (cx, cy); r_top = 0 gives a cone."""
+        top = top or side
+        rt = r if r_top is None else r_top
+        pts = [(math.cos(2 * math.pi * k / n), math.sin(2 * math.pi * k / n)) for k in range(n)]
+        for k in range(n):
+            (ca, sa), (cb, sb) = pts[k], pts[(k + 1) % n]
+            a, b = (cx + r * ca, cy + r * sa, z0), (cx + r * cb, cy + r * sb, z0)
+            c, d = (cx + rt * cb, cy + rt * sb, z1), (cx + rt * ca, cy + rt * sa, z1)
+            if rt > 0.01:
+                self.quad(side, a, b, c, d)
+            else:
+                self.tri(side, a, b, (cx, cy, z1))
+        if rt > 0.01:
+            for k in range(1, n - 1):
+                self.tri(top, (cx + rt * pts[0][0], cy + rt * pts[0][1], z1), (cx + rt * pts[k][0], cy + rt * pts[k][1], z1),
+                         (cx + rt * pts[k + 1][0], cy + rt * pts[k + 1][1], z1))
+
+    def polygon_slab(self, poly, z0, z1, top, side):
+        """extruded simple polygon (list of (x, y), any winding); top triangulated by ear clipping."""
+        if signed_area(poly) < 0:
+            poly = poly[::-1]                       # CCW seen from above (+Z)
+        for a, b, c in ear_clip(poly):
+            self.tri(top, (a[0], a[1], z1), (b[0], b[1], z1), (c[0], c[1], z1))
+        n = len(poly)
+        for k in range(n):
+            (ax_, ay), (bx, by) = poly[k], poly[(k + 1) % n]
+            self.quad(side, (ax_, ay, z0), (bx, by, z0), (bx, by, z1), (ax_, ay, z1))
+
+    def tri_count(self):
+        return sum(len(g[3]) // 3 for g in self.groups.values())
+
+    def write_glb(self, path):
+        """glTF: Y up, metres, right-handed. UE (x, y, z) cm -> glTF (y?..): we export (x, z, -y) / 100 ... see AXIS below."""
+        bin_ = bytearray()
+        views, accessors, prims = [], [], []
+        mats = sorted(self.groups)
+
+        def add_view(data, target):
+            while len(bin_) % 4:
+                bin_.append(0)
+            views.append({"buffer": 0, "byteOffset": len(bin_), "byteLength": len(data), "target": target})
+            bin_.extend(data)
+            return len(views) - 1
+
+        for mi, m in enumerate(mats):
+            P, N, U, I = self.groups[m]
+            if not I:
+                continue
+            pos = [AXIS(P[i], P[i + 1], P[i + 2]) for i in range(0, len(P), 3)]
+            nrm = [AXIS(N[i], N[i + 1], N[i + 2], 1.0) for i in range(0, len(N), 3)]
+            flat_p = [c for p in pos for c in p]
+            flat_n = [c for p in nrm for c in p]
+            idx = list(I)
+            if FLIP_WINDING:
+                for t in range(0, len(idx), 3):
+                    idx[t + 1], idx[t + 2] = idx[t + 2], idx[t + 1]
+            vp = add_view(struct.pack(f"<{len(flat_p)}f", *flat_p), 34962)
+            vn = add_view(struct.pack(f"<{len(flat_n)}f", *flat_n), 34962)
+            vu = add_view(struct.pack(f"<{len(U)}f", *U), 34962)
+            vi = add_view(struct.pack(f"<{len(idx)}I", *idx), 34963)
+            mins = [min(p[k] for p in pos) for k in range(3)]
+            maxs = [max(p[k] for p in pos) for k in range(3)]
+            nv = len(pos)
+            accessors += [{"bufferView": vp, "componentType": 5126, "count": nv, "type": "VEC3", "min": mins, "max": maxs},
+                          {"bufferView": vn, "componentType": 5126, "count": nv, "type": "VEC3"},
+                          {"bufferView": vu, "componentType": 5126, "count": nv, "type": "VEC2"},
+                          {"bufferView": vi, "componentType": 5125, "count": len(idx), "type": "SCALAR"}]
+            a0 = len(accessors) - 4
+            prims.append({"attributes": {"POSITION": a0, "NORMAL": a0 + 1, "TEXCOORD_0": a0 + 2}, "indices": a0 + 3, "material": mi})
+        doc = {"asset": {"version": "2.0", "generator": "WindowCleaning meshkit"},
+               "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": "city"}],
+               "meshes": [{"name": "city", "primitives": prims}],
+               "materials": [{"name": m} for m in mats],
+               "buffers": [{"byteLength": len(bin_)}], "bufferViews": views, "accessors": accessors}
+        js = json.dumps(doc, separators=(",", ":")).encode()
+        while len(js) % 4:
+            js += b" "
+        while len(bin_) % 4:
+            bin_.append(0)
+        out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_))
+        out += struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(bin_), 0x004E4942) + bytes(bin_)
+        open(path, "wb").write(out)
+
+
+# Unreal (cm, Z up, left-handed) -> glTF (m, Y up, right-handed). Verified by importing a probe (see test in build_city).
+def AXIS(x, y, z, scale=0.01):
+    return (x * scale, z * scale, y * scale)   # mirror; Interchange mirrors back -> same UE coords
+
+
+FLIP_WINDING = True   # the mirror above flips handedness
+
+
+def signed_area(poly):
+    return 0.5 * sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly)))
+
+
+def ear_clip(poly):
+    """triangulate a simple CCW polygon (O(n^2), fine for coastlines of a few dozen points)."""
+    pts = list(poly)
+    tris = []
+
+    def inside(p, a, b, c):
+        def s(p1, p2, p3):
+            return (p1[0] - p3[0]) * (p2[1] - p3[1]) - (p2[0] - p3[0]) * (p1[1] - p3[1])
+        d1, d2, d3 = s(p, a, b), s(p, b, c), s(p, c, a)
+        return not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0))
+
+    guard = 0
+    while len(pts) > 3 and guard < 10000:
+        guard += 1
+        n = len(pts)
+        for i in range(n):
+            a, b, c = pts[i - 1], pts[i], pts[(i + 1) % n]
+            if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 0:
+                continue                                   # reflex
+            if any(inside(p, a, b, c) for p in pts if p not in (a, b, c)):
+                continue
+            tris.append((a, b, c))
+            pts.pop(i)
+            break
+        else:
+            break
+    if len(pts) == 3:
+        tris.append(tuple(pts))
+    return tris

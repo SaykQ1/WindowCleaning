@@ -1,0 +1,61 @@
+"""Import the New York city tiles (Tools/city/out/*.glb, made by `python Tools/city/build_city.py`) as Nanite static
+meshes under /Game/WindowCleaning/Environment/City and give every material slot the project material of the same name
+(see NYC in 02b_environment.py). Incremental: a tile is re-imported only when its .glb changed (size + mtime stamp in the
+asset's metadata). Imports at most BATCH tiles per run so one MCP call stays short; run again until 'remaining 0'."""
+import json
+import os
+import unreal
+EAL = unreal.EditorAssetLibrary
+if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
+    raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
+SRC = r"C:/Dev/Unreal/WindowCleaning/Tools/city/out"
+DST = "/Game/WindowCleaning/Environment/City"
+MATD = "/Game/WindowCleaning/Environment/Materials"
+BATCH = 30
+SLOTS = {"Brick": "MI_Brick", "BrickDark": "MI_BrickDark", "Brownstone": "MI_Brownstone", "Limestone": "MI_Limestone",
+         "Deco": "MI_Deco", "GlassDark": "MI_GlassDark", "GlassBlue": "MI_GlassBlue", "GlassSteel": "MI_GlassSteel",
+         "Concrete": "MI_City_Concrete", "Roof": "M_Roof", "Sidewalk": "M_Sidewalk", "Street": "M_Street", "Grass": "M_Grass",
+         "Trees": "M_Trees", "WoodTank": "M_WoodTank", "Metal": "M_Metal", "Water": "M_Water", "Land": "M_DistantCity"}
+
+manifest = json.load(open(os.path.join(SRC, "manifest.json")))["tiles"]
+todo = []
+for name in manifest:
+    st = os.stat(os.path.join(SRC, name + ".glb"))
+    stamp = f"{st.st_size}-{int(st.st_mtime)}"
+    path = f"{DST}/{name}"
+    if EAL.does_asset_exist(path) and EAL.get_metadata_tag(unreal.load_asset(path), "SourceStamp") == stamp:
+        continue
+    todo.append((name, stamp))
+print("tiles to import", len(todo), "of", len(manifest))
+
+for name, stamp in todo[:BATCH]:
+    tmp = f"{DST}/_import/{name}"
+    t = unreal.AssetImportTask()
+    for k, v in {"filename": os.path.join(SRC, name + ".glb"), "destination_path": tmp, "automated": True,
+                 "replace_existing": True, "save": False}.items():
+        t.set_editor_property(k, v)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+    sm_path = next((p for p in t.get_editor_property("imported_object_paths") if "/StaticMeshes/" in p), None)
+    assert sm_path, f"no static mesh imported from {name}"
+    final = f"{DST}/{name}"
+    if EAL.does_asset_exist(final):
+        # re-import: point everything that used the old mesh (level actors) at the new one, old one is removed
+        EAL.consolidate_assets(unreal.load_asset(sm_path.split(".")[0]), [unreal.load_asset(final)])
+        if EAL.does_asset_exist(final):
+            EAL.delete_asset(final)
+    assert EAL.rename_asset(sm_path.split(".")[0], final), f"rename {name}"
+    sm = unreal.load_asset(final)
+    mats = sm.get_editor_property("static_materials")
+    for i, sl in enumerate(mats):
+        slot = str(sl.material_slot_name)
+        assert slot in SLOTS, f"{name}: unknown material slot {slot}"
+        sm.set_material(i, unreal.load_asset(f"{MATD}/{SLOTS[slot]}"))
+    ns = sm.get_editor_property("nanite_settings")
+    ns.enabled = True
+    sm.set_editor_property("nanite_settings", ns)
+    EAL.set_metadata_tag(sm, "SourceStamp", stamp)
+    EAL.save_asset(final)
+    EAL.delete_directory(tmp)            # the importer's auto-made glTF materials and empty folders
+    print("imported", name, len(mats), "slots")
+EAL.delete_directory(f"{DST}/_import")
+print("remaining", max(0, len(todo) - BATCH))

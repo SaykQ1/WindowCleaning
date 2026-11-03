@@ -33,3 +33,7 @@
 | 2026-11-03 | The rope rig (rail + hooks) is part of the gondola and rises with it | Developer request |
 | 2026-11-03 | Players joining after the team has boarded spawn inside the gondola | Developer choice |
 | 2026-11-03 | (AI, pending review) Rope only from a gondola at least 6 m up (`RopeMinHeight`); E in the parked gondola steps out to the street; entrance portal left of the gondola, podium removed | Needed so ropes never hang below the street |
+| 2026-11-03 | Glass cleaning visuals: textured dirt layer (streaks, water spots, bottom grime) wiped by soft brush stamps into a 4x finer mask; ragged edges and wipe smears on half-clean areas; aluminium curtain-wall frames around panes | Developer: "flat plane on glass" looked bad; method chosen by AI (gameplay grid unchanged) |
+| 2026-11-03 | City = New York on Manhattan's real plan (1811 grid, real avenue spacing, Broadway diagonal, older downtown grids, Central Park, rivers, bridges, boroughs) generated as Nanite glTF tiles by `Tools/city/build_city.py` | Developer request |
+| 2026-11-03 | (AI, pending review) No visible city edge: 3D boroughs to 9 km, then a procedural city-texture ground to 150 km, ocean to the south, haze | Developer asked for a solution; this is the AI's choice |
+| 2026-11-03 | (AI, pending review) Tower placed on 42nd St / 6th Ave (Bryant Park next door), facing west onto 6th Ave | AI choice inside the Manhattan layout |

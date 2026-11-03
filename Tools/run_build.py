@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KEYS = ("False", "ERR", "WARN Conn", "final", "rpc flags", "mesh", "material", "diag", "city blocks", "level saved", "migrated", "created", "Error", "Traceback")
+KEYS = ("False", "nyc", "tiles", "imported", "remaining", "distant", "ERR", "WARN Conn", "final", "rpc flags", "mesh", "material", "diag", "city blocks", "level saved", "migrated", "created", "Error", "Traceback")
 
 for name in sys.argv[1:]:
     print(f"=== {name}")

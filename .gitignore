@@ -11,3 +11,6 @@ OpenSCAD/out/
 
 # OpenSCAD render output (rebuild with python Tools/scad/build_meshes.py)
 Tools/scad/out/*.stl
+
+# generated city tiles (rebuild with python Tools/city/build_city.py)
+Tools/city/out/*.glb

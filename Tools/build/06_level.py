@@ -85,21 +85,18 @@ for k, v in {"text": unreal.Text("TOWER ENTRANCE"), "world_size": 40.0, "horizon
              "text_render_color": unreal.Color(235, 235, 240, 255)}.items():
     sign.text_render.set_editor_property(k, v)
 
-# ground + city far below: 100 m blocks on a 120 m grid (20 m streets), plaza around the tower
-box("Ground", (W / 2, 0, -50), (40000000, 40000000, 100), folder="P0/City", mat=f"{ENV}/Materials/M_Ground")   # 400 km: edge sits in the horizon haze
-import random
-rng = random.Random(7)
-GRID, HALF = 12000.0, 13
-city_mats = [f"{ENV}/Materials/MI_City_Concrete", f"{ENV}/Materials/MI_City_Brick", f"{ENV}/Materials/MI_City_Glass"]
-n_blocks = 0
-for i in range(-HALF, HALF + 1):
-    for j in range(-HALF, HALF + 1):
-        if abs(i) <= 1 and abs(j) <= 1:
-            continue                                  # plaza + podium
-        mesh_actor(f"Block_{i}_{j}", f"{ENV}/Meshes/SM_CityBlock_{rng.randint(1, 6)}", (W / 2 + i * GRID, j * GRID, 0),
-                   yaw=90.0 * rng.randint(0, 3), folder="P0/City", mat=rng.choice(city_mats))
-        n_blocks += 1
-print("city blocks", n_blocks)
+# New York around the tower: Nanite tiles from Tools/city (geometry in world coordinates, actors at the origin),
+# harbour / rivers / ocean = one water slab under the land masses
+import json
+box("Water", (0, 0, -350), (40000000, 40000000, 100), folder="P0/City", mat=f"{ENV}/Materials/M_Water")   # 400 km
+CITY = f"{ENV}/City"
+manifest = json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/city/out/manifest.json"))["tiles"]
+missing = [t for t in manifest if not EAL.does_asset_exist(f"{CITY}/{t}")]
+assert not missing, f"run 02c_city until 'remaining 0' first ({len(missing)} tiles missing)"
+for t in manifest:
+    a = mesh_actor(t, f"{CITY}/{t}", (0, 0, 0), folder="P0/City")
+    a.static_mesh_component.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+print("city blocks", len(manifest), "tiles")
 
 # faces in rail order: (name, point on face plane, outward normal, panel yaw so local -X faces outward)
 FACES = [("Front", (0, 0), (-1, 0), 0), ("Right", (W / 2, W / 2), (0, 1), -90),
@@ -157,4 +154,7 @@ ws.set_editor_property("default_game_mode", unreal.load_class(None, f"{gm}.BP_Cl
 les.save_current_level()
 if EAL.does_asset_exist(f"{ENV}/Meshes/SM_TowerPodium"):     # replaced by the street entrance
     print("delete podium", EAL.delete_asset(f"{ENV}/Meshes/SM_TowerPodium"))
+for i in range(1, 7):                                          # retired OpenSCAD city blocks (Tools/city replaced them)
+    if EAL.does_asset_exist(f"{ENV}/Meshes/SM_CityBlock_{i}"):
+        EAL.delete_asset(f"{ENV}/Meshes/SM_CityBlock_{i}")
 print("level saved", MAP, "panels:", COLS * ROWS * 4, "anchor z", anchor_z, "rail pts", len(pts))
