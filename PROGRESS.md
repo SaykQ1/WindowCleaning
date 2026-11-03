@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-11-03 — P0: rope + cleaning prototype (single player) — DONE, needs hands-on feel test
+Map: `/Game/WindowCleaning/Maps/L_P0_Facade` (startup map). All gameplay is Blueprint; built by scripts in `Tools/build/0*.py` (re-runnable).
+- `BP_CleanerCharacter`: hangs on a rope from `BP_RopeAnchor`. Movement = Flying CMC + BP pendulum in `UpdateRope` (gravity, A/D accel, damping, rope-length constraint by velocity correction). W/S winch, Space push-off (only when feet on glass), RMB free look. CMC client-authoritative flags set for later MP.
+- Mouse moves the sponge (`ToolOffset`, clamped to view); `UpdateTool` traces to glass and calls `BP_GlassPanel.ApplyStroke` with amount ∝ distance moved.
+- `BP_GlassPanel`: 5 cm cell grid (`Clean` float array) + R8 render target mask drawn per changed cell → `M_Glass` lerps dirt ↔ reflective glass.
+- `BP_CleaningGameState`: shared `Money` ($25/m²), `PanelCompleted` pays `SectionBonus` ($500) once when every panel of a section is ≥98% clean. Level has 6×8 panels, 2 sections.
+- `WBP_HUD`: money, facade %, rope length; refreshed 5 Hz.
+Verified in PIE (scripted input): hanging rest on glass, winch 5→10 m, sideways swing, push-off ~4 m and return, cleaning visible, money accrues, section bonus once.
+Known gaps / next: real hands-on tuning (push strength, wall accel, mouse sensitivity); fast mouse moves skip cells (stamp per tick, no swept stroke); camera edge-pan not done (RMB look only); no body/legs; rope has no collision; P1 = 2-player listen-server test.
+Gotchas: first SCS component becomes root (gave panel an unscaled `Root`); build_graph can't bind function locals (use `S_*` scratch members); Set node output pin is `Output_Get`; harmless "ReturnNode Exec pin" compile warnings.
+
 ## 2026-11-03 — Step 0: project setup
 - Created C++ project `WindowCleaning` (blank module, UE 5.8) at `C:\Dev\Unreal\WindowCleaning`.
 - Plugins: Unreal MCP, ToolsetRegistry, EditorToolset, Python, VibeUE (fresh clone), EnhancedInput, CableComponent.
