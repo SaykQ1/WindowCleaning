@@ -3,6 +3,7 @@ and build the city / tower / ground materials. Re-runnable: meshes are re-import
 import os
 import unreal
 MEL = unreal.MaterialEditingLibrary
+exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/interior.py", encoding="utf-8").read())
 EAL = unreal.EditorAssetLibrary
 if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
@@ -102,7 +103,29 @@ def building_material():
     glass = vparam("WindowColor", (0.03, 0.05, 0.08), -300, -50)
     base = E(unreal.MaterialExpressionLinearInterpolate, -100, -100)
     MEL.connect_material_expressions(wall, "", base, "A")
-    MEL.connect_material_expressions(glass, "", base, "B")
+    # windows show fake rooms (interior mapping) up close, flat window colour far away
+    cp = E(unreal.MaterialExpressionCameraPositionWS, -1400, 900)
+    c2 = E(unreal.MaterialExpressionAppendVector, -1100, 1000)
+    MEL.connect_material_expressions(bay_w, "", c2, "A"); MEL.connect_material_expressions(bay_w, "", c2, "B")
+    c3 = E(unreal.MaterialExpressionAppendVector, -1000, 1000)
+    MEL.connect_material_expressions(c2, "", c3, "A"); MEL.connect_material_expressions(floor_h, "", c3, "B")
+    ioff = vparam("InteriorOffset", (0.0, 0.0, 0.0), -1100, 1150)
+    room = interior_node(mat, wp, cp, c3, ioff, -800, 900)
+    rtint = E(unreal.MaterialExpressionLinearInterpolate, -500, 900)
+    rtint.set_editor_property("const_alpha", 0.25)                  # a little glass tint over the room
+    MEL.connect_material_expressions(room, "", rtint, "A"); MEL.connect_material_expressions(glass, "", rtint, "B")
+    ipd = E(unreal.MaterialExpressionPixelDepth, -700, 1150)
+    ifar = E(unreal.MaterialExpressionSmoothStep, -550, 1150)
+    ifar.set_editor_property("const_min", 6000.0); ifar.set_editor_property("const_max", 30000.0)
+    MEL.connect_material_expressions(ipd, "", ifar, "Value")
+    inear = E(unreal.MaterialExpressionOneMinus, -400, 1150)
+    MEL.connect_material_expressions(ifar, "", inear, "")
+    iamt = E(unreal.MaterialExpressionMultiply, -300, 1100)
+    MEL.connect_material_expressions(inear, "", iamt, "A"); MEL.connect_material_expressions(sparam("InteriorAmount", 1.0, -450, 1250), "", iamt, "B")
+    winc = E(unreal.MaterialExpressionLinearInterpolate, -250, 900)
+    MEL.connect_material_expressions(glass, "", winc, "A"); MEL.connect_material_expressions(rtint, "", winc, "B")
+    MEL.connect_material_expressions(iamt, "", winc, "Alpha")
+    MEL.connect_material_expressions(winc, "", base, "B")
     MEL.connect_material_expressions(win, "", base, "Alpha")
 
     def lerp_const(a, b, y):

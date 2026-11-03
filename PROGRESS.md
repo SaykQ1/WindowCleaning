@@ -1,5 +1,8 @@
 # Progress
 
+## 2026-11-03 — D1: interior mapping (fake rooms behind windows) — BUILT (AI checked editor views; developer to test)
+- `Tools/build/interior.py`: world-space interior mapping in a Custom node shared by `M_Building` (all city + tower shaft windows, fades to the flat window colour beyond ~60-300 m) and `M_Glass` (rooms behind the dirty panes, appear as you clean). Room grid = bay x bay x floor; per-room hashed wall colours, wood/carpet floor + rug, ceiling light panel, furniture band, wall picture, blinds, lights on/off. Params: `InteriorAmount`, `InteriorOffset`, `GlassTint`.
+
 ## 2026-11-03 — A2: tower + toon fixes — BUILT (AI checked editor views; developer to test)
 - Tower vanished up close ("building looks buggy"): the single 3.8 km box had bounds centred 190 km up and occlusion culling hid it, leaving the glass panes as an empty cage. Shaft is now 39 boxes of 100 m (`Tower_00..38`); confirmed by toggling `r.AllowOcclusionQueries`.
 - Building windows no longer metallic/glossy (they mirrored the opposite panes, which also read as see-through).

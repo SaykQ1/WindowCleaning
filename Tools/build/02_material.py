@@ -7,6 +7,7 @@ and half-cleaned areas show wipe smears instead of an even fade. Rebuilt in plac
 import os
 import unreal
 MEL = unreal.MaterialEditingLibrary
+exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/interior.py", encoding="utf-8").read())
 EAL = unreal.EditorAssetLibrary
 if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
@@ -166,7 +167,15 @@ blob.set_editor_property("const_min", 0.30); blob.set_editor_property("const_max
 link(dfinal, blob, "Value")
 opac = sparam("DirtOpacity", 0.72, -50, -300)
 cover = op(MUL, blob, opac, 250, -100)
-base = lerp(glass, dcol, cover, 450, -400)
+# behind the pane: a fake room (same grid as the tower: 320 cm bays, 270 cm floors, pane edges on the cell edges)
+iwp = E(unreal.MaterialExpressionWorldPosition, -1100, -900)
+icp = E(unreal.MaterialExpressionCameraPositionWS, -1100, -800)
+icell = E(unreal.MaterialExpressionConstant3Vector, -1100, -700)
+icell.set_editor_property("constant", unreal.LinearColor(320.0, 320.0, 270.0, 0))
+ioff = vparam("InteriorOffset", (0.0, 0.0, 0.0), -1100, -600)
+room = interior_node(mat, iwp, icp, icell, ioff, -800, -850)
+behind = lerp(room, glass, sparam("GlassTint", 0.3, -650, -950), -500, -850)
+base = lerp(behind, dcol, cover, 450, -400)
 MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
 MEL.connect_material_property(lerp(sparam("GlassMetallic", 0.3, 250, 100), 0.0, cover, 450, 100), "", unreal.MaterialProperty.MP_METALLIC)
 MEL.connect_material_property(lerp(sparam("GlassRoughness", 0.12, 250, 250), 0.78, cover, 450, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
