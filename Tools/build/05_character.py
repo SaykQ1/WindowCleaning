@@ -40,7 +40,7 @@ for n, t, d, e in [
     ("MoveInput", "FVector2D", "", False),
     ("bOnWall", "bool", "false", False),
     ("LookSensitivity", "float", "0.4", True),
-    ("LookYawLimit", "float", "120.0", True), ("LookPitchLimit", "float", "80.0", True),
+    ("LookPitchLimit", "float", "80.0", True),
     ("ArmReach", "float", "220.0", True),        # cm from camera; how far the crosshair can place the sponge
     ("ToolIdleDist", "float", "55.0", True),     # sponge held in front of the camera when not on glass
     ("ToolHover", "float", "10.0", True),        # sponge gap to glass while LMB is up
@@ -255,9 +255,9 @@ g.exec_((onw, "then"), push)
 ial = g.input_action(f"{IN}/IA_Look.IA_Look")
 mv = g.call(KML, "BreakVector2D", InVec=(ial, "ActionValue"))
 sens = R(g.get("LookSensitivity"), "LookSensitivity")
-yl, pl = R(g.get("LookYawLimit"), "LookYawLimit"), R(g.get("LookPitchLimit"), "LookPitchLimit")
-ly = g.set("LookYaw", R(g.call(KML, "FClamp", Value=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("LookYaw"), "LookYaw"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "X"), B=sens)))),
-                               Min=R(g.call(KML, "Multiply_DoubleDouble", A=yl, B=-1.0)), Max=yl)))
+pl = R(g.get("LookPitchLimit"), "LookPitchLimit")
+# yaw is free all the way round (wrapped to -180..180), pitch is clamped
+ly = g.set("LookYaw", R(g.call(KML, "NormalizeAxis", Angle=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("LookYaw"), "LookYaw"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "X"), B=sens)))))))
 lp = g.set("LookPitch", R(g.call(KML, "FClamp", Value=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("LookPitch"), "LookPitch"), B=R(g.call(KML, "Multiply_DoubleDouble", A=(mv, "Y"), B=sens)))),
                                  Min=R(g.call(KML, "Multiply_DoubleDouble", A=pl, B=-1.0)), Max=pl)))
 g.exec_((ial, "Triggered"), ly, lp)
@@ -377,7 +377,7 @@ g.exec_((cast, "CastFailed"), sOff, glassF, place)
 g.flush()
 
 # P0 mouse-sponge leftovers
-for old in ("ToolOffset", "ToolSensitivity", "ToolRangeX", "ToolMinY", "ToolMaxY", "bFreeLook", "S_Hook"):
+for old in ("ToolOffset", "ToolSensitivity", "ToolRangeX", "ToolMinY", "ToolMaxY", "bFreeLook", "S_Hook", "LookYawLimit"):
     if BS.variable_exists(bp, old):
         print("remove var", old, BS.remove_member_variable(bp, old, False))
 
