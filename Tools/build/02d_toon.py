@@ -1,4 +1,4 @@
-"""Toon look: post-process material M_ToonPost (before DOF / TSR) placed by 06_level in an unbound PostProcessVolume.
+"""Outline look (cel bands removed 2026-11-03, developer): post-process material M_ToonPost (before DOF / TSR) placed by 06_level in an unbound PostProcessVolume.
 
 - Cel shading: lighting = scene colour / base colour (linearised), remapped into 3 soft bands (shadow / mid / lit) and
   re-applied to the flat base colour. Fades back to the normal image with distance so the haze over the far city stays.
@@ -21,7 +21,7 @@ else:
 mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
 # before DOF = before TSR/TAA: depth/normal buffers are jittered every frame, so ink + bands computed after the
 # upscaler crawled ("everything jitters"); here TSR resolves and stabilises them like any other geometry edge
-mat.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_BEFORE_DOF)
+mat.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
 
 E = lambda cls, x, y: MEL.create_material_expression(mat, cls, x, y)
 
@@ -75,22 +75,13 @@ float crease = min(min(dot(n, normalize(nl)), dot(n, normalize(nr))), min(dot(n,
 float ink = max(smoothstep(InkDepth, InkDepth * 2.0, lap), smoothstep(InkCrease, InkCrease - 0.25, crease) * (1.0 - smoothstep(2500.0, 12000.0, d)));
 ink *= 1.0 - smoothstep(InkFadeStart, InkFadeEnd, d);
 
-// ---- cel bands from the lighting ratio (in linear space)
-float3 colL = max(col, 0.0);                  // linear, pre-exposed scene colour
-float lb = max(dot(base, float3(0.3, 0.59, 0.11)), 0.03);
-float light = dot(colL, float3(0.3, 0.59, 0.11)) / lb;
-// one shadow band only: an upper band drew curved contour lines across walls where fog / sky light shift the ratio
-float q = 0.55 + 0.45 * smoothstep(ShadowLo, ShadowHi, light);
-float3 toon = base * q * Bright;               // flat colour x band; exposure is fixed by the ToonPost volume
-float tw = ToonAmount * (1.0 - smoothstep(ToonFadeStart, ToonFadeEnd, d));
-float3 o = lerp(col, toon, tw);
-return lerp(o, InkColor.rgb * dot(col, float3(0.3, 0.59, 0.11)) * 0.15, ink * InkOpacity);
+return lerp(col, InkColor.rgb, ink * InkOpacity);
 """
 cust = E(unreal.MaterialExpressionCustom, -400, 0)
 cust.set_editor_property("code", CODE)
 cust.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
 cust.set_editor_property("description", "ToonPost")
-params = [("ToonAmount", 1.0), ("Bright", 1.0), ("ShadowLo", 0.25), ("ShadowHi", 0.45), ("InkWidth", 1.0), ("InkDepth", 0.06), ("InkCrease", 0.3), ("InkOpacity", 0.85),
+params = [("ToonAmount", 0.0), ("Bright", 1.0), ("ShadowLo", 0.25), ("ShadowHi", 0.45), ("InkWidth", 1.0), ("InkDepth", 0.06), ("InkCrease", 0.3), ("InkOpacity", 0.85),
           ("InkFadeStart", 40000.0), ("InkFadeEnd", 250000.0), ("ToonFadeStart", 150000.0), ("ToonFadeEnd", 900000.0)]
 names = ["Col", "Base", "Depth", "Nrm"] + [p[0] for p in params] + ["InkColor"]
 _ins = []
@@ -103,7 +94,11 @@ for nm, e in st.items():
     MEL.connect_material_expressions(e, "Color", cust, nm)
 for i, (nm, v) in enumerate(params):
     MEL.connect_material_expressions(sparam(nm, v, -100 + i * 90), "", cust, nm)
-MEL.connect_material_expressions(vparam("InkColor", (0.02, 0.025, 0.06), 900), "", cust, "InkColor")
+ink_col = vparam("InkColor", (0.02, 0.025, 0.06), 900)
+MEL.connect_material_expressions(ink_col, "", cust, "InkColor")
+# outlines only (developer dropped the cel bands). Runs after tonemapping: in UE 5.8 the passes before TSR (before /
+# after DOF) did not hand this material a valid scene colour (grey image, or black with output alpha).
+mat.set_editor_property("blendable_output_alpha", False)
 MEL.connect_material_property(cust, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 MEL.recompile_material(mat)
 EAL.save_asset(P)

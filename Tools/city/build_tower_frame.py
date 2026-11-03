@@ -1,4 +1,4 @@
-"""Exposed structure for OUR tower: corner piers, columns every second bay, beams every second floor.
+"""Exposed structure for OUR tower: corner piers, a column on every pane joint, a beam on every floor.
 python Tools/city/build_tower_frame.py -> out/SM_TowerFrame_Base.glb + SM_TowerFrame_Seg.glb (placed by 06_level).
 
 Must match 06_level.py: tower x 0..2320, y -1160..1160; glass panes on a 320 cm pitch (front/back joints at
@@ -27,19 +27,20 @@ def segment(base):
     for cx, sx in ((0.0, -1), (W, 1)):                       # corner piers (L-shaped blocks proud of both faces)
         for cy, sy in ((-H, -1), (H, 1)):
             b(cx + sx * OUT_D, cy + sy * OUT_D, 0, cx - sx * PIER, cy - sy * PIER, SEG)
-    for y in (-320.0, 320.0):                                # columns, front + back
-        b(-OUT_D, y - JW, 0, IN_D, y + JW, SEG)
+    for y in (-640.0, -320.0, 0.0, 320.0, 640.0):           # columns on every pane joint, front + back
+        z0 = 600.0 if (base and -1060 < y < -340) else 0.0     # the street entrance (y -1050..-350) stays open
+        b(-OUT_D, y - JW, z0, IN_D, y + JW, SEG)
         b(W - IN_D, y - JW, 0, W + OUT_D, y + JW, SEG)
-    for x in (840.0, 1480.0):                                # columns, sides
+    for x in (520.0, 840.0, 1160.0, 1480.0, 1800.0):        # columns on every pane joint, sides
         b(x - JW, -H - OUT_D, 0, x + JW, -H + IN_D, SEG)
         b(x - JW, H - IN_D, 0, x + JW, H + OUT_D, SEG)
-    z = 1080.0 if base else 0.0                              # beams every 2 floors (on pane row joints 540 + 540k)
+    z = 810.0 if base else 0.0                               # beams on every floor (pane row joints 540 + 270k), not across the entrance
     while z < SEG:
         b(-OUT_D, -H + PIER, z - JW, IN_D, H - PIER, z + JW, "Beam")
         b(W - IN_D, -H + PIER, z - JW, W + OUT_D, H - PIER, z + JW, "Beam")
         b(PIER, -H - OUT_D, z - JW, W - PIER, -H + IN_D, z + JW, "Beam")
         b(PIER, H - IN_D, z - JW, W - PIER, H + OUT_D, z + JW, "Beam")
-        z += 540.0
+        z += 270.0
     return m
 
 

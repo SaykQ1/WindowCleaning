@@ -41,3 +41,6 @@
 | 2026-11-03 | (AI, pending review) Toon done as a post-process (cel bands + outlines) over standard lit materials; band thresholds / ink width are material parameters | Lets every existing asset go toon at once |
 | 2026-11-03 | (AI, pending review) Street traffic is cosmetic and local per machine (not replicated): players may see different car positions | Zero network cost; cars do not affect gameplay |
 | 2026-11-03 | (AI, pending review) Interior mapping is procedural (no textures) with a toon palette | Matches the toon direction; can be swapped for painted room atlases later |
+| 2026-11-03 | Tower height halved to ~1.9 km | Developer request |
+| 2026-11-03 | One pane per structural bay (column every joint, beam every floor) | Developer request |
+| 2026-11-03 | Look: realistic lighting + ink outlines only (cel shading dropped) | Developer request |

@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-03 — D7: half-height tower, one pane per bay, faces aligned, z-fight fixes, outlines only — BUILT (AI checked editor views; developer to test)
+- Tower roof 3.83 km -> 1.91 km (`top = 191380`); frame segments and the shaft follow `top`.
+- Frame: a column on every pane joint and a beam on every floor, so each square holds exactly one pane / one room (was 2 x 2). The entrance stays open (base column starts above the doors).
+- Faces: `M_Building` horizontal window coordinate now follows each face's own axis (Y on X-facing faces, X on Y-facing faces) with `BayOffset` / `BayOffsetX`; tower interior grid offset (-200, 0, 0) puts rooms behind the side-face panes too (was X+Y: only the front lined up).
+- City z-fighting: cornice tops sat flush with roofs (now 6 cm lower), supertall shafts shared walls with their podium (now start on top of it / inset).
+- Look: cel bands removed (developer: everything too flat). `M_ToonPost` now only blends ink outlines over the scene, after tonemapping (the before-TSR variants returned grey / black scene colour in 5.8). Sky light made Movable (stationary + no baked lighting left every shadow black), fixed exposure bias -1 in the ToonPost volume.
+- Editor crashed once in D3D12 while the post material recompiled during rendering; relaunched, nothing lost.
+
 ## 2026-11-03 — D6: final vehicles — BUILT (AI checked a preview line-up in the editor; traffic behaviour developer to test)
 - `Tools/city/build_cars.py` v2: side-profile bodies extruded across the width (hood, raked windscreen, trunk), glass greenhouse + pillars, cylinder wheels with hub caps, head/tail lights, grille, bumpers, plates, mirrors, door/sill lines. Five types: sedan, NYC cab (yellow, roof sign, checker band), SUV (roof rails, cladding), delivery van, city bus (window band, stripe, destination sign).
 - `BP_Traffic`: `CarType` (+ `Meshes` ISM array, one ISM per type), `CarHalf` half lengths so following distance is bumper-to-bumper (MinGap 2.5 m) and cars stop with the front bumper at the line; buses only in one avenue lane. Mix ~45 % sedans, 30 % cabs, 20 % SUVs, 10 % vans, buses.

@@ -186,7 +186,8 @@ def rooftop(m, F, u0, v0, u1, v1, z, near, tank_p):
 
 
 def cornice(m, F, u0, v0, u1, v1, z, mat, out=0.45):
-    extrude(m, F.rect(u0 - out, v0 - out, u1 + out, v1 + out), z, z + 0.7, mat, mat)
+    # top stops 6 cm under the roof it wraps: a flush top z-fought with the roof surface
+    extrude(m, F.rect(u0 - out, v0 - out, u1 + out, v1 + out), z - 0.06, z + 0.64, mat, mat)
 
 
 def tower(m, F, u0, v0, u1, v1, h, style, near):
@@ -231,7 +232,9 @@ def tower(m, F, u0, v0, u1, v1, h, style, near):
         hw = min(14.0, (u1 - u0) / 2)
         hd = min(14.0, (v1 - v0) / 2)
         extrude(m, F.rect(u0, v0, u1, v1), 0, 18, "Limestone")
-        extrude(m, F.rect(cu - hw, cv - hd, cu + hw, cv + hd), 0, h, mat)
+        if hw * 2 > (u1 - u0) - 0.5 or hd * 2 > (v1 - v0) - 0.5:      # podium as wide as the tower: inset the shaft
+            hw, hd = hw - 1.5, hd - 1.5
+        extrude(m, F.rect(cu - hw, cv - hd, cu + hw, cv + hd), 18, h, mat)
         extrude(m, F.rect(cu - hw * 0.7, cv - hd * 0.7, cu + hw * 0.7, cv + hd * 0.7), h, h + 14, mat)
     else:                                                        # stone slab office
         mat = rng.choice(["Limestone", "Concrete", "BrickDark"])

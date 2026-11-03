@@ -47,6 +47,9 @@ sun.light_component.set_editor_property("intensity", 10.0)
 spawn(unreal.SkyAtmosphere, (0, 0, 0), folder="P0/Sky", label="SkyAtmosphere")
 sky = spawn(unreal.SkyLight, (0, 0, 30000), folder="P0/Sky", label="SkyLight")
 sky.light_component.set_editor_property("real_time_capture", True)
+# movable: a stationary sky light needs baked lighting (none here, GI method None) and left every shadow pitch black
+sky.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+sky.light_component.set_editor_property("intensity", 1.5)
 clouds = spawn(unreal.VolumetricCloud, (0, 0, 0), folder="P0/Sky", label="Clouds")
 cc = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
 cc.set_editor_property("layer_bottom_altitude", 1.5)   # km: cloud deck 1.5-3.5 km, the work zone (3.8 km) sits above it
@@ -65,10 +68,9 @@ blend.set_editor_property("weight", 1.0)
 blend.set_editor_property("object", unreal.load_asset("/Game/WindowCleaning/Materials/M_ToonPost"))
 wb.set_editor_property("array", [blend])
 pps.set_editor_property("weighted_blendables", wb)
-# fixed exposure: the toon pass writes flat colours, auto exposure then pumped the image brighter/darker per view
 for k, v in {"override_auto_exposure_method": True, "auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL,
              "override_auto_exposure_apply_physical_camera_exposure": True, "auto_exposure_apply_physical_camera_exposure": False,
-             "override_auto_exposure_bias": True, "auto_exposure_bias": 0.0}.items():
+             "override_auto_exposure_bias": True, "auto_exposure_bias": -1.0}.items():   # fixed: street canyons made auto exposure blow out the sunlit facades
     pps.set_editor_property(k, v)
 ppv.set_editor_property("settings", pps)
 
@@ -77,10 +79,18 @@ import math
 COLS, ROWS, PW, PH, GAP = 6, 8, 300.0, 250.0, 20.0
 BASE_Z = 550.0                       # bottom glass row just above the street entrance
 W = COLS * (PW + GAP) + 400          # square footprint (cm)
-top = 382760.0                       # roof at ~3.8 km, far above the cloud deck
+top = 191380.0                       # roof at ~1.9 km (developer: halve the 3.8 km tower)
 GONDOLA_Z = 5.0                      # gondola floor parked at street level in front of the entrance
 ENTRANCE_Y = -700.0                  # entrance door centre on the front face (gondola sits at Y = 0)
 ENV = "/Game/WindowCleaning/Environment"
+def mesh_actor(label, mesh, loc, yaw=0.0, folder="P0/Building", mat=None):
+    a = spawn(unreal.StaticMeshActor, loc, (0, 0, yaw), folder=folder, label=label)
+    a.static_mesh_component.set_static_mesh(unreal.load_asset(mesh))
+    if mat:
+        a.static_mesh_component.set_material(0, unreal.load_asset(mat))
+    return a
+
+
 # shaft in 100 m segments: one 3.8 km box has bounds centred 190 km up and the renderer's occlusion culling
 # wrongly hid it up close (the tower vanished behind its own glass panes); the world-aligned material hides the seams
 SEG = 10000.0
@@ -89,7 +99,7 @@ while z0 < top:
     h = min(SEG, top - z0)
     box(f"Tower_{int(z0 // SEG):02d}", (W / 2, 0, z0 + h / 2), (W, W, h), mat=f"{ENV}/Materials/MI_TowerShaft")
     z0 += h
-# exposed structure (Tools/city/build_tower_frame.py): corner piers, columns every 2nd bay, beams every 2nd floor,
+# exposed structure (Tools/city/build_tower_frame.py): corner piers, a column on every pane joint, a beam on every floor,
 # in 97.2 m segments up the whole shaft (the last one squeezed to end at the roof)
 FSEG = 9720.0
 z0, k = 0.0, 0
@@ -99,14 +109,6 @@ while z0 < top - 1:
     fr.set_actor_scale3d(unreal.Vector(1, 1, h / FSEG))
     z0 += h
     k += 1
-
-
-def mesh_actor(label, mesh, loc, yaw=0.0, folder="P0/Building", mat=None):
-    a = spawn(unreal.StaticMeshActor, loc, (0, 0, yaw), folder=folder, label=label)
-    a.static_mesh_component.set_static_mesh(unreal.load_asset(mesh))
-    if mat:
-        a.static_mesh_component.set_material(0, unreal.load_asset(mat))
-    return a
 
 
 mesh_actor("TowerCrown", f"{ENV}/Meshes/SM_TowerCrown", (W / 2, 0, top), mat=f"{ENV}/Materials/MI_TowerShaft")

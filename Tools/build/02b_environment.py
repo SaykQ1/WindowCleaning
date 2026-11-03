@@ -88,7 +88,35 @@ def building_material():
     mull = sparam("MullionFraction", 0.12, -800, 550)
     win = E(unreal.MaterialExpressionMultiply, -300, 100)
     MEL.connect_material_expressions(band(z, floor_h, sill, 0, sparam("FloorOffset", 0.0, -1100, -250)), "", win, "A")
-    MEL.connect_material_expressions(band(xsum, bay_w, mull, 300, sparam("BayOffset", 0.0, -1100, 550)), "", win, "B")
+    # horizontal coordinate along the face: Y on faces looking along X, X on faces looking along Y (+ per-axis offsets
+    # so our tower's window grid lands on its panes on all four faces)
+    fn = E(unreal.MaterialExpressionVertexNormalWS, -1500, 650)
+    fax = E(unreal.MaterialExpressionAbs, -1350, 650)
+    MEL.connect_material_expressions(fn, "", fax, "")
+    fnx = E(unreal.MaterialExpressionComponentMask, -1250, 620)
+    fny = E(unreal.MaterialExpressionComponentMask, -1250, 700)
+    for e_, ch in ((fnx, "r"), (fny, "g")):
+        for c in ("r", "g", "b", "a"):
+            e_.set_editor_property(c, c == ch)
+        MEL.connect_material_expressions(fax, "", e_, "")
+    facex = E(unreal.MaterialExpressionStep, -1100, 650)                 # 1 when |n.x| >= |n.y|
+    MEL.connect_material_expressions(fny, "", facex, "Y")
+    MEL.connect_material_expressions(fnx, "", facex, "X")
+    wpx = E(unreal.MaterialExpressionComponentMask, -1250, 800)
+    wpy = E(unreal.MaterialExpressionComponentMask, -1250, 880)
+    for e_, ch in ((wpx, "r"), (wpy, "g")):
+        for c in ("r", "g", "b", "a"):
+            e_.set_editor_property(c, c == ch)
+        MEL.connect_material_expressions(wp, "", e_, "")
+    hx = E(unreal.MaterialExpressionAdd, -1100, 800)
+    MEL.connect_material_expressions(wpx, "", hx, "A"); MEL.connect_material_expressions(sparam("BayOffsetX", 0.0, -1250, 960), "", hx, "B")
+    hy = E(unreal.MaterialExpressionAdd, -1100, 880)
+    MEL.connect_material_expressions(wpy, "", hy, "A"); MEL.connect_material_expressions(sparam("BayOffset", 0.0, -1250, 1040), "", hy, "B")
+    hcoord = E(unreal.MaterialExpressionLinearInterpolate, -950, 820)
+    MEL.connect_material_expressions(hx, "", hcoord, "A"); MEL.connect_material_expressions(hy, "", hcoord, "B")
+    MEL.connect_material_expressions(facex, "", hcoord, "Alpha")
+    zero = E(unreal.MaterialExpressionConstant, -950, 950)
+    MEL.connect_material_expressions(band(hcoord, bay_w, mull, 300, zero), "", win, "B")
     pd = E(unreal.MaterialExpressionPixelDepth, -500, 500)
     far = E(unreal.MaterialExpressionSmoothStep, -350, 500)
     far.set_editor_property("const_min", 15000.0); far.set_editor_property("const_max", 90000.0)
@@ -181,8 +209,9 @@ m_bld = building_material()
 mi_tower = instance("MI_TowerShaft", m_bld, {"WallColor": (0.55, 0.58, 0.64), "WindowColor": (0.32, 0.58, 0.74)},
                     # same look and grid as the glass panes + frames (320 x 270 pitch, 12 cm frame border; pane rows start at 540 cm)
                     {"FloorHeight": 270.0, "BayWidth": 320.0, "SpandrelFraction": 0.09, "MullionFraction": 0.075,
-                     "FloorOffset": -528.0, "BayOffset": 12.0})
+                     "FloorOffset": -528.0, "BayOffset": 12.0, "BayOffsetX": -188.0})   # side-face joints at x = 200 + 320k
 MEL.set_material_instance_static_switch_parameter_value(unreal.load_asset(mi_tower), "UseInterior", True)
+MEL.set_material_instance_vector_parameter_value(unreal.load_asset(mi_tower), "InteriorOffset", unreal.LinearColor(-200.0, 0.0, 0.0, 0.0))
 EAL.save_asset(mi_tower)
 mi_city_a = instance("MI_City_Concrete", m_bld, {"WallColor": (0.62, 0.63, 0.68), "WindowColor": (0.28, 0.45, 0.62)}, {})
 mi_city_b = instance("MI_City_Brick", m_bld, {"WallColor": (0.62, 0.28, 0.18), "WindowColor": (0.28, 0.45, 0.62)}, {"BayWidth": 240.0})
