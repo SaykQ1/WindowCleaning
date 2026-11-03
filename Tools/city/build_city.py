@@ -386,8 +386,15 @@ def park(poly_m, tree_density, waters=(), clear=()):
             continue
         r, h = rng.uniform(3.5, 7.0), rng.uniform(9, 17)
         tm = tile_of(x, y)
-        tm.prism(x * CM, y * CM, 0, h * 0.45 * CM, r * 0.6 * CM, 5, "Trees", r_top=r * CM)
-        tm.prism(x * CM, y * CM, h * 0.45 * CM, h * CM, r * CM, 5, "Trees", "Trees", r_top=r * 0.45 * CM)
+        # toon "lollipop" tree: short trunk + smooth round canopy (sometimes a second, smaller blob)
+        trunk = h * 0.3
+        tm.prism(x * CM, y * CM, 0, (trunk + r * 0.4) * CM, 0.4 * CM, 6, "Bark", "Bark", r_top=0.28 * CM)
+        leaf = "TreesLight" if rng.random() < 0.4 else "Trees"
+        tm.sphere(x * CM, y * CM, (trunk + r * 0.85) * CM, r * CM, r * 0.85 * CM, leaf)
+        if rng.random() < 0.35:
+            a = rng.random() * 6.283
+            tm.sphere((x + math.cos(a) * r * 0.6) * CM, (y + math.sin(a) * r * 0.6) * CM, (trunk + r * 1.35) * CM,
+                      r * 0.62 * CM, r * 0.55 * CM, leaf)
 
 
 def ellipse(cx, cy, rx, ry, n=16, rot=0.0):

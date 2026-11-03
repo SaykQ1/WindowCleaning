@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-03 — A1: toon look + lollipop trees + spawn fix — BUILT (developer to test; AI checked editor views only)
+- Spawn fix: the glTF importer gave every city tile one convex hull (the land tile's spans 300 km), so every PlayerStart was encroached and pawns spawned nowhere ("game does not start"). `02c_city.py` now strips hulls and uses complex-as-simple collision.
+- Toon: `02d_toon.py` -> `M_ToonPost` (after tonemapping, unbound `ToonPost` volume): 3 soft cel bands from the lighting ratio on the flat base colour + ink outlines (depth 2nd derivative + normal creases), both fading with distance so the far haze stays. Tuning via the material's scalar parameters.
+- Palette: brighter, saturated city / tower / glass / park colours, light sky-tinted windows, rougher surfaces; window pattern and distant-city street grid fade to flat colour with distance (no shimmer / moire).
+- Trees: smooth "lollipop" trees (trunk + icosphere canopy, smooth normals, two greens, some with a second blob) in all parks.
+- Editor note: `consolidate_assets` crashed the editor's Python after ~100 re-imported tiles; 02c now deletes the old tile actors + asset instead (06_level re-places them).
+
 ## 2026-11-03 — G3: textured glass cleaning + New York city — BUILT (developer to test; AI checked editor views only, no PIE)
 - Glass: `M_Glass` rebuilt as coated curtain-wall glass under a dirt layer from `T_GlassDirt` (procedural, `Tools/textures/make_textures.py`: rain streaks, water-spot rings, dust, edge-breakup noise, extra grime along each pane's bottom). Per-pane U offset from world position so panes differ.
 - Wiping: `ApplyStroke` keeps the gameplay grid (5 cm cells, replication unchanged) but paints the visual mask with soft brush stamps (`T_BrushRound` / `T_BrushBlade`, additive) every half radius along the stroke into a 4x finer mask (`VisScale`). Material uses a noise threshold so the clean border is ragged and half-clean areas show wipe smears. Late-join sync draws cells as 4x4 px blocks.

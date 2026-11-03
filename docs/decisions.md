@@ -37,3 +37,5 @@
 | 2026-11-03 | City = New York on Manhattan's real plan (1811 grid, real avenue spacing, Broadway diagonal, older downtown grids, Central Park, rivers, bridges, boroughs) generated as Nanite glTF tiles by `Tools/city/build_city.py` | Developer request |
 | 2026-11-03 | (AI, pending review) No visible city edge: 3D boroughs to 9 km, then a procedural city-texture ground to 150 km, ocean to the south, haze | Developer asked for a solution; this is the AI's choice |
 | 2026-11-03 | (AI, pending review) Tower placed on 42nd St / 6th Ave (Bryant Park next door), facing west onto 6th Ave | AI choice inside the Manhattan layout |
+| 2026-11-03 | Art direction: toony and smooth, not realistic (cel shading, ink outlines, saturated pastel palette, round trees) | Developer request |
+| 2026-11-03 | (AI, pending review) Toon done as a post-process (cel bands + outlines) over standard lit materials; band thresholds / ink width are material parameters | Lets every existing asset go toon at once |

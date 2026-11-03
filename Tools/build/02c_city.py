@@ -15,7 +15,7 @@ BATCH = 30
 SLOTS = {"Brick": "MI_Brick", "BrickDark": "MI_BrickDark", "Brownstone": "MI_Brownstone", "Limestone": "MI_Limestone",
          "Deco": "MI_Deco", "GlassDark": "MI_GlassDark", "GlassBlue": "MI_GlassBlue", "GlassSteel": "MI_GlassSteel",
          "Concrete": "MI_City_Concrete", "Roof": "M_Roof", "Sidewalk": "M_Sidewalk", "Street": "M_Street", "Grass": "M_Grass",
-         "Trees": "M_Trees", "WoodTank": "M_WoodTank", "Metal": "M_Metal", "Water": "M_Water", "Land": "M_DistantCity"}
+         "Trees": "M_Trees", "TreesLight": "M_TreesLight", "Bark": "M_Bark", "WoodTank": "M_WoodTank", "Metal": "M_Metal", "Water": "M_Water", "Land": "M_DistantCity"}
 
 manifest = json.load(open(os.path.join(SRC, "manifest.json")))["tiles"]
 todo = []
@@ -39,10 +39,13 @@ for name, stamp in todo[:BATCH]:
     assert sm_path, f"no static mesh imported from {name}"
     final = f"{DST}/{name}"
     if EAL.does_asset_exist(final):
-        # re-import: point everything that used the old mesh (level actors) at the new one, old one is removed
-        EAL.consolidate_assets(unreal.load_asset(sm_path.split(".")[0]), [unreal.load_asset(final)])
-        if EAL.does_asset_exist(final):
-            EAL.delete_asset(final)
+        # re-import: drop the level actors that show the old mesh (06_level re-places them), then replace the asset.
+        # (consolidate_assets crashed the editor's Python after ~100 tiles, so it is not used.)
+        eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+        for a in eas.get_all_level_actors():
+            if a.get_actor_label() == name:
+                eas.destroy_actor(a)
+        EAL.delete_asset(final)
     assert EAL.rename_asset(sm_path.split(".")[0], final), f"rename {name}"
     sm = unreal.load_asset(final)
     mats = sm.get_editor_property("static_materials")

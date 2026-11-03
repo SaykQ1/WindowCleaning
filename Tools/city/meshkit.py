@@ -78,6 +78,19 @@ class Mesh:
                 self.tri(top, (cx + rt * pts[0][0], cy + rt * pts[0][1], z1), (cx + rt * pts[k][0], cy + rt * pts[k][1], z1),
                          (cx + rt * pts[k + 1][0], cy + rt * pts[k + 1][1], z1))
 
+    def sphere(self, cx, cy, cz, r, rz, mat):
+        """smooth-shaded ellipsoid (icosphere, 1 subdivision, shared vertices with per-vertex normals)."""
+        P, N, U, I = self._g(mat)
+        base = len(P) // 3
+        for vx, vy, vz in ICO_V:
+            P.extend((cx + vx * r, cy + vy * r, cz + vz * rz))
+            nx, ny, nz = vx / r, vy / r, vz / rz
+            ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+            N.extend((nx / ln, ny / ln, nz / ln))
+            U.extend((vx * 0.5 + 0.5, vz * 0.5 + 0.5))
+        for a, b, c in ICO_F:
+            I.extend((base + a, base + b, base + c))
+
     def polygon_slab(self, poly, z0, z1, top, side):
         """extruded simple polygon (list of (x, y), any winding); top triangulated by ear clipping."""
         if signed_area(poly) < 0:
@@ -150,6 +163,38 @@ def AXIS(x, y, z, scale=0.01):
     return (x * scale, z * scale, y * scale)   # mirror; Interchange mirrors back -> same UE coords
 
 
+def _icosphere():
+    t = (1 + 5 ** 0.5) / 2
+    v = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+         (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    v = [tuple(c / math.sqrt(sum(k * k for k in p)) for c in p) for p in v]
+    f = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+         (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    cache = {}
+
+    def mid(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in cache:
+            p = [(v[a][i] + v[b][i]) / 2 for i in range(3)]
+            ln = math.sqrt(sum(c * c for c in p))
+            v.append(tuple(c / ln for c in p))
+            cache[k] = len(v) - 1
+        return cache[k]
+    f2 = []
+    for a, b, c in f:
+        ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+        f2 += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+    out = []
+    for a, b, c in f2:                      # orient every face outward: cross(b - a, c - a) . centroid > 0
+        A, B, C = v[a], v[b], v[c]
+        u = [B[i] - A[i] for i in range(3)]
+        w = [C[i] - A[i] for i in range(3)]
+        n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        out.append((a, b, c) if sum(n[i] * (A[i] + B[i] + C[i]) for i in range(3)) > 0 else (a, c, b))
+    return v, out
+
+
+ICO_V, ICO_F = _icosphere()
 FLIP_WINDING = True   # the mirror above flips handedness
 
 

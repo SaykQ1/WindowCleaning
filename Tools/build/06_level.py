@@ -55,6 +55,17 @@ cc.set_editor_property("material", unreal.load_asset("/Game/WindowCleaning/Envir
 fog = spawn(unreal.ExponentialHeightFog, (0, 0, 0), folder="P0/Sky", label="Fog")
 fog.component.set_editor_property("fog_density", 0.01)          # haze over the city
 fog.component.set_editor_property("fog_height_falloff", 0.35)
+# toon look everywhere: unbound post-process volume with M_ToonPost (cel bands + ink outlines, see 02d_toon.py)
+ppv = spawn(unreal.PostProcessVolume, (0, 0, 0), folder="P0/Sky", label="ToonPost")
+ppv.set_editor_property("unbound", True)
+pps = ppv.get_editor_property("settings")
+wb = unreal.WeightedBlendables()
+blend = unreal.WeightedBlendable()
+blend.set_editor_property("weight", 1.0)
+blend.set_editor_property("object", unreal.load_asset("/Game/WindowCleaning/Materials/M_ToonPost"))
+wb.set_editor_property("array", [blend])
+pps.set_editor_property("weighted_blendables", wb)
+ppv.set_editor_property("settings", pps)
 
 # skyscraper core: square tower, front facade plane at X = 0, building extends into +X, glass on all 4 faces
 import math
