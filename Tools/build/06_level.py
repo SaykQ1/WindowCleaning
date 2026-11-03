@@ -76,7 +76,14 @@ top = 382760.0                       # roof at ~3.8 km, far above the cloud deck
 GONDOLA_Z = 5.0                      # gondola floor parked at street level in front of the entrance
 ENTRANCE_Y = -700.0                  # entrance door centre on the front face (gondola sits at Y = 0)
 ENV = "/Game/WindowCleaning/Environment"
-box("Tower", (W / 2, 0, top / 2), (W, W, top), mat=f"{ENV}/Materials/MI_TowerShaft")   # ground to roof
+# shaft in 100 m segments: one 3.8 km box has bounds centred 190 km up and the renderer's occlusion culling
+# wrongly hid it up close (the tower vanished behind its own glass panes); the world-aligned material hides the seams
+SEG = 10000.0
+z0 = 0.0
+while z0 < top:
+    h = min(SEG, top - z0)
+    box(f"Tower_{int(z0 // SEG):02d}", (W / 2, 0, z0 + h / 2), (W, W, h), mat=f"{ENV}/Materials/MI_TowerShaft")
+    z0 += h
 
 
 def mesh_actor(label, mesh, loc, yaw=0.0, folder="P0/Building", mat=None):

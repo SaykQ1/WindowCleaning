@@ -67,9 +67,12 @@ def building_material():
     MEL.connect_material_expressions(xy, "", xsum, "A")
     MEL.connect_material_expressions(one2, "", xsum, "B")
 
-    def band(src, size_param, thresh_param, y):
+    def band(src, size_param, thresh_param, y, off_param):
+        sh = E(unreal.MaterialExpressionAdd, -900, y)          # pattern offset (align with the glass pane grid)
+        MEL.connect_material_expressions(src, "", sh, "A")
+        MEL.connect_material_expressions(off_param, "", sh, "B")
         d = E(unreal.MaterialExpressionDivide, -800, y)
-        MEL.connect_material_expressions(src, "", d, "A")
+        MEL.connect_material_expressions(sh, "", d, "A")
         MEL.connect_material_expressions(size_param, "", d, "B")
         f = E(unreal.MaterialExpressionFrac, -650, y)
         MEL.connect_material_expressions(d, "", f, "")
@@ -83,8 +86,8 @@ def building_material():
     sill = sparam("SpandrelFraction", 0.32, -800, -250)
     mull = sparam("MullionFraction", 0.12, -800, 550)
     win = E(unreal.MaterialExpressionMultiply, -300, 100)
-    MEL.connect_material_expressions(band(z, floor_h, sill, 0), "", win, "A")
-    MEL.connect_material_expressions(band(xsum, bay_w, mull, 300), "", win, "B")
+    MEL.connect_material_expressions(band(z, floor_h, sill, 0, sparam("FloorOffset", 0.0, -1100, -250)), "", win, "A")
+    MEL.connect_material_expressions(band(xsum, bay_w, mull, 300, sparam("BayOffset", 0.0, -1100, 550)), "", win, "B")
     pd = E(unreal.MaterialExpressionPixelDepth, -500, 500)
     far = E(unreal.MaterialExpressionSmoothStep, -350, 500)
     far.set_editor_property("const_min", 15000.0); far.set_editor_property("const_max", 90000.0)
@@ -109,8 +112,8 @@ def building_material():
         return e
 
     MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    MEL.connect_material_property(lerp_const(0.0, 0.25, 100), "", unreal.MaterialProperty.MP_METALLIC)
-    MEL.connect_material_property(lerp_const(0.9, 0.35, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(lerp_const(0.0, 0.0, 100), "", unreal.MaterialProperty.MP_METALLIC)
+    MEL.connect_material_property(lerp_const(0.9, 0.65, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)
     EAL.save_asset(path)
     return path
@@ -146,8 +149,10 @@ def instance(name, parent, vectors, scalars):
 
 
 m_bld = building_material()
-mi_tower = instance("MI_TowerShaft", m_bld, {"WallColor": (0.8, 0.84, 0.9), "WindowColor": (0.3, 0.55, 0.75)},
-                    {"FloorHeight": 420.0, "BayWidth": 320.0, "SpandrelFraction": 0.18, "MullionFraction": 0.06})
+mi_tower = instance("MI_TowerShaft", m_bld, {"WallColor": (0.55, 0.58, 0.64), "WindowColor": (0.32, 0.58, 0.74)},
+                    # same look and grid as the glass panes + frames (320 x 270 pitch, 12 cm frame border; pane rows start at 540 cm)
+                    {"FloorHeight": 270.0, "BayWidth": 320.0, "SpandrelFraction": 0.09, "MullionFraction": 0.075,
+                     "FloorOffset": -528.0, "BayOffset": 12.0})
 mi_city_a = instance("MI_City_Concrete", m_bld, {"WallColor": (0.62, 0.63, 0.68), "WindowColor": (0.28, 0.45, 0.62)}, {})
 mi_city_b = instance("MI_City_Brick", m_bld, {"WallColor": (0.62, 0.28, 0.18), "WindowColor": (0.28, 0.45, 0.62)}, {"BayWidth": 240.0})
 mi_city_c = instance("MI_City_Glass", m_bld, {"WallColor": (0.3, 0.55, 0.7), "WindowColor": (0.45, 0.72, 0.88)},

@@ -66,14 +66,16 @@ float3 nr = SceneTextureLookup(uv + float2(px.x, 0), 8, false).rgb;
 float3 nu = SceneTextureLookup(uv - float2(0, px.y), 8, false).rgb;
 float3 nd = SceneTextureLookup(uv + float2(0, px.y), 8, false).rgb;
 float crease = min(min(dot(n, normalize(nl)), dot(n, normalize(nr))), min(dot(n, normalize(nu)), dot(n, normalize(nd))));
-float ink = max(smoothstep(InkDepth, InkDepth * 2.0, lap), smoothstep(InkCrease, InkCrease - 0.25, crease));
+// creases only up close: on far / thin geometry they alias into dotted lines
+float ink = max(smoothstep(InkDepth, InkDepth * 2.0, lap), smoothstep(InkCrease, InkCrease - 0.25, crease) * (1.0 - smoothstep(2500.0, 12000.0, d)));
 ink *= 1.0 - smoothstep(InkFadeStart, InkFadeEnd, d);
 
 // ---- cel bands from the lighting ratio (in linear space)
 float3 colL = pow(max(col, 0.0), 2.2);
 float lb = max(dot(base, float3(0.3, 0.59, 0.11)), 0.03);
 float light = dot(colL, float3(0.3, 0.59, 0.11)) / lb;
-float q = 0.42 + 0.33 * smoothstep(0.22, 0.30, light) + 0.32 * smoothstep(0.70, 0.80, light);
+// one shadow band only: an upper band drew curved contour lines across walls where fog / sky light shift the ratio
+float q = 0.55 + 0.45 * smoothstep(0.16, 0.26, light);
 float3 toon = pow(saturate(base * q * Bright), 1.0 / 2.2);
 float tw = ToonAmount * (1.0 - smoothstep(ToonFadeStart, ToonFadeEnd, d));
 float3 o = lerp(col, toon, tw);
@@ -83,7 +85,7 @@ cust = E(unreal.MaterialExpressionCustom, -400, 0)
 cust.set_editor_property("code", CODE)
 cust.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
 cust.set_editor_property("description", "ToonPost")
-params = [("ToonAmount", 1.0), ("Bright", 1.15), ("InkWidth", 1.0), ("InkDepth", 0.004), ("InkCrease", 0.6), ("InkOpacity", 0.85),
+params = [("ToonAmount", 1.0), ("Bright", 1.15), ("InkWidth", 1.0), ("InkDepth", 0.012), ("InkCrease", 0.3), ("InkOpacity", 0.85),
           ("InkFadeStart", 40000.0), ("InkFadeEnd", 250000.0), ("ToonFadeStart", 150000.0), ("ToonFadeEnd", 900000.0)]
 names = ["Col", "Base", "Depth", "Nrm"] + [p[0] for p in params] + ["InkColor"]
 _ins = []

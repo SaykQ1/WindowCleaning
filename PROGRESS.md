@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-03 — A2: tower + toon fixes — BUILT (AI checked editor views; developer to test)
+- Tower vanished up close ("building looks buggy"): the single 3.8 km box had bounds centred 190 km up and occlusion culling hid it, leaving the glass panes as an empty cage. Shaft is now 39 boxes of 100 m (`Tower_00..38`); confirmed by toggling `r.AllowOcclusionQueries`.
+- Building windows no longer metallic/glossy (they mirrored the opposite panes, which also read as see-through).
+- Toon: single shadow band (the upper band drew curved contour lines across walls where fog shifts the light ratio); creases only up close, higher depth threshold (less dotted ink on thin parts).
+- Glass frames flush with the pane front, no caps/sill lips; toon dirt (two flat tones, blobby crisp edges).
+- Tower shaft material uses the pane grid (320 x 270, frame colour, glass-blue windows) with `FloorOffset` / `BayOffset` params so it continues the curtain wall above the glass block.
+
 ## 2026-11-03 — A1: toon look + lollipop trees + spawn fix — BUILT (developer to test; AI checked editor views only)
 - Spawn fix: the glTF importer gave every city tile one convex hull (the land tile's spans 300 km), so every PlayerStart was encroached and pawns spawned nowhere ("game does not start"). `02c_city.py` now strips hulls and uses complex-as-simple collision.
 - Toon: `02d_toon.py` -> `M_ToonPost` (after tonemapping, unbound `ToonPost` volume): 3 soft cel bands from the lighting ratio on the flat base colour + ink outlines (depth 2nd derivative + normal creases), both fading with distance so the far haze stays. Tuning via the material's scalar parameters.
