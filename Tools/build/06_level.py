@@ -44,12 +44,13 @@ def box(label, loc, size, folder="P0/Building", mat=None):
 sun = spawn(unreal.DirectionalLight, (0, 0, 30000), (0, -35, -30), "P0/Sky", "Sun")  # light travels toward +X, onto the facade
 sun.light_component.set_editor_property("atmosphere_sun_light", True)
 sun.light_component.set_editor_property("intensity", 10.0)
+sun.light_component.set_editor_property("cast_cloud_shadows", False)   # the deck sits over the city: no overcast gloom on the streets
 spawn(unreal.SkyAtmosphere, (0, 0, 0), folder="P0/Sky", label="SkyAtmosphere")
 sky = spawn(unreal.SkyLight, (0, 0, 30000), folder="P0/Sky", label="SkyLight")
 sky.light_component.set_editor_property("real_time_capture", True)
 # movable: a stationary sky light needs baked lighting (none here, GI method None) and left every shadow pitch black
 sky.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-sky.light_component.set_editor_property("intensity", 1.5)
+sky.light_component.set_editor_property("intensity", 2.0)
 clouds = spawn(unreal.VolumetricCloud, (0, 0, 0), folder="P0/Sky", label="Clouds")
 cc = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
 cc.set_editor_property("layer_bottom_altitude", 0.6)   # km: cloud deck 0.6-1.6 km, the roof (1.9 km) pierces it
@@ -70,7 +71,8 @@ wb.set_editor_property("array", [blend])
 pps.set_editor_property("weighted_blendables", wb)
 for k, v in {"override_auto_exposure_method": True, "auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL,
              "override_auto_exposure_apply_physical_camera_exposure": True, "auto_exposure_apply_physical_camera_exposure": False,
-             "override_auto_exposure_bias": True, "auto_exposure_bias": -1.0}.items():   # fixed: street canyons made auto exposure blow out the sunlit facades
+             "override_auto_exposure_bias": True, "auto_exposure_bias": -0.3, "override_color_saturation": True,
+             "color_saturation": unreal.Vector4(1.2, 1.2, 1.2, 1.0)}.items():   # fixed: street canyons made auto exposure blow out the sunlit facades
     pps.set_editor_property(k, v)
 ppv.set_editor_property("settings", pps)
 

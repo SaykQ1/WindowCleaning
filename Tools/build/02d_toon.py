@@ -21,7 +21,8 @@ else:
 mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
 # before DOF = before TSR/TAA: depth/normal buffers are jittered every frame, so ink + bands computed after the
 # upscaler crawled ("everything jitters"); here TSR resolves and stabilises them like any other geometry edge
-mat.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
+# before DOF = before TSR: computed on the jittered depth/normal buffers AFTER TSR the ink crawled every frame
+mat.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_BEFORE_DOF)
 
 E = lambda cls, x, y: MEL.create_material_expression(mat, cls, x, y)
 
@@ -72,7 +73,10 @@ float3 nu = SceneTextureLookup(uv - float2(0, px.y), 8, false).rgb;
 float3 nd = SceneTextureLookup(uv + float2(0, px.y), 8, false).rgb;
 float crease = min(min(dot(n, normalize(nl)), dot(n, normalize(nr))), min(dot(n, normalize(nu)), dot(n, normalize(nd))));
 // creases only up close: on far / thin geometry they alias into dotted lines
-float ink = max(smoothstep(InkDepth, InkDepth * 2.0, lap), smoothstep(InkCrease, InkCrease - 0.25, crease) * (1.0 - smoothstep(2500.0, 12000.0, d)));
+// no depth ink between two up-facing surfaces (lane paint, crosswalks, curbs: a few cm tall, they striped the street)
+float upmin = min(min(normalize(nl).z, normalize(nr).z), min(normalize(nu).z, normalize(nd).z));
+float flat = step(0.85, n.z) * step(0.85, upmin);
+float ink = max(smoothstep(InkDepth, InkDepth * 2.0, lap) * (1.0 - flat), smoothstep(InkCrease, InkCrease - 0.25, crease) * (1.0 - smoothstep(2500.0, 12000.0, d)));
 ink *= 1.0 - smoothstep(InkFadeStart, InkFadeEnd, d);
 
 return lerp(col, InkColor.rgb, ink * InkOpacity);

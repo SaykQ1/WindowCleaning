@@ -1,5 +1,10 @@
 # Progress
 
+## 2026-11-03 — D9: outline jitter + street stripes + gloomy city — BUILT (AI checked editor stills; jitter only visible in motion, developer to test)
+- Ink pass back before DOF / TSR (jitter after TSR returned; the earlier "grey before TSR" was really the stationary sky light).
+- No depth ink between two up-facing surfaces (lane paint, crosswalks, curbs are a few cm tall and striped the street at grazing angles); silhouettes of buildings, trees, poles keep their ink.
+- Brighter: sun no longer casts cloud shadows (the deck now sits over the city), sky light 2.0, exposure bias -0.3, saturation 1.2.
+
 ## 2026-11-03 — D8: cloud deck below the roof, clear bubble inside — BUILT (AI checked editor views from above / inside / below; developer to test)
 - Deck 0.6-1.6 km (tower roof 1.9 km pierces it), coverage 0.45, density 0.03.
 - `M_Clouds` = copy of the engine simple volumetric cloud with extinction faded to 0 around the camera (`CloudClearRadius` 30 m, `CloudClearFade` 120 m); `MI_CloudsBase` carries the engine instance's settings, `MI_Clouds` the project values. Inside the deck the facade, panes and rooms stay readable; the cloud closes in beyond.
