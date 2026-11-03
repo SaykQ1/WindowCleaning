@@ -60,7 +60,10 @@ float dl = SceneTextureLookup(uv - float2(px.x, 0), 1, false).r;
 float dr = SceneTextureLookup(uv + float2(px.x, 0), 1, false).r;
 float du = SceneTextureLookup(uv - float2(0, px.y), 1, false).r;
 float dd = SceneTextureLookup(uv + float2(0, px.y), 1, false).r;
-float lap = max(abs(dl + dr - 2.0 * d), abs(du + dd - 2.0 * d)) / max(d, 1.0);
+// 2nd derivative of INVERSE depth: 1/depth is linear across any plane in screen space, so flat ground / walls give
+// ~0 and only real silhouettes ink (plain depth gave stripes on the ground at grazing angles)
+float id = 1.0 / max(d, 1.0);
+float lap = max(abs(1.0 / max(dl, 1.0) + 1.0 / max(dr, 1.0) - 2.0 * id), abs(1.0 / max(du, 1.0) + 1.0 / max(dd, 1.0) - 2.0 * id)) / id;
 float3 nl = SceneTextureLookup(uv - float2(px.x, 0), 8, false).rgb;
 float3 nr = SceneTextureLookup(uv + float2(px.x, 0), 8, false).rgb;
 float3 nu = SceneTextureLookup(uv - float2(0, px.y), 8, false).rgb;
@@ -85,7 +88,7 @@ cust = E(unreal.MaterialExpressionCustom, -400, 0)
 cust.set_editor_property("code", CODE)
 cust.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
 cust.set_editor_property("description", "ToonPost")
-params = [("ToonAmount", 1.0), ("Bright", 1.15), ("InkWidth", 1.0), ("InkDepth", 0.012), ("InkCrease", 0.3), ("InkOpacity", 0.85),
+params = [("ToonAmount", 1.0), ("Bright", 1.15), ("InkWidth", 1.0), ("InkDepth", 0.06), ("InkCrease", 0.3), ("InkOpacity", 0.85),
           ("InkFadeStart", 40000.0), ("InkFadeEnd", 250000.0), ("ToonFadeStart", 150000.0), ("ToonFadeEnd", 900000.0)]
 names = ["Col", "Base", "Depth", "Nrm"] + [p[0] for p in params] + ["InkColor"]
 _ins = []

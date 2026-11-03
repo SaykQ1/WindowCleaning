@@ -5,6 +5,7 @@
 - Building windows no longer metallic/glossy (they mirrored the opposite panes, which also read as see-through).
 - Toon: single shadow band (the upper band drew curved contour lines across walls where fog shifts the light ratio); creases only up close, higher depth threshold (less dotted ink on thin parts).
 - Glass frames flush with the pane front, no caps/sill lips; toon dirt (two flat tones, blobby crisp edges).
+- Ground stripes (developer screenshot): ink used the 2nd derivative of depth, which is non-zero on flat ground in perspective; now uses inverse depth (linear across planes), `InkDepth` 0.06.
 - Tower shaft material uses the pane grid (320 x 270, frame colour, glass-blue windows) with `FloorOffset` / `BayOffset` params so it continues the curtain wall above the glass block.
 
 ## 2026-11-03 — A1: toon look + lollipop trees + spawn fix — BUILT (developer to test; AI checked editor views only)
