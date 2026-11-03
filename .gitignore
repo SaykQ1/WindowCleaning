@@ -17,3 +17,6 @@ Tools/city/out/*.glb
 
 # generated room meshes (rebuild with python Tools/city/build_rooms.py)
 Tools/city/out/rooms/
+
+# agent worktrees
+.claude/worktrees/

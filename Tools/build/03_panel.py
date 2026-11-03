@@ -25,6 +25,7 @@ BS.set_collision_settings(bp, "Frame", "NoCollision", "", "NoCollision", {})
 
 BS.set_property(bp, "bReplicates", "True")  # net-addressable so stroke RPCs can reference placed panels
 print("net freq", BS.set_property(bp, "NetUpdateFrequency", "2.0"))  # CleanBytes catch-up only; strokes go via RPC
+BS.set_property(bp, "bAlwaysRelevant", "True")   # streamed panels near the gondola: everyone must have them
 
 # --- variables ----------------------------------------------------------------
 var(bp, "Width", "float", "300.0", editable=True)      # cm, along facade (local Y)
@@ -32,6 +33,7 @@ var(bp, "Height", "float", "250.0", editable=True)     # cm, vertical (local Z)
 var(bp, "CellSize", "float", "5.0", editable=True)     # cm per cleaning cell
 var(bp, "VisScale", "int", "4")                         # clean-mask pixels per cell (visual detail; gameplay stays per cell)
 var(bp, "SectionId", "int", "0", editable=True)
+var(bp, "PanelIndex", "int", "-1")                    # row * Cols * 4 + face * Cols + col (BP_GlassManager)
 var(bp, "GridX", "int", "0")
 var(bp, "GridY", "int", "0")
 var(bp, "Clean", "float", "", array=True)             # 0 = dirty, 1 = clean, row-major (row 0 = top)

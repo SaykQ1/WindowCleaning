@@ -178,18 +178,14 @@ print("traffic", len(L["LaneLen"]), "lanes", len(C["CarLane"]), "cars")
 # faces in rail order: (name, point on face plane, outward normal, panel yaw so local -X faces outward)
 FACES = [("Front", (0, 0), (-1, 0), 0), ("Right", (W / 2, W / 2), (0, 1), -90),
          ("Back", (W, 0), (1, 0), 180), ("Left", (W / 2, -W / 2), (0, -1), 90)]
-panel_cls = unreal.load_class(None, f"{BPD}/BP_GlassPanel.BP_GlassPanel_C")
-y0 = -(COLS * (PW + GAP)) / 2 + (PW + GAP) / 2
-for f, (fname, (cx, cy), (nx, ny), yaw) in enumerate(FACES):
-    lat = (-math.sin(math.radians(yaw)), math.cos(math.radians(yaw)))   # panel local +Y in world
-    for c in range(COLS):
-        off = y0 + c * (PW + GAP)
-        for r in range(ROWS):
-            p = spawn(panel_cls, (cx + nx * 4 + lat[0] * off, cy + ny * 4 + lat[1] * off, BASE_Z + PH / 2 + r * (PH + GAP)),
-                      (0, 0, yaw), folder=f"P0/Glass/{fname}", label=f"Glass_{fname}_c{c}_r{r}")
-            p.set_editor_property("Width", PW)
-            p.set_editor_property("Height", PH)
-            p.set_editor_property("SectionId", f * 2 + (0 if c < COLS // 2 else 1))   # 2 sections per face
+# glass on the whole tower, streamed around the gondola by BP_GlassManager (04b_glass.py)
+ROWS = int((top - 600 - BASE_Z) // (PH + GAP))
+gm_actor = spawn(unreal.load_class(None, f"{BPD}/BP_GlassManager.BP_GlassManager_C"), (0, 0, 0), folder="P0/Glass", label="GlassManager")
+for k, v in {"FaceCenter": [unreal.Vector(cx, cy, 0) for _n, (cx, cy), _nn, _y in FACES],
+             "FaceNormal": [unreal.Vector(nx, ny, 0) for _n, _c, (nx, ny), _y in FACES],
+             "FaceYaw": [float(yw) for _n, _c, _nn, yw in FACES],
+             "Cols": COLS, "Rows": ROWS, "BaseZ": BASE_Z, "PW": PW, "PH": PH, "Gap": GAP}.items():
+    gm_actor.set_editor_property(k, v)
 
 # roof rail: closed loop RAIL_OFF outside every face, quarter arcs around the corners; trolley hooks ride on it
 anchor_z = GONDOLA_Z + 200                    # rail rides 2 m above the gondola floor
@@ -236,4 +232,4 @@ if EAL.does_directory_exist(f"{ENV}/City/_old"):              # tiles replaced b
 for i in range(1, 7):                                          # retired OpenSCAD city blocks (Tools/city replaced them)
     if EAL.does_asset_exist(f"{ENV}/Meshes/SM_CityBlock_{i}"):
         EAL.delete_asset(f"{ENV}/Meshes/SM_CityBlock_{i}")
-print("level saved", MAP, "panels:", COLS * ROWS * 4, "anchor z", anchor_z, "rail pts", len(pts))
+print("level saved", MAP, "panes on the tower:", COLS * ROWS * 4, "anchor z", anchor_z, "rail pts", len(pts))

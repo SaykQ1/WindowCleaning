@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-03 — G4: whole-tower glass, streamed around the gondola — BUILT, NOT RUN (compiles; developer to test in PIE)
+- 16,896 panes (704 rows x 6 cols x 4 faces) now cover the 1.9 km tower. `04b_glass.py` -> `BP_GlassManager` (placed by 06_level with the facade layout; server only): every 0.5 s it keeps panel actors for rows from 62 m below the rope rail (max rope) to 4 rows above it (+2 rows hysteresis), spawning `BP_GlassPanel` (now `PanelIndex`, always relevant) and destroying rows that leave.
+- Touched panes are saved on despawn: CleanBytes copied into a flat byte pool (`SaveIndex` / `SaveDone` / `SavePool`), restored + `SyncFromServer` on respawn, so cleaned glass stays clean when you come back.
+- Sections: `SectionId = (row/8)*8 + face*2 + half` (24 panes); GameState counts finished panes per section (`SectionDone`, `PanelsPerSection` 24) instead of scanning actors; bonus once per section as before.
+- HUD "Tower clean: x.xx %" = replicated `TotalCleanedM2 / TotalGlassM2` (~126,700 m2 of glass).
+- Level: the 192 placed panes are gone (the manager spawns them). Risks to watch: spawn hitch when a row comes in (24 actors), memory of the save pool (3 kB per touched pane), panes appearing late if the gondola outruns the 0.5 s update.
+
 ## 2026-11-03 — D10: grand entrance + lobby floors without rooms — BUILT (AI checked editor views; developer to test)
 - `Tools/city/build_entrance.py` -> `SM_TowerEntranceGrand` (replaces the small portal): two five-floor granite pylons with gold reveals, deep canopy with gold fascia + soffit lights + tie rods, two revolving door drums and a glass door wall, three granite steps, tree planters, bollards, three flag poles; gold "SKYLINE TOWER" lettering on the fascia. Kept left of the gondola strip; the frame column on y = -640 now starts above the five lobby floors. PlayerStarts moved to x -10..-11.5 m (clear of the bollards).
 - Interior mapping off below `InteriorMinZ` = 18.9 m (first five floors = lobby glazing) on panes and shaft.
