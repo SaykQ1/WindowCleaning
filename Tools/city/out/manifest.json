@@ -143,6 +143,7 @@
  "props": [
   "SM_Bus",
   "SM_Car",
+  "SM_GondolaBody",
   "SM_Suv",
   "SM_Taxi",
   "SM_TowerEntranceGrand",
