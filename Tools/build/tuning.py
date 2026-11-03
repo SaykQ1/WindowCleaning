@@ -32,6 +32,7 @@ TUNING = {
         ("WalkSpeed", 300.0, "Gondola|walk speed on the gondola, cm/s"),
         ("InteractReach", 300.0, "Gondola|E trace length from camera, cm"),
         ("BoardDistance", 400.0, "Gondola|max distance to the gondola boarding spot to board with E, cm"),
+        ("RopeMinHeight", 600.0, "Gondola|gondola must be this high above the street before you can step onto the rope, cm"),
     ],
     "gondola": [
         ("LiftSpeed", 200.0, "Gondola|vertical speed, cm/s"),

@@ -59,9 +59,11 @@ fog.component.set_editor_property("fog_height_falloff", 0.35)
 # skyscraper core: square tower, front facade plane at X = 0, building extends into +X, glass on all 4 faces
 import math
 COLS, ROWS, PW, PH, GAP = 6, 8, 300.0, 250.0, 20.0
-BASE_Z = 380000.0                    # bottom glass row at 3.8 km, above the clouds
+BASE_Z = 550.0                       # bottom glass row just above the street entrance
 W = COLS * (PW + GAP) + 400          # square footprint (cm)
-top = BASE_Z + ROWS * (PH + GAP) + 600
+top = 382760.0                       # roof at ~3.8 km, far above the cloud deck
+GONDOLA_Z = 5.0                      # gondola floor parked at street level in front of the entrance
+ENTRANCE_Y = -700.0                  # entrance door centre on the front face (gondola sits at Y = 0)
 ENV = "/Game/WindowCleaning/Environment"
 box("Tower", (W / 2, 0, top / 2), (W, W, top), mat=f"{ENV}/Materials/MI_TowerShaft")   # ground to roof
 
@@ -75,7 +77,13 @@ def mesh_actor(label, mesh, loc, yaw=0.0, folder="P0/Building", mat=None):
 
 
 mesh_actor("TowerCrown", f"{ENV}/Meshes/SM_TowerCrown", (W / 2, 0, top), mat=f"{ENV}/Materials/MI_TowerShaft")
-mesh_actor("TowerPodium", f"{ENV}/Meshes/SM_TowerPodium", (W / 2, 0, 0), mat=f"{ENV}/Materials/MI_City_Concrete")
+mesh_actor("TowerEntrance", f"{ENV}/Meshes/SM_TowerEntrance", (0, ENTRANCE_Y, 0), mat=f"{ENV}/Materials/MI_City_Concrete")
+box("EntranceDoors", (-6, ENTRANCE_Y, 215), (8, 560, 430), mat=f"{ENV}/Materials/MI_City_Glass")
+sign = spawn(unreal.TextRenderActor, (-27, ENTRANCE_Y, 550), (0, 0, 180), "P0/Building", "EntranceSign")
+for k, v in {"text": unreal.Text("TOWER ENTRANCE"), "world_size": 40.0, "horizontal_alignment": unreal.HorizTextAligment.EHTA_CENTER,
+             "vertical_alignment": unreal.VerticalTextAligment.EVRTA_TEXT_CENTER,
+             "text_render_color": unreal.Color(235, 235, 240, 255)}.items():
+    sign.text_render.set_editor_property(k, v)
 
 # ground + city far below: 100 m blocks on a 120 m grid (20 m streets), plaza around the tower
 box("Ground", (W / 2, 0, -50), (40000000, 40000000, 100), folder="P0/City", mat=f"{ENV}/Materials/M_Ground")   # 400 km: edge sits in the horizon haze
@@ -110,7 +118,7 @@ for f, (fname, (cx, cy), (nx, ny), yaw) in enumerate(FACES):
             p.set_editor_property("SectionId", f * 2 + (0 if c < COLS // 2 else 1))   # 2 sections per face
 
 # roof rail: closed loop RAIL_OFF outside every face, quarter arcs around the corners; trolley hooks ride on it
-anchor_z = BASE_Z + ROWS * (PH + GAP) + 250
+anchor_z = GONDOLA_Z + 200                    # rail rides 2 m above the gondola floor
 RAIL_OFF = 40.0
 corners = [((0, W / 2), 180), ((W, W / 2), 90), ((W, -W / 2), 0), ((0, -W / 2), -90)]   # (corner, start angle), arcs go -90 deg
 pts = []
@@ -122,11 +130,14 @@ rail = spawn(unreal.load_class(None, f"{BPD}/BP_RoofRail.BP_RoofRail_C"), (W / 2
 rail.set_editor_property("RailPoints", pts)
 for nm, ctr, size in [("Front", (-RAIL_OFF, 0), (8, W, 8)), ("Right", (W / 2, W / 2 + RAIL_OFF), (W, 8, 8)),
                       ("Back", (W + RAIL_OFF, 0), (8, W, 8)), ("Left", (W / 2, -W / 2 - RAIL_OFF), (W, 8, 8))]:
-    box(f"RailBeam_{nm}", (ctr[0], ctr[1], anchor_z + 10), size, folder="P0/Rail")
+    beam = box(f"RailBeam_{nm}", (ctr[0], ctr[1], anchor_z + 10), size, folder="P0/Rail")   # rail ring visual, rides with it
+    beam.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    beam.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    beam.attach_to_actor(rail, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
 
 # shared gondola in front of the front face (open side towards the glass); the rail ring + hooks ride with it
-gondola = spawn(unreal.load_class(None, f"{BPD}/BP_Gondola.BP_Gondola_C"), (-RAIL_OFF - 140, 0, anchor_z - 200), folder="P0/Gondola", label="Gondola")
-gondola.set_editor_property("MinOffset", (BASE_Z + 500) - anchor_z)   # lowest: rail 5 m above the bottom glass row
+gondola = spawn(unreal.load_class(None, f"{BPD}/BP_Gondola.BP_Gondola_C"), (-RAIL_OFF - 140, 0, GONDOLA_Z), folder="P0/Gondola", label="Gondola")
+gondola.set_editor_property("MaxOffset", top - 600 - GONDOLA_Z)   # highest: floor 6 m below the roof, the rail still under it
 KW = unreal.AttachmentRule.KEEP_WORLD
 rail.attach_to_actor(gondola, "", KW, KW, KW, False)
 # 8 trolley hooks on the front rail, 60 cm apart; the server gives each joining player a free one, A/D drives it
@@ -136,11 +147,14 @@ for i in range(HOOKS):
     h = spawn(anchor_cls, (-RAIL_OFF, (i - (HOOKS - 1) / 2) * HOOK_GAP, anchor_z), folder="P0/Rail", label=f"RopeHook_{i}")
     h.set_editor_property("HookIndex", i)
     h.attach_to_actor(rail, "", KW, KW, KW, False)
-# spawn point only matters for the first frame: the server teleports each player under their hook
-spawn(unreal.PlayerStart, (-70, 0, anchor_z - 500), (0, 0, 0), "P0", "PlayerStart")
+# shift starts on the street in front of the entrance (late joiners are put inside the gondola by the server)
+for i in range(8):
+    spawn(unreal.PlayerStart, (-800 - 150 * (i // 4), ENTRANCE_Y - 225 + 150 * (i % 4), 100), (0, 0, 15), "P0/Start", f"PlayerStart_{i}")
 
 # world settings: game mode override
 ws = unreal.EditorLevelLibrary.get_editor_world().get_world_settings()
 ws.set_editor_property("default_game_mode", unreal.load_class(None, f"{gm}.BP_CleanerGameMode_C"))
 les.save_current_level()
+if EAL.does_asset_exist(f"{ENV}/Meshes/SM_TowerPodium"):     # replaced by the street entrance
+    print("delete podium", EAL.delete_asset(f"{ENV}/Meshes/SM_TowerPodium"))
 print("level saved", MAP, "panels:", COLS * ROWS * 4, "anchor z", anchor_z, "rail pts", len(pts))

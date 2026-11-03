@@ -1,6 +1,9 @@
 // Main skyscraper parts. Units: cm. W must match 06_level.py (COLS * (PW + GAP) + 400).
 // part = "crown": sits on the roof (origin = roof centre), inset so the roof rail and gondola stay clear.
-// part = "podium": street-level base around the shaft (origin = shaft centre at ground).
+// part = "podium": street-level base around the shaft (origin = shaft centre at ground). Unused since the gondola
+//                  starts at street level against the shaft.
+// part = "entrance": door portal on the front face (origin = face plane at ground, door centre; -X = outside).
+//                    Shallow (25 cm) so the gondola's rail ring (40 cm out) clears it.
 part = "crown";
 W = 2320;
 
@@ -26,5 +29,15 @@ module podium() {
     }
 }
 
+module entrance() {
+    difference() {                                                    // portal frame
+        translate([-25, -350, 0]) cube([25, 700, 520]);
+        translate([-26, -280, -1]) cube([27, 560, 431]);
+    }
+    translate([-25, -350, 520]) cube([25, 700, 60]);                  // lintel band for a sign
+    translate([-120, -330, 0]) cube([120, 660, 12]);                  // front step
+}
+
 if (part == "crown") crown();
+if (part == "entrance") entrance();
 if (part == "podium") podium();

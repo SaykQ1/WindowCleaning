@@ -12,7 +12,7 @@ os.makedirs(OUT, exist_ok=True)
 
 JOBS = [(f"SM_CityBlock_{i}", "city_block.scad", {"seed": i}) for i in range(1, 7)]
 JOBS += [("SM_TowerCrown", "tower_parts.scad", {"part": '"crown"'}),
-         ("SM_TowerPodium", "tower_parts.scad", {"part": '"podium"'})]
+         ("SM_TowerEntrance", "tower_parts.scad", {"part": '"entrance"'})]
 
 
 def read_stl(path):

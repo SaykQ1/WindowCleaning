@@ -29,4 +29,7 @@
 | 2026-11-03 | (AI, pending review) Cleaning amount per stroke = Power x min(1, distance moved / tool thickness) — one full pass of a squeegee = Power | Same feel as the sponge rule, works for thin blades |
 | 2026-11-03 | City on the ground, cloud deck, tower pierces the clouds; environment meshes modelled in OpenSCAD | Developer request |
 | 2026-11-03 | (AI, pending review) Work zone at 3.8 km, cloud deck 1.5-3.5 km, tower crown + 150 m mast, 3.2 km city square of seeded 100 m blocks | Developer asked for 'very high above the clouds'; exact numbers are AI choices |
-
+| 2026-11-03 | The shift starts on the street at the tower entrance; the gondola waits there and the team rises with it, floor by floor; the whole building is to be cleaned and the game should be long | Developer request |
+| 2026-11-03 | The rope rig (rail + hooks) is part of the gondola and rises with it | Developer request |
+| 2026-11-03 | Players joining after the team has boarded spawn inside the gondola | Developer choice |
+| 2026-11-03 | (AI, pending review) Rope only from a gondola at least 6 m up (`RopeMinHeight`); E in the parked gondola steps out to the street; entrance portal left of the gondola, podium removed | Needed so ropes never hang below the street |

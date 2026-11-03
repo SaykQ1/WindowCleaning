@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-11-03 — S1: shift starts on the street, gondola rises from the entrance — BUILT (developer to test)
+- Players spawn on the street in front of a new entrance portal on the front face (8 `PlayerStart_*`, `SM_TowerEntrance` from OpenSCAD replaces the podium). New replicated state `bOnFoot` (RepNotify, walking, rope hidden) next to `bOnGondola`.
+- Gondola parks at street level (floor z = 5 cm) beside the entrance; lift range is now 0 (street) .. `MaxOffset` (6 m under the roof, ~3.82 km). The rail ring, its beams and all 8 hooks ride with it.
+- Hooks are still assigned on join, but nobody is teleported to the rope any more: board the gondola with E, raise it, E again = step onto your rope. Needs the gondola `RopeMinHeight` (DA_Tuning, 6 m) above the street; lower -> hint notice; parked at the street (< 1 m) -> E steps out onto the street. Walking off the gondola onto the ground also switches to the street state; falling off a raised one puts you on your rope (as before).
+- Late joiners: the first `ServerBoard` sets GameState `bWorkStarted`; anyone joining after that spawns inside the gondola (spread by hook index).
+- New RPC `ServerOnFoot` (Server, Reliable); build asserts 13 RPC events.
+- Glass block (8 rows) moved down to start just above the entrance (z 5.5 m). Glass up the whole height is the next step (needs streaming, the tower is 3.8 km).
+
 ## 2026-11-03 — Session summary (developer away; AI ran PIE checks)
 Done since G2: T1 squeegee + swept strokes, RPC regression fix, E1 city/clouds/3.8 km tower, V1 visible players, C1 notices + smooth hooks. Every step has a PIE check in its entry below.
 **Developer to review (AI choices, see decisions.md "pending review"):** squeegee shape/thickness, cleaning-amount rule, 3.8 km height / cloud deck / city size.

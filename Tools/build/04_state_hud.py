@@ -80,9 +80,11 @@ for name in ("BoardPoint",):
 BS.set_component_property(gd, "BoardPoint", "RelativeLocation", "(X=20,Y=0,Z=100)")   # capsule centre when standing
 BS.set_property(gd, "bReplicates", "True")
 BS.set_property(gd, "NetUpdateFrequency", "20.0")
-for n, t, d, e in [("LiftZ", "float", "0.0", False),        # offset from StartZ (0 = top), server-written, replicated
+if BS.variable_exists(gd, "MinOffset"):                    # old layout: lift hung from the roof (0 = top)
+    BS.remove_member_variable(gd, "MinOffset", False)
+for n, t, d, e in [("LiftZ", "float", "0.0", False),        # height above StartZ (0 = street level), server-written, replicated
                    ("LiftVel", "float", "0.0", False),
-                   ("MinOffset", "float", "-1900.0", True),  # lowest offset (cm, negative), set by the level
+                   ("MaxOffset", "float", "380000.0", True), # highest offset (cm above the start), set by the level
                    ("StartZ", "float", "0.0", False),
                    ("UpHolds", "int", "0", False), ("DownHolds", "int", "0", False),
                    ("LiftSpeed", "float", "200.0", False), ("LiftAccel", "float", "150.0", False),
@@ -129,7 +131,7 @@ sV = g.set("LiftVel", R(g.call(KML, "FInterpTo_Constant", Current=R(g.get("LiftV
                                Target=R(g.call(KML, "Multiply_DoubleDouble", A=R(inp), B=R(g.get("LiftSpeed"), "LiftSpeed"))),
                                DeltaTime=dt, InterpSpeed=R(g.get("LiftAccel"), "LiftAccel"))))
 raw = g.call(KML, "Add_DoubleDouble", A=R(g.get("LiftZ"), "LiftZ"), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("LiftVel"), "LiftVel"), B=dt)))
-clamped = g.call(KML, "FClamp", Value=R(raw), Min=R(g.get("MinOffset"), "MinOffset"), Max=0.0)
+clamped = g.call(KML, "FClamp", Value=R(raw), Min=0.0, Max=R(g.get("MaxOffset"), "MaxOffset"))
 hit = g.branch(R(g.call(KML, "NotEqual_DoubleDouble", A=R(raw), B=R(clamped))))
 stop = g.set("LiftVel", 0.0)
 sZ = g.set("LiftZ", R(clamped))
@@ -164,6 +166,7 @@ var(gs, "S_Sum", "float", "0.0")
 var(gs, "S_Count", "int", "0")
 var(gs, "LastNotice", "FString", "")       # team-wide message (section bonus); HUDs show it when NoticeSerial changes
 var(gs, "NoticeSerial", "int", "0")
+var(gs, "bWorkStarted", "bool", "false")   # server: someone boarded the gondola -> later joiners spawn inside it
 compile_bp(gs)
 for _n in ("LastNotice", "NoticeSerial"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)
