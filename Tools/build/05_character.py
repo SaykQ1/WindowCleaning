@@ -15,8 +15,18 @@ comp("Tool", "StaticMeshComponent")
 comp("Rope", "CableComponent")
 BS.set_component_property(bp, "Camera", "RelativeLocation", "(X=-50,Y=0,Z=64)")  # body leans back, feet on glass
 BS.set_component_property(bp, "Camera", "FieldOfView", "95")
-BS.set_component_property(bp, "Tool", "StaticMesh", "/Engine/BasicShapes/Cube.Cube")
-BS.set_component_property(bp, "Tool", "RelativeScale3D", "(X=0.05,Y=0.22,Z=0.12)")
+BS.set_component_property(bp, "Tool", "StaticMesh", "None")       # holder: origin = glass contact point, +X to the glass
+BS.set_component_property(bp, "Tool", "RelativeScale3D", "(X=1,Y=1,Z=1)")
+# held tool meshes (Tools/city/build_tools.py), one per DT_Tools row; ApplyLoadout shows the equipped one at Radius / nominal
+TOOL_MESHES = [("Tool_0", "SM_Tool_Sponge", 12.0), ("Tool_1", "SM_Tool_SqueegeeSmall", 15.0), ("Tool_2", "SM_Tool_SqueegeeLarge", 25.0),
+               ("Tool_3", "SM_Tool_SqueegeeDouble", 25.0), ("Tool_4", "SM_Tool_BrushBody", 30.0)]
+for _i, (_c, _m, _nom) in enumerate(TOOL_MESHES + [("ToolDisc", "SM_Tool_BrushDisc", 0)]):
+    if not BS.component_exists(bp, _c):
+        assert BS.add_component(bp, "StaticMeshComponent", _c, "Tool_4" if _c == "ToolDisc" else "Tool"), _c
+    assert BS.set_component_property(bp, _c, "StaticMesh", f"/Game/WindowCleaning/Environment/City/{_m}.{_m}"), f"{_m} (run 02c_city)"
+    BS.set_component_property(bp, _c, "bVisible", "True" if _i == 0 else "False")   # disc: shown with Tool_4 (propagated)
+    BS.set_collision_settings(bp, _c, "NoCollision", "", "NoCollision", {})
+    BS.set_component_property(bp, _c, "CastShadow", "False")
 BS.set_component_property(bp, "Tool", "RelativeLocation", "(X=60,Y=0,Z=40)")
 BS.set_collision_settings(bp, "Tool", "NoCollision", "", "NoCollision", {})
 # placeholder body for OTHER players (owner never sees it): leaning torso, feet towards the glass, head turns with the look
@@ -90,7 +100,8 @@ for n, t, d, e in [
     ("S_HeadRot", "FRotator", "", False),
     ("NoticeUntil", "float", "0.0", False), ("SeenNoticeSerial", "int", "0", False),   # HUD notice line
     ("DispRailS", "float", "0.0", False),   # smoothed RepRailS for other players' hooks
-    ("S_Vel", "FVector", "", False), ("S_ToolLoc", "FVector", "", False),
+    ("S_Vel", "FVector", "", False), ("S_ToolLoc", "FVector", "", False), ("S_ToolRot", "FRotator", "", False),
+    ("BrushSpin", "float", "720.0", True),       # rotary brush disc, deg/s while scrubbing (a slow idle turn otherwise)
 ]:
     var(bp, n, t, d, editable=e)
 print("vars", compile_bp(bp)[0])
@@ -458,14 +469,18 @@ blade = R(g.call(KML, "Greater_DoubleDouble", A=R(g.get("ToolThickness"), "ToolT
 sSR = g.set("StampRadius", R(g.call(KML, "SelectFloat", A=R(g.get("ToolThickness"), "ToolThickness"), B=R(g.get("ToolRadius"), "ToolRadius"), bPickA=blade)))
 sSH = g.set("StampHalfWidth", R(g.call(KML, "SelectFloat", B=0.0, bPickA=blade,
             A=R(g.call(KML, "FMax", B=0.0, A=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("ToolRadius"), "ToolRadius"), B=R(g.get("ToolThickness"), "ToolThickness"))))))))
-k = g.call(KML, "Divide_DoubleDouble", A=(ti, "Radius"), B=12.0)
-# sponge/brush: block scaled with radius; squeegee: blade 2*Radius wide, 5 cm tall
-scl = g.call("SceneComponent", "SetRelativeScale3D", target=R(g.get("Tool"), "Tool"),
-             NewScale3D=R(g.call(KML, "MakeVector", X=0.05,
-                 Y=R(g.call(KML, "SelectFloat", A=R(g.call(KML, "Divide_DoubleDouble", A=(ti, "Radius"), B=50.0)), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(k), B=0.22)), bPickA=blade)),
-                 Z=R(g.call(KML, "SelectFloat", A=0.05, B=R(g.call(KML, "Multiply_DoubleDouble", A=R(k), B=0.12)), bPickA=blade)))))
+# held mesh: only the equipped tool visible, uniform scale = Radius / the mesh's nominal radius (disc follows Tool_4)
+tidx = psg(g, "ToolIndex")
+clamped = R(g.call(KML, "Clamp", Value=tidx, Min=0, Max=len(TOOL_MESHES) - 1))
+meshset = []
+for _i, (_c, _m, _nom) in enumerate(TOOL_MESHES):
+    _k = R(g.call(KML, "Divide_DoubleDouble", A=(ti, "Radius"), B=_nom))
+    meshset.append(g.call("SceneComponent", "SetVisibility", target=R(g.get(_c), _c), bPropagateToChildren="true",
+                          bNewVisibility=R(g.call(KML, "EqualEqual_IntInt", A=clamped, B=_i))))
+    meshset.append(g.call("SceneComponent", "SetRelativeScale3D", target=R(g.get(_c), _c),
+                          NewScale3D=R(g.call(KML, "MakeVector", X=_k, Y=_k, Z=_k))))
 chain = [cr, (ok, "execute")]
-after_ok = [ti, sR, sP, sT, sSR, sSH, scl]
+after_ok = [ti, sR, sP, sT, sSR, sSH] + meshset
 for row, lvlv, stat in [("Trolley", "TrolleyLvl", "TrolleySpeed"), ("Winch", "WinchLvl", "WinchSpeed"), ("Push", "PushLvl", "PushOut")]:
     ui = g.call(LIB, "UpgradeInfo", RowName=row, Level=psg(g, lvlv))
     st = g.set(stat, R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Base_" + stat), "Base_" + stat), B=(ui, "Mult"))))
@@ -1125,6 +1140,10 @@ rest = g.call(KML, "Add_VectorVector",
                          B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("SceneComponent", "GetUpVector", target=R(g.get("Camera"), "Camera"))),
                                     B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("ToolRestDown"), "ToolRestDown"), B=-1.0)))))))
 sOn = g.set("S_ToolLoc", R(g.call(KML, "SelectVector", A=R(onloc), B=R(rest), bPickA=R(g.get("bCleaning"), "bCleaning"))))
+camrot = lambda: R(g.call("SceneComponent", "K2_GetComponentRotation", target=R(g.get("Camera"), "Camera")))
+sOnR = g.set("S_ToolRot", R(g.call(KML, "SelectRotator", B=camrot(), bPickA=R(g.get("bCleaning"), "bCleaning"),
+                                   A=R(g.call(KML, "MakeRotFromX", X=R(g.call(KML, "Multiply_VectorFloat", A=(hit, "Normal"), B=-1.0)))))))
+sOffR = g.set("S_ToolRot", camrot())
 moved = g.call(KML, "Vector_Distance", V1=(hit, "Location"), V2=R(g.get("LastToolLoc"), "LastToolLoc"))
 c1 = g.call(KML, "Greater_DoubleDouble", A=R(moved), B=0.3)
 c2 = g.call(KML, "Less_DoubleDouble", A=R(moved), B=150.0)   # bigger jumps = teleport/panel switch
@@ -1152,14 +1171,22 @@ place = g.call("SceneComponent", "K2_SetWorldLocation", target=toolc(), bSweep="
                NewLocation=R(g.call(KML, "VInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())),
                                     Target=R(g.get("S_ToolLoc"), "S_ToolLoc"), DeltaTime=(entry, "DeltaTime"), InterpSpeed=28.0)))
 g.exec_((entry, "then"), trace, (cast, "execute"))
-g.exec_((cast, "then"), sOn, (stroke, "execute"))
+g.exec_((cast, "then"), sOn, sOnR, (stroke, "execute"))
 g.exec_((stroke, "then"), (auth, "execute"))
 g.exec_((auth, "else"), predict, rpc)
 g.exec_((auth, "then"), rpc)
 g.exec_(rpc, glassT)
 g.exec_((stroke, "else"), glassT)
+turn = g.call("SceneComponent", "K2_SetWorldRotation", target=toolc(), bSweep="false", bTeleport="true",
+              NewRotation=R(g.call(KML, "RInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentRotation", target=toolc())),
+                                   Target=R(g.get("S_ToolRot"), "S_ToolRot"), DeltaTime=(entry, "DeltaTime"), InterpSpeed=18.0)))
+spin = g.call("SceneComponent", "K2_AddLocalRotation", target=R(g.get("ToolDisc"), "ToolDisc"), bSweep="false", bTeleport="true",
+              DeltaRotation=R(g.call(KML, "MakeRotator", Pitch=0.0, Yaw=0.0,
+                  Roll=R(g.call(KML, "Multiply_DoubleDouble", A=(entry, "DeltaTime"),
+                                B=R(g.call(KML, "SelectFloat", A=R(g.get("BrushSpin"), "BrushSpin"), B=60.0, bPickA=R(g.get("bCleaning"), "bCleaning"))))))))
 g.exec_(glassT, sLast, place)
-g.exec_((cast, "CastFailed"), sOff, glassF, place)
+g.exec_((cast, "CastFailed"), sOff, sOffR, glassF, place)
+g.exec_(place, turn, spin)
 g.flush()
 
 # P0 mouse-sponge leftovers
