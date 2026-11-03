@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-11-03 — D10: grand entrance + lobby floors without rooms — BUILT (AI checked editor views; developer to test)
+- `Tools/city/build_entrance.py` -> `SM_TowerEntranceGrand` (replaces the small portal): two five-floor granite pylons with gold reveals, deep canopy with gold fascia + soffit lights + tie rods, two revolving door drums and a glass door wall, three granite steps, tree planters, bollards, three flag poles; gold "SKYLINE TOWER" lettering on the fascia. Kept left of the gondola strip; the frame column on y = -640 now starts above the five lobby floors. PlayerStarts moved to x -10..-11.5 m (clear of the bollards).
+- Interior mapping off below `InteriorMinZ` = 18.9 m (first five floors = lobby glazing) on panes and shaft.
+
 ## 2026-11-03 — D9: outline jitter + street stripes + gloomy city — BUILT (AI checked editor stills; jitter only visible in motion, developer to test)
 - Ink pass back before DOF / TSR (jitter after TSR returned; the earlier "grey before TSR" was really the stationary sky light).
 - No depth ink between two up-facing surfaces (lane paint, crosswalks, curbs are a few cm tall and striped the street at grazing angles); silhouettes of buildings, trees, poles keep their ink.

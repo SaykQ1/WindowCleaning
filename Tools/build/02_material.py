@@ -173,7 +173,7 @@ icp = E(unreal.MaterialExpressionCameraPositionWS, -1100, -800)
 icell = E(unreal.MaterialExpressionConstant3Vector, -1100, -700)
 icell.set_editor_property("constant", unreal.LinearColor(320.0, 320.0, 270.0, 0))
 ioff = vparam("InteriorOffset", (-200.0, 0.0, 0.0), -1100, -600)   # side-face pane joints at x = 200 + 320k
-room = interior_node(mat, iwp, icp, icell, ioff, -800, -850)
+room = interior_node(mat, iwp, icp, icell, ioff, -800, -850, fallback=glass)
 behind = lerp(room, glass, sparam("GlassTint", 0.3, -650, -950), -500, -850)
 base = lerp(behind, dcol, cover, 450, -400)
 MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)

@@ -114,12 +114,11 @@ while z0 < top - 1:
 
 
 mesh_actor("TowerCrown", f"{ENV}/Meshes/SM_TowerCrown", (W / 2, 0, top), mat=f"{ENV}/Materials/MI_TowerShaft")
-mesh_actor("TowerEntrance", f"{ENV}/Meshes/SM_TowerEntrance", (0, ENTRANCE_Y, 0), mat=f"{ENV}/Materials/MI_City_Concrete")
-box("EntranceDoors", (-6, ENTRANCE_Y, 215), (8, 560, 430), mat=f"{ENV}/Materials/MI_City_Glass")
-sign = spawn(unreal.TextRenderActor, (-27, ENTRANCE_Y, 550), (0, 0, 180), "P0/Building", "EntranceSign")
-for k, v in {"text": unreal.Text("TOWER ENTRANCE"), "world_size": 40.0, "horizontal_alignment": unreal.HorizTextAligment.EHTA_CENTER,
+mesh_actor("TowerEntrance", f"{ENV}/City/SM_TowerEntranceGrand", (0, 0, 0))     # Tools/city/build_entrance.py (world coords)
+sign = spawn(unreal.TextRenderActor, (-527, -730, 490), (0, 0, 180), "P0/Building", "EntranceSign")   # on the canopy fascia
+for k, v in {"text": unreal.Text("SKYLINE  TOWER"), "world_size": 55.0, "horizontal_alignment": unreal.HorizTextAligment.EHTA_CENTER,
              "vertical_alignment": unreal.VerticalTextAligment.EVRTA_TEXT_CENTER,
-             "text_render_color": unreal.Color(235, 235, 240, 255)}.items():
+             "text_render_color": unreal.Color(255, 205, 90, 255)}.items():
     sign.text_render.set_editor_property(k, v)
 
 # New York around the tower: Nanite tiles from Tools/city (geometry in world coordinates, actors at the origin),
@@ -224,7 +223,7 @@ for i in range(HOOKS):
     h.attach_to_actor(rail, "", KW, KW, KW, False)
 # shift starts on the street in front of the entrance (late joiners are put inside the gondola by the server)
 for i in range(8):
-    spawn(unreal.PlayerStart, (-800 - 150 * (i // 4), ENTRANCE_Y - 225 + 150 * (i % 4), 100), (0, 0, 15), "P0/Start", f"PlayerStart_{i}")
+    spawn(unreal.PlayerStart, (-1000 - 150 * (i // 4), ENTRANCE_Y - 225 + 150 * (i % 4), 100), (0, 0, 15), "P0/Start", f"PlayerStart_{i}")
 
 # world settings: game mode override
 ws = unreal.EditorLevelLibrary.get_editor_world().get_world_settings()

@@ -138,7 +138,7 @@ def building_material():
     c3 = E(unreal.MaterialExpressionAppendVector, -1000, 1000)
     MEL.connect_material_expressions(c2, "", c3, "A"); MEL.connect_material_expressions(floor_h, "", c3, "B")
     ioff = vparam("InteriorOffset", (0.0, 0.0, 0.0), -1100, 1150)
-    room = interior_node(mat, wp, cp, c3, ioff, -800, 900)
+    room = interior_node(mat, wp, cp, c3, ioff, -800, 900, fallback=glass)
     rtint = E(unreal.MaterialExpressionLinearInterpolate, -500, 900)
     rtint.set_editor_property("const_alpha", 0.25)                  # a little glass tint over the room
     MEL.connect_material_expressions(room, "", rtint, "A"); MEL.connect_material_expressions(glass, "", rtint, "B")
@@ -485,6 +485,9 @@ def car_body():
 NYC["CarBody"] = car_body()
 NYC["Pier"] = flat_material("M_TowerPier", (0.86, 0.82, 0.74), 0.8)     # our tower: columns + beams
 NYC["Beam"] = flat_material("M_TowerBeam", (0.78, 0.74, 0.68), 0.8)
+for _n, _rgb, _r in [("Granite", (0.13, 0.12, 0.13), 0.25), ("Gold", (0.85, 0.62, 0.22), 0.3),
+                     ("FlagRed", (0.75, 0.08, 0.08), 0.8), ("FlagBlue", (0.08, 0.15, 0.50), 0.8), ("FlagWhite", (0.92, 0.92, 0.90), 0.8)]:
+    NYC[_n] = flat_material("M_" + _n, _rgb, _r)                                    # grand entrance
 
 for _g, _ph in (("A", 0.0), ("S", 0.5)):
     for _l, _rgb in (("Red", (1.0, 0.08, 0.05)), ("Yel", (1.0, 0.75, 0.05)), ("Grn", (0.1, 1.0, 0.35))):

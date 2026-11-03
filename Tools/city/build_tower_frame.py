@@ -28,7 +28,7 @@ def segment(base):
         for cy, sy in ((-H, -1), (H, 1)):
             b(cx + sx * OUT_D, cy + sy * OUT_D, 0, cx - sx * PIER, cy - sy * PIER, SEG)
     for y in (-640.0, -320.0, 0.0, 320.0, 640.0):           # columns on every pane joint, front + back
-        z0 = 600.0 if (base and -1060 < y < -340) else 0.0     # the street entrance (y -1050..-350) stays open
+        z0 = 1890.0 if (base and -1060 < y < -340) else 0.0    # the five-floor entrance (y -1160..-300) stays open
         b(-OUT_D, y - JW, z0, IN_D, y + JW, SEG)
         b(W - IN_D, y - JW, 0, W + OUT_D, y + JW, SEG)
     for x in (520.0, 840.0, 1160.0, 1480.0, 1800.0):        # columns on every pane joint, sides

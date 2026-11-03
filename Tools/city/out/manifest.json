@@ -145,6 +145,7 @@
   "SM_Car",
   "SM_Suv",
   "SM_Taxi",
+  "SM_TowerEntranceGrand",
   "SM_TowerFrame_Base",
   "SM_TowerFrame_Seg",
   "SM_Van"

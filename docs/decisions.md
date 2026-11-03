@@ -45,3 +45,4 @@
 | 2026-11-03 | One pane per structural bay (column every joint, beam every floor) | Developer request |
 | 2026-11-03 | Look: realistic lighting + ink outlines only (cel shading dropped) | Developer request |
 | 2026-11-03 | Cloud deck below the roof (0.6-1.6 km); inside it the facade stays visible (clear bubble around the camera) | Developer request; bubble size AI choice (30 m clear, 120 m fade) |
+| 2026-11-03 | First five floors = lobby: plain glazing, no fake rooms; grand skyscraper entrance | Developer request; design + name 'SKYLINE TOWER' are AI choices (pending review) |

@@ -17,6 +17,7 @@ def room_types():
 
 def interior_hlsl(n_rooms):
     return r"""
+if (WP.z < MinZ) return Fallback;               // lobby floors: plain glazing, no rooms
 float3 n = normalize(float3(N.x, N.y, 0.0001));
 float3 f = -n;                                   // into the building
 float3 r = normalize(cross(float3(0, 0, 1), f)); // viewer's right
@@ -39,7 +40,7 @@ return c * tint * (frac(h * 31.7) < 0.15 ? 0.4 : 1.0);   // some rooms with the 
 """
 
 
-def interior_node(mat, wp, cp, cell, off, x=-800, y=900):
+def interior_node(mat, wp, cp, cell, off, x=-800, y=900, fallback=None):
     """Adds the Custom node (+ normal and 6 room cubemap objects) and returns it (float3 room colour)."""
     import unreal
     MEL = unreal.MaterialEditingLibrary
@@ -49,7 +50,7 @@ def interior_node(mat, wp, cp, cell, off, x=-800, y=900):
     n.set_editor_property("code", interior_hlsl(len(rooms)))
     n.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     n.set_editor_property("description", "InteriorMapping")
-    names = ["WP", "CP", "N", "Cell", "Off", "TA"]
+    names = ["WP", "CP", "N", "Cell", "Off", "TA", "MinZ", "Fallback"]
     ins = []
     for nm in names:
         ci = unreal.CustomInput()
@@ -57,6 +58,11 @@ def interior_node(mat, wp, cp, cell, off, x=-800, y=900):
         ins.append(ci)
     n.set_editor_property("inputs", ins)
     nrm = MEL.create_material_expression(mat, unreal.MaterialExpressionVertexNormalWS, x - 300, y + 150)
+    mz = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, x - 300, y + 350)
+    mz.set_editor_property("parameter_name", "InteriorMinZ")
+    mz.set_editor_property("default_value", 1890.0)          # first five floors (540 + 5 x 270) = lobby
+    MEL.connect_material_expressions(mz, "", n, "MinZ")
+    MEL.connect_material_expressions(fallback, "", n, "Fallback")
     for nm, src in (("WP", wp), ("CP", cp), ("N", nrm), ("Cell", cell), ("Off", off)):
         MEL.connect_material_expressions(src, "", n, nm)
     to = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureObject, x - 300, y + 250)

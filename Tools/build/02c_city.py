@@ -16,7 +16,8 @@ SLOTS = {"Brick": "MI_Brick", "BrickDark": "MI_BrickDark", "Brownstone": "MI_Bro
          "Deco": "MI_Deco", "GlassDark": "MI_GlassDark", "GlassBlue": "MI_GlassBlue", "GlassSteel": "MI_GlassSteel",
          "Concrete": "MI_City_Concrete", "Roof": "M_Roof", "Sidewalk": "M_Sidewalk", "Street": "M_Street", "Grass": "M_Grass",
          "Trees": "M_Trees", "TreesLight": "M_TreesLight", "Bark": "M_Bark", "WoodTank": "M_WoodTank", "Metal": "M_Metal", "Water": "M_Water", "Land": "M_DistantCity"}
-SLOTS.update({"Pier": "M_TowerPier", "Beam": "M_TowerBeam"})
+SLOTS.update({"Pier": "M_TowerPier", "Beam": "M_TowerBeam", "Granite": "M_Granite", "Gold": "M_Gold",
+              "FlagRed": "M_FlagRed", "FlagBlue": "M_FlagBlue", "FlagWhite": "M_FlagWhite"})
 SLOTS.update({n: "M_" + n for n in ("CarBody", "CarGlass", "CarTire", "CarHeadlight", "CarTaillight", "TaxiBody", "TaxiSign",
                                    "CarHub", "CarTrim", "CarPlate", "TaxiSignText", "VanStripe", "BusBody", "BusStripe", "BusSign")})
 SLOTS.update({n: "M_" + n for n in ("Paint", "Awning1", "Awning2", "Awning3", "Awning4", "Sign", "SignalBody", "Hydrant",
