@@ -40,6 +40,115 @@ g.exec_((loop, "Completed"), closed)
 g.flush()
 print("rail", compile_bp(rail)); EAL.save_asset(rail)
 
+# ---------------------------------------------------------------- BP_Gondola: shared lift; the roof rail is attached to it
+# Server simulates the lift (hold counts from players' panel presses) and replicates LiftZ; clients ease towards it.
+gd = f"{BPD}/BP_Gondola"
+ensure_bp(gd, unreal.Actor)
+CUBE = "/Engine/BasicShapes/Cube.Cube"
+if not BS.component_exists(gd, "Root"):
+    BS.add_component(gd, "SceneComponent", "Root")
+# origin = floor top centre; +X points at the building (open boarding side)
+PARTS = [  # name, location, scale (cube = 100 cm)
+    ("Floor", "(X=0,Y=0,Z=-10)", "(X=2.0,Y=5.0,Z=0.2)"),
+    ("WallOut", "(X=-95,Y=0,Z=55)", "(X=0.1,Y=5.0,Z=1.1)"),
+    ("WallL", "(X=0,Y=-245,Z=55)", "(X=2.0,Y=0.1,Z=1.1)"),
+    ("WallR", "(X=0,Y=245,Z=55)", "(X=2.0,Y=0.1,Z=1.1)"),
+    ("Console", "(X=-60,Y=150,Z=50)", "(X=0.3,Y=0.6,Z=1.0)"),
+    ("BtnUp", "(X=-44,Y=130,Z=95)", "(X=0.05,Y=0.14,Z=0.14)"),
+    ("BtnDown", "(X=-44,Y=170,Z=95)", "(X=0.05,Y=0.14,Z=0.14)"),
+    ("Screen", "(X=-88,Y=-140,Z=130)", "(X=0.04,Y=1.4,Z=0.8)"),
+]
+for name, loc, scale in PARTS:
+    if not BS.component_exists(gd, name):
+        BS.add_component(gd, "StaticMeshComponent", name, "Root")
+    BS.set_component_property(gd, name, "StaticMesh", CUBE)
+    BS.set_component_property(gd, name, "RelativeLocation", loc)
+    BS.set_component_property(gd, name, "RelativeScale3D", scale)
+for name, loc, text in [("LabelUp", "(X=-41,Y=130,Z=115)", "UP"), ("LabelDown", "(X=-41,Y=170,Z=115)", "DOWN"),
+                        ("LabelScreen", "(X=-85,Y=-140,Z=130)", "SHOP (next step)")]:
+    if not BS.component_exists(gd, name):
+        BS.add_component(gd, "TextRenderComponent", name, "Root")
+    BS.set_component_property(gd, name, "RelativeLocation", loc)
+    BS.set_component_property(gd, name, "RelativeRotation", "(Pitch=0,Yaw=0,Roll=0)")   # text faces +X = readable from inside
+    BS.set_component_property(gd, name, "Text", text)
+    BS.set_component_property(gd, name, "HorizontalAlignment", "EHTA_Center")
+    BS.set_component_property(gd, name, "WorldSize", "10")
+    BS.set_component_property(gd, name, "TextRenderColor", "(R=255,G=220,B=40,A=255)")
+for name in ("BoardPoint",):
+    if not BS.component_exists(gd, name):
+        BS.add_component(gd, "SceneComponent", name, "Root")
+BS.set_component_property(gd, "BoardPoint", "RelativeLocation", "(X=20,Y=0,Z=100)")   # capsule centre when standing
+BS.set_property(gd, "bReplicates", "True")
+BS.set_property(gd, "NetUpdateFrequency", "20.0")
+for n, t, d, e in [("LiftZ", "float", "0.0", False),        # offset from StartZ (0 = top), server-written, replicated
+                   ("LiftVel", "float", "0.0", False),
+                   ("MinOffset", "float", "-1900.0", True),  # lowest offset (cm, negative), set by the level
+                   ("StartZ", "float", "0.0", False),
+                   ("UpHolds", "int", "0", False), ("DownHolds", "int", "0", False),
+                   ("LiftSpeed", "float", "200.0", False), ("LiftAccel", "float", "150.0", False)]:
+    var(gd, n, t, d, editable=e)
+compile_bp(gd)
+unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gd), "LiftZ", unreal.BlueprintVariableReplication.REPLICATED)
+exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/tuning.py", encoding="utf-8").read())
+build_load_tuning(gd, "gondola")
+
+# ChangeHold(Old, New): a player's panel press changed from Old to New (-1 down, 0 none, 1 up); server only
+func(gd, "ChangeHold", inputs=[("Old", "int"), ("New", "int")])
+entry, _ = entry_result(gd, "ChangeHold")
+g = G(gd, "ChangeHold")
+steps = []
+for pin, val, cnt, delta in [("Old", 1, "UpHolds", -1), ("Old", -1, "DownHolds", -1), ("New", 1, "UpHolds", 1), ("New", -1, "DownHolds", 1)]:
+    b = g.branch(R(g.call(KML, "EqualEqual_IntInt", A=(entry, pin), B=val)))
+    s_ = g.set(cnt, R(g.call(KML, "Max", A=R(g.call(KML, "Add_IntInt", A=R(g.get(cnt), cnt), B=delta)), B=0)))
+    steps.append((b, s_))
+g.exec_((entry, "then"), (steps[0][0], "execute"))
+for i, (b, s_) in enumerate(steps):
+    nxt = (steps[i + 1][0], "execute") if i + 1 < len(steps) else None
+    g.exec_((b, "then"), s_)
+    if nxt:
+        g.exec_((b, "else"), nxt)
+        g.exec_(s_, nxt)
+g.flush()
+
+clear_graph(gd, "EventGraph")
+g = G(gd, "EventGraph")
+bpl = g.event("ReceiveBeginPlay")
+lt = g.key("FUNC BP_Gondola_C::LoadTuning")
+sz = g.set("StartZ", R(g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation"))), "Z"))
+g.exec_(bpl, lt, sz)
+tick = g.event("ReceiveTick")
+dt = (tick, "DeltaSeconds")
+auth = g.branch(R(g.call("Actor", "HasAuthority")))
+# server: input = (anyone holding up) - (anyone holding down); opposite presses cancel
+inp = g.call(KML, "Subtract_DoubleDouble",
+             A=R(g.call(KML, "SelectFloat", A=1.0, B=0.0, bPickA=R(g.call(KML, "Greater_IntInt", A=R(g.get("UpHolds"), "UpHolds"), B=0)))),
+             B=R(g.call(KML, "SelectFloat", A=1.0, B=0.0, bPickA=R(g.call(KML, "Greater_IntInt", A=R(g.get("DownHolds"), "DownHolds"), B=0)))))
+sV = g.set("LiftVel", R(g.call(KML, "FInterpTo_Constant", Current=R(g.get("LiftVel"), "LiftVel"),
+                               Target=R(g.call(KML, "Multiply_DoubleDouble", A=R(inp), B=R(g.get("LiftSpeed"), "LiftSpeed"))),
+                               DeltaTime=dt, InterpSpeed=R(g.get("LiftAccel"), "LiftAccel"))))
+raw = g.call(KML, "Add_DoubleDouble", A=R(g.get("LiftZ"), "LiftZ"), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("LiftVel"), "LiftVel"), B=dt)))
+clamped = g.call(KML, "FClamp", Value=R(raw), Min=R(g.get("MinOffset"), "MinOffset"), Max=0.0)
+hit = g.branch(R(g.call(KML, "NotEqual_DoubleDouble", A=R(raw), B=R(clamped))))
+stop = g.set("LiftVel", 0.0)
+sZ = g.set("LiftZ", R(clamped))
+# client: ease towards the replicated offset
+cur = g.call(KML, "Subtract_DoubleDouble", A=R(g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation"))), "Z"),
+             B=R(g.get("StartZ"), "StartZ"))
+cZ = g.call(KML, "FInterpTo", Current=R(cur), Target=R(g.get("LiftZ"), "LiftZ"), DeltaTime=dt, InterpSpeed=8.0)
+srvOff = R(g.get("LiftZ"), "LiftZ")
+off = g.call(KML, "SelectFloat", A=srvOff, B=R(cZ), bPickA=R(g.call("Actor", "HasAuthority")))
+lv = g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation")))
+newloc = g.call(KML, "MakeVector", X=(lv, "X"), Y=(lv, "Y"), Z=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("StartZ"), "StartZ"), B=R(off))))
+mv = g.call("Actor", "K2_SetActorLocation", NewLocation=R(newloc), bSweep="false", bTeleport="false")
+g.exec_((tick, "then"), (auth, "execute"))
+g.exec_((auth, "then"), sV, (hit, "execute"))
+g.exec_((hit, "then"), stop, sZ)
+g.exec_((hit, "else"), sZ)
+g.exec_(sZ, mv)
+g.exec_((auth, "else"), mv)
+g.flush()
+print("gondola", compile_bp(gd)); EAL.save_asset(gd)
+
 # ---------------------------------------------------------------- BP_CleaningGameState
 gs = f"{BPD}/BP_CleaningGameState"
 ensure_bp(gs, unreal.GameStateBase)
@@ -145,7 +254,7 @@ WS.set_property(hud, "Crosshair", "Justification", "Center")
 for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "0.5", "Anchor Max Y": "0.5",
              "Alignment X": "0.5", "Alignment Y": "0.5", "Position X": "0", "Position Y": "0", "Size X": "40", "Size Y": "40"}.items():
     WS.set_property(hud, "Crosshair", k, v)
-WS.set_property(hud, "HelpText", "Text", "W/S: rope up/down   A/D: sideways   Space: push off   Mouse: look   Hold left mouse: scrub")
+WS.set_property(hud, "HelpText", "Text", "W/S: rope up/down   A/D: sideways   Space: push off   Mouse: look   Hold left mouse: scrub   E: gondola (board / hold UP-DOWN / leave)")
 WS.set_property(hud, "HelpText", "Font.Size", "16")
 for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "1", "Anchor Max Y": "1",
              "Alignment X": "0.5", "Alignment Y": "1", "Position X": "0", "Position Y": "-20", "Size X": "1100", "Size Y": "30"}.items():

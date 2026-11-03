@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-03 — G1: gondola ride (lift + board/leave) — BUILT, awaiting user test
+- `BP_Gondola` (front face, open side to the glass): floor, low walls, console with UP/DOWN buttons, shop screen (placeholder). `BP_RoofRail` is attached to it and the hooks to the rail, so the whole ring + everyone's trolley rides with the gondola.
+- Lift: server sums held buttons (`ChangeHold`, opposite presses cancel), accelerates `LiftVel` (`LiftSpeed`/`LiftAccel` in DA_Tuning), clamps to [MinOffset (-19.1 m), 0], replicates `LiftZ`; clients ease to it (FInterpTo 8).
+- Player: E near the gondola (`BoardDistance` 4 m) boards -> `bOnGondola` (RepNotify: rope hidden, Walking, `WalkSpeed`), WASD relative to camera. E while looking at UP/DOWN holds that button (`ServerLift`). E elsewhere on the gondola leaves: trolley jumps next to the gondola, you hang 4 m below it. Falling >4 m below the floor auto-returns you to the rope.
+- Screen + E prints a placeholder; shop menu is the next step (G2).
+Known gaps: no visual sway yet; clients' gondola lags the server slightly (interp); trolleys/players pass through the gondola.
+
 ## 2026-11-03 — P1e: roof rail trolleys + 4-face tower — DONE (user-tested)
 Problem: A/D only pushed the body, the hook was fixed, so the rope always pulled you back.
 - Level: square tower (23.2 m faces), glass on all 4 faces (192 panels, 8 sections = 2 per face). `BP_RoofRail` (closed linear spline from `RailPoints`, 40 cm outside every face, quarter arcs at corners, 95 m loop) + visual beams.

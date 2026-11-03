@@ -88,13 +88,18 @@ for nm, ctr, size in [("Front", (-RAIL_OFF, 0), (8, W, 8)), ("Right", (W / 2, W 
                       ("Back", (W + RAIL_OFF, 0), (8, W, 8)), ("Left", (W / 2, -W / 2 - RAIL_OFF), (W, 8, 8))]:
     box(f"RailBeam_{nm}", (ctr[0], ctr[1], anchor_z + 10), size, folder="P0/Rail")
 
-box("Gondola_Placeholder", (-120, 0, anchor_z + 120), (180, 500, 80), folder="P0/Gondola")
+# shared gondola in front of the front face (open side towards the glass); the rail ring + hooks ride with it
+gondola = spawn(unreal.load_class(None, f"{BPD}/BP_Gondola.BP_Gondola_C"), (-RAIL_OFF - 140, 0, anchor_z - 200), folder="P0/Gondola", label="Gondola")
+gondola.set_editor_property("MinOffset", (BASE_Z + 500) - anchor_z)   # lowest: rail 5 m above the bottom glass row
+KW = unreal.AttachmentRule.KEEP_WORLD
+rail.attach_to_actor(gondola, "", KW, KW, KW, False)
 # 8 trolley hooks on the front rail, 60 cm apart; the server gives each joining player a free one, A/D drives it
 HOOKS, HOOK_GAP = 8, 60.0
 anchor_cls = unreal.load_class(None, f"{BPD}/BP_RopeAnchor.BP_RopeAnchor_C")
 for i in range(HOOKS):
     h = spawn(anchor_cls, (-RAIL_OFF, (i - (HOOKS - 1) / 2) * HOOK_GAP, anchor_z), folder="P0/Rail", label=f"RopeHook_{i}")
     h.set_editor_property("HookIndex", i)
+    h.attach_to_actor(rail, "", KW, KW, KW, False)
 # spawn point only matters for the first frame: the server teleports each player under their hook
 spawn(unreal.PlayerStart, (-70, 0, anchor_z - 500), (0, 0, 0), "P0", "PlayerStart")
 

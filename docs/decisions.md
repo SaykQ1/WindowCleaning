@@ -18,4 +18,7 @@
 | ~~2026-11-03~~ | ~~Rope attachment: 8 hooks on the gondola~~ | Superseded below |
 | 2026-11-03 | Each player's hook is a trolley on a closed roof rail around all 4 faces; A/D drives it, body swings after it; server assigns a free trolley on join | Developer: A/D must move what I hang from, and all 4 faces must be reachable |
 | 2026-11-03 | Tower is square with glass on all 4 faces | Developer request |
-| open | Gondola's role now that trolleys handle sideways travel (start area / shop / vertical lift?) | To discuss |
+| 2026-11-03 | Gondola = vertical lift + shop. The roof rail ring rides with it (everyone's hook moves with the gondola) | Developer choice |
+| 2026-11-03 | Anyone on the gondola can hold UP/DOWN on its panel; opposite presses cancel; server-simulated | Developer choice |
+| 2026-11-03 | E near the gondola boards it (walk on the platform); panel and shop screen are inside; E again returns to the rope | Developer choice |
+| 2026-11-03 | Shop = on-screen menu opened from the gondola screen | Developer choice |

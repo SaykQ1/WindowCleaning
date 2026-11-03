@@ -35,6 +35,11 @@ for n, t, d, e in [
     ("RailS", "float", "0.0", False),        # owner's trolley distance along the rail (cm)
     ("RepRailS", "float", "0.0", False),     # server copy, replicated to everyone else
     ("RailVel", "float", "0.0", False),
+    ("Gondola", "BP_Gondola", "", False),
+    ("bOnGondola", "bool", "false", False),  # RepNotify: walking on the gondola instead of hanging
+    ("LiftDir", "int", "0", False),          # server: this player's held lift button (-1/0/1)
+    ("LocalHold", "int", "0", False),        # owner: button currently held with E
+    ("WalkSpeed", "float", "300.0", True), ("InteractReach", "float", "300.0", True), ("BoardDistance", "float", "400.0", True),
     ("Gravity", "float", "980.0", True),
     ("Damping", "float", "0.25", True),            # fraction of velocity lost per second
     ("WallAccel", "float", "900.0", True),         # A/D while feet on glass
@@ -238,6 +243,65 @@ g.flush()
 func(bp, "UpdateRail", inputs=[("DeltaTime", "float")])
 compile_bp(bp)   # make the stub callable for the EventGraph build
 
+# ------------------------------------------------------------------ Gondola: board / ride / leave
+# bOnGondola (RepNotify): rope hidden + Walking on the platform. Owner decides (client-authoritative movement),
+# tells the server (ServerBoard / ServerUnboard); panel presses go through ServerLift -> BP_Gondola.ChangeHold.
+GDC = "BP_Gondola_C"
+_BEL.set_blueprint_variable_replication(unreal.load_asset(bp), "bOnGondola", unreal.BlueprintVariableReplication.REP_NOTIFY)
+compile_bp(bp)
+EG = "FUNC BP_CleanerCharacter_C::EnsureGondola"
+
+func(bp, "EnsureGondola")
+entry, _ = entry_result(bp, "EnsureGondola")
+g = G(bp, "EnsureGondola")
+has = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))))
+gac = g.call("GameplayStatics", "GetActorOfClass", ActorClass=f"{BPD}/BP_Gondola.BP_Gondola_C")
+cast = g.node("cast", {"target_class": "BP_Gondola"}, {"Object": R(gac)}, "cast")
+sG = g.set("Gondola", (cast, "AsBP Gondola"))
+g.exec_((entry, "then"), (has, "execute"))
+g.exec_((has, "else"), gac, (cast, "execute"))
+g.exec_((cast, "then"), sG)
+g.flush()
+
+F = "OnRep_bOnGondola"
+entry, _ = entry_result(bp, F)
+clear_graph(bp, F)
+g = G(bp, F)
+vis = g.call("SceneComponent", "SetVisibility", target=R(g.get("Rope"), "Rope"),
+             bNewVisibility=R(g.call(KML, "Not_PreBool", A=R(g.get("bOnGondola"), "bOnGondola"))), bPropagateToChildren="false")
+on = g.branch(R(g.get("bOnGondola"), "bOnGondola"))
+cmc = lambda: R(g.get("CharacterMovement"), "CharacterMovement")
+walk = g.call("CharacterMovementComponent", "SetMovementMode", target=cmc(), NewMovementMode="MOVE_Walking")
+fly = g.call("CharacterMovementComponent", "SetMovementMode", target=cmc(), NewMovementMode="MOVE_Flying")
+g.exec_((entry, "then"), vis, (on, "execute"))
+g.exec_((on, "then"), walk)
+g.exec_((on, "else"), fly)
+g.flush()
+
+# stubs, bodies after the RPCs exist
+func(bp, "DoBoard")
+func(bp, "DoUnboard")
+compile_bp(bp)
+
+# WalkMove (owner, on the gondola): WASD relative to where the camera looks; falling off the open side -> back on the rope
+func(bp, "WalkMove", inputs=[("DeltaTime", "float")])
+entry, _ = entry_result(bp, "WalkMove")
+g = G(bp, "WalkMove")
+yaw = g.call(KML, "BreakRotator", InRot=R(g.call("SceneComponent", "K2_GetComponentRotation", target=R(g.get("Camera"), "Camera"))))
+flat = g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=(yaw, "Yaw"))
+mi = g.call(KML, "BreakVector2D", InVec=R(g.get("MoveInput"), "MoveInput"))
+a1 = g.call("Pawn", "AddMovementInput", WorldDirection=R(g.call(KML, "GetForwardVector", InRot=R(flat))), ScaleValue=(mi, "Y"), bForce="false")
+a2 = g.call("Pawn", "AddMovementInput", WorldDirection=R(g.call(KML, "GetRightVector", InRot=R(flat))), ScaleValue=(mi, "X"), bForce="false")
+ens = g.key(EG)
+gz = g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Gondola"), "Gondola"))))
+mz = g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation")))
+fell = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))),
+                         B=R(g.call(KML, "Less_DoubleDouble", A=(mz, "Z"), B=R(g.call(KML, "Subtract_DoubleDouble", A=(gz, "Z"), B=400.0)))))))
+ub = g.key("FUNC BP_CleanerCharacter_C::DoUnboard")
+g.exec_((entry, "then"), a1, a2, ens, (fell, "execute"))
+g.exec_((fell, "then"), ub)
+g.flush()
+
 # ------------------------------------------------------------------ EventGraph
 clear_graph(bp, "EventGraph")
 eg = "EventGraph"
@@ -264,7 +328,9 @@ sHud = g.set("HUD", (cw, "ReturnValue"))
 view = g.call("UserWidget", "AddToViewport", target=(sHud, "Output_Get"), ZOrder=0)
 tmr = g.call(KSL, "K2_SetTimerDelegate", Time=0.2, bLooping="true")
 lt = g.key("FUNC BP_CleanerCharacter_C::LoadTuning")
-g.exec_(bpl, lt, mode, (srv, "execute"))
+wsp = g.node("member_set", {"member": "MaxWalkSpeed", "class": "CharacterMovementComponent"},
+             {"self": R(g.get("CharacterMovement"), "CharacterMovement"), "MaxWalkSpeed": R(g.get("WalkSpeed"), "WalkSpeed")}, "ms")
+g.exec_(bpl, lt, wsp, mode, (srv, "execute"))
 g.exec_((srv, "then"), assign, (local, "execute"))
 g.exec_((srv, "else"), (local, "execute"))
 g.exec_((local, "then"), (pcast, "execute"))
@@ -297,7 +363,11 @@ pplace = g.call("Actor", "K2_SetActorLocation", target=R(g.get("Anchor"), "Ancho
 pdist = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
 pcable = g.node("member_set", {"member": "CableLength", "class": "CableComponent"}, {"self": R(g.get("Rope"), "Rope"), "CableLength": R(pdist)}, "ms")
 g.exec_((tick, "then"), (ltick, "execute"))
-g.exec_((ltick, "then"), urail, ur, ut, setrot)
+gb = g.branch(R(g.get("bOnGondola"), "bOnGondola"))
+wm = g.key("FUNC BP_CleanerCharacter_C::WalkMove", DeltaTime=(tick, "DeltaSeconds"))
+g.exec_((ltick, "then"), (gb, "execute"))
+g.exec_((gb, "then"), wm, ut, setrot)
+g.exec_((gb, "else"), urail, ur, ut)
 g.exec_((ltick, "else"), pens, (pvalid, "execute"))
 g.exec_((pvalid, "then"), pplace, pcable)
 
@@ -350,6 +420,7 @@ upd = g.call("WBP_HUD_C", "UpdateHUD", target=R(g.get("HUD"), "HUD"), Money=(mon
 g.exec_(rh, (gsc, "execute"))
 g.exec_((gsc, "then"), frac, upd)
 g.flush()
+EP_REFS = tuple(g.ids[r] for r in (ok, free, acast))   # EndPlay nodes, extended by the gondola section
 
 # ------------------------------------------------------------------ Networked cleaning
 # Owning client predicts the stroke locally, ServerStroke applies it authoritatively (grid, money,
@@ -438,6 +509,139 @@ face = g.call("Actor", "K2_SetActorRotation", NewRotation=R(rot), bTeleportPhysi
 send = g.call("BP_CleanerCharacter_C", "ServerRail", S=R(g.get("RailS"), "RailS"))
 g.exec_((entry, "then"), ens, (ok, "execute"))
 g.exec_((ok, "then"), sV, sS, place, face, send)
+g.flush()
+
+# ------------------------------------------------------------------ Gondola RPCs + DoBoard / DoUnboard bodies
+g = G(bp, eg)
+ev_b = g.node("custom_event", {"name": "ServerBoard", "replication": "server", "reliable": "true"}, {}, "ce")
+ev_u = g.node("custom_event", {"name": "ServerUnboard", "replication": "server", "reliable": "true"}, {}, "ce")
+ev_l = g.node("custom_event", {"name": "ServerLift", "replication": "server", "reliable": "true"}, {}, "ce")
+g.flush()
+ev_b, ev_u, ev_l = g.ids[ev_b], g.ids[ev_u], g.ids[ev_l]
+assert BS.add_custom_event_input(bp, eg, ev_u, "S", "float")
+assert BS.add_custom_event_input(bp, eg, ev_l, "Dir", "int")
+compile_bp(bp)
+
+
+def change_hold(g, new):
+    """Gondola.ChangeHold(LiftDir, new); LiftDir = new — returns (first, last) exec refs (EnsureGondola .. set)."""
+    ens = g.key(EG)
+    ok = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))))
+    ch = g.call(GDC, "ChangeHold", target=R(g.get("Gondola"), "Gondola"), Old=R(g.get("LiftDir"), "LiftDir"), New=new)
+    sd = g.set("LiftDir", new)
+    g.exec_(ens, (ok, "execute"))
+    g.exec_((ok, "then"), ch, sd)
+    return ens, sd
+
+
+g = G(bp, eg)
+# ServerBoard
+g.exec_((ev_b, "then"), g.set("bOnGondola", "true"))
+# ServerUnboard(S): off the gondola, trolley restarts at S, release any held lift button
+sOff = g.set("bOnGondola", "false")
+sRep = g.set("RepRailS", (ev_u, "S"))
+first, _ = change_hold(g, 0)
+g.exec_((ev_u, "then"), sOff, sRep, first)
+# ServerLift(Dir)
+first, _ = change_hold(g, (ev_l, "Dir"))
+g.exec_((ev_l, "then"), first)
+g.flush()
+print("gondola rpcs", compile_bp(bp))
+
+# DoBoard (owner): step onto the gondola's boarding spot
+F = "DoBoard"
+entry, _ = entry_result(bp, F)
+clear_graph(bp, F)
+g = G(bp, F)
+ens = g.key(EG)
+ok = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))))
+s1, s2, s3 = g.set("bOnGondola", "true"), g.set("bOnWall", "false"), g.set("RailVel", 0.0)
+bpnt = g.node("member_get", {"member": "BoardPoint", "class": GDC}, {"self": R(g.get("Gondola"), "Gondola")}, "mg")
+tp = g.call("Actor", "K2_SetActorLocation", NewLocation=R(g.call("SceneComponent", "K2_GetComponentLocation", target=(bpnt, "BoardPoint"))),
+            bSweep="false", bTeleport="true")
+rpc = g.call("BP_CleanerCharacter_C", "ServerBoard")
+g.exec_((entry, "then"), ens, (ok, "execute"))
+g.exec_((ok, "then"), s1, s2, s3, tp, rpc)
+g.flush()
+
+# DoUnboard (owner): back on the rope, trolley moved next to the gondola, hanging below the platform
+F = "DoUnboard"
+entry, _ = entry_result(bp, F)
+clear_graph(bp, F)
+g = G(bp, F)
+e1, e2 = g.key(EG), g.key(ER)
+ok = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))),
+                       B=R(g.call(KSL, "IsValid", Object=R(g.get("Rail"), "Rail"))))))
+s1 = g.set("bOnGondola", "false")
+key = g.call("SplineComponent", "FindInputKeyClosestToWorldLocation", target=rail_spline(g),
+             WorldLocation=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Gondola"), "Gondola"))))
+sS = g.set("RailS", R(g.call("SplineComponent", "GetDistanceAlongSplineAtSplineInputKey", target=rail_spline(g), InKey=R(key))))
+sV = g.set("RailVel", 0.0)
+fr = g.key(RF, S=R(g.get("RailS"), "RailS"))
+place = g.call("Actor", "K2_SetActorLocation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(fr, "Location"), bSweep="false", bTeleport="true")
+spot = g.call(KML, "Add_VectorVector", A=(fr, "Location"),
+              B=R(g.call(KML, "Add_VectorVector", A=R(g.call(KML, "Multiply_VectorFloat", A=(fr, "Inward"), B=-30.0)), B="(X=0,Y=0,Z=-400)")))
+tp = g.call("Actor", "K2_SetActorLocation", NewLocation=R(spot), bSweep="false", bTeleport="true")
+face = g.call("Actor", "K2_SetActorRotation", NewRotation=R(g.call(KML, "MakeRotFromX", X=(fr, "Inward"))), bTeleportPhysics="true")
+sL = g.set("RopeLength", 400.0)
+sH = g.set("LocalHold", 0)
+rpc = g.call("BP_CleanerCharacter_C", "ServerUnboard", S=R(g.get("RailS"), "RailS"))
+g.exec_((entry, "then"), e1, e2, (ok, "execute"))
+g.exec_((ok, "then"), s1, sS, sV, place, tp, face, sL, sH, rpc)
+g.flush()
+
+# Interact (E): lift buttons (hold) > screen > leave gondola > board when close
+g = G(bp, eg)
+iai = g.input_action(f"{IN}/IA_Interact.IA_Interact")
+ens = g.key(EG)
+okg = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))))
+camc = R(g.get("Camera"), "Camera")
+cam = R(g.call("SceneComponent", "K2_GetComponentLocation", target=camc))
+tend = g.call(KML, "Add_VectorVector", A=cam, B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("SceneComponent", "GetForwardVector", target=R(g.get("Camera"), "Camera"))),
+                                                         B=R(g.get("InteractReach"), "InteractReach"))))
+tr = g.call(KSL, "LineTraceSingle", Start=cam, End=R(tend), TraceChannel="TraceTypeQuery1", bTraceComplex="false", DrawDebugType="None", bIgnoreSelf="true")
+hit = g.call("GameplayStatics", "BreakHitResult", Hit=(tr, "OutHit"))
+
+
+def is_part(part):
+    m = g.node("member_get", {"member": part, "class": GDC}, {"self": R(g.get("Gondola"), "Gondola")}, "mg")
+    return g.branch(R(g.call(KML, "EqualEqual_ObjectObject", A=(hit, "HitComponent"), B=(m, part))))
+
+
+bUp, bDown, bScr = is_part("BtnUp"), is_part("BtnDown"), is_part("Screen")
+up1, up2 = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=1), g.set("LocalHold", 1)
+dn1, dn2 = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=-1), g.set("LocalHold", -1)
+shop = g.call(KSL, "PrintString", InString="Shop screen: menu comes in the next step", Duration=3.0)
+bOn = g.branch(R(g.get("bOnGondola"), "bOnGondola"))
+leave = g.key("FUNC BP_CleanerCharacter_C::DoUnboard")
+bpnt = g.node("member_get", {"member": "BoardPoint", "class": GDC}, {"self": R(g.get("Gondola"), "Gondola")}, "mg")
+near = g.branch(R(g.call(KML, "Less_DoubleDouble", A=R(g.call(KML, "Vector_Distance", V1=vec_get(g),
+                     V2=R(g.call("SceneComponent", "K2_GetComponentLocation", target=(bpnt, "BoardPoint"))))), B=R(g.get("BoardDistance"), "BoardDistance"))))
+board = g.key("FUNC BP_CleanerCharacter_C::DoBoard")
+g.exec_((iai, "Started"), ens, (okg, "execute"))
+g.exec_((okg, "then"), tr, (bUp, "execute"))
+g.exec_((bUp, "then"), up1, up2)
+g.exec_((bUp, "else"), (bDown, "execute"))
+g.exec_((bDown, "then"), dn1, dn2)
+g.exec_((bDown, "else"), (bScr, "execute"))
+g.exec_((bScr, "then"), shop)
+g.exec_((bScr, "else"), (bOn, "execute"))
+g.exec_((bOn, "then"), leave)
+g.exec_((bOn, "else"), (near, "execute"))
+g.exec_((near, "then"), board)
+held = g.branch(R(g.call(KML, "NotEqual_IntInt", A=R(g.get("LocalHold"), "LocalHold"), B=0)))
+rel1, rel2 = g.call("BP_CleanerCharacter_C", "ServerLift", Dir=0), g.set("LocalHold", 0)
+g.exec_((iai, "Completed"), (held, "execute"))
+g.exec_((held, "then"), rel1, rel2)
+# EndPlay (server): let go of the lift button
+ep_ok = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call("Actor", "HasAuthority")),
+                          B=R(g.call(KML, "NotEqual_IntInt", A=R(g.get("LiftDir"), "LiftDir"), B=0)))))
+first, _ = change_hold(g, 0)
+g.exec_((ep_ok, "then"), first)
+ep_branch, ep_free, ep_cast = EP_REFS          # existing EndPlay nodes (hook release) in this graph
+g.exec_((ep_free, "then"), (ep_ok, "execute"))
+g.exec_((ep_branch, "else"), (ep_ok, "execute"))
+g.exec_((ep_cast, "CastFailed"), (ep_ok, "execute"))
 g.flush()
 
 # ------------------------------------------------------------------ UpdateTool(DeltaTime) body (owning client only)

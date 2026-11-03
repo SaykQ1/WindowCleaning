@@ -29,6 +29,13 @@ TUNING = {
         ("ToolHover", 10.0, "Tool|sponge gap to glass while LMB is up"),
         ("ToolRadius", 12.0, "Tool|sponge radius cm"),
         ("CleanPower", 0.6, "Tool|cleanliness per tool-diameter travelled"),
+        ("WalkSpeed", 300.0, "Gondola|walk speed on the gondola, cm/s"),
+        ("InteractReach", 300.0, "Gondola|E trace length from camera, cm"),
+        ("BoardDistance", 400.0, "Gondola|max distance to the gondola boarding spot to board with E, cm"),
+    ],
+    "gondola": [
+        ("LiftSpeed", 200.0, "Gondola|vertical speed, cm/s"),
+        ("LiftAccel", 150.0, "Gondola|vertical speed-up / slow-down, cm/s2"),
     ],
     "gamestate": [
         ("PricePerM2", 25.0, "Economy|$ per m2 cleaned"),
