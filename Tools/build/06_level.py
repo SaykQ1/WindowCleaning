@@ -68,7 +68,7 @@ blend = unreal.WeightedBlendable()
 blend.set_editor_property("weight", 1.0)
 blend.set_editor_property("object", unreal.load_asset("/Game/WindowCleaning/Materials/M_ToonPost"))
 wb.set_editor_property("array", [blend])
-pps.set_editor_property("weighted_blendables", wb)
+pps.set_editor_property("weighted_blendables", unreal.WeightedBlendables())   # outlines dropped (developer); M_ToonPost kept but unused
 for k, v in {"override_auto_exposure_method": True, "auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL,
              "override_auto_exposure_apply_physical_camera_exposure": True, "auto_exposure_apply_physical_camera_exposure": False,
              "override_auto_exposure_bias": True, "auto_exposure_bias": -0.3, "override_color_saturation": True,

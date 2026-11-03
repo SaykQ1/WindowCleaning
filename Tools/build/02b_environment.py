@@ -393,6 +393,12 @@ def distant_city():
 
 NYC["Land"] = distant_city()
 
+# extra flat materials declared by the city generators: Tools/city/palette_*.json {"Slot": [r, g, b, roughness]}
+import glob as _glob, json as _json
+for _pf in sorted(_glob.glob(r"C:/Dev/Unreal/WindowCleaning/Tools/city/palette_*.json")):
+    for _n, _v in _json.load(open(_pf)).items():
+        NYC[_n] = flat_material("M_" + _n, tuple(_v[:3]), _v[3] if len(_v) > 3 else 0.8)
+
 # ---------------------------------------------------------------- street furniture (D2)
 for _n, _rgb, _r in [("Paint", (0.92, 0.92, 0.88), 0.7), ("Awning1", (0.78, 0.16, 0.12), 0.8), ("Awning2", (0.10, 0.48, 0.26), 0.8),
                      ("Awning3", (0.13, 0.22, 0.55), 0.8), ("Awning4", (0.92, 0.52, 0.10), 0.8), ("Sign", (0.96, 0.91, 0.76), 0.6),
