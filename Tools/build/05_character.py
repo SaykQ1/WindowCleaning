@@ -56,6 +56,8 @@ for n, t, d, e in [
 ]:
     var(bp, n, t, d, editable=e)
 print("vars", compile_bp(bp)[0])
+exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/tuning.py", encoding="utf-8").read())
+build_load_tuning(bp, "character")   # numbers above are fallbacks; DA_Tuning wins at BeginPlay
 
 # ------------------------------------------------------------------ CDO: movement setup (client-authoritative rope movement)
 cdo = unreal.get_default_object(unreal.load_class(None, f"{bp}.BP_CleanerCharacter_C"))
@@ -199,7 +201,8 @@ g.link((pcast, "AsPlayer Controller"), (cw, "OwningPlayer"))
 sHud = g.set("HUD", (cw, "ReturnValue"))
 view = g.call("UserWidget", "AddToViewport", target=(sHud, "Output_Get"), ZOrder=0)
 tmr = g.call(KSL, "K2_SetTimerDelegate", Time=0.2, bLooping="true")
-g.exec_(bpl, mode, (srv, "execute"))
+lt = g.key("FUNC BP_CleanerCharacter_C::LoadTuning")
+g.exec_(bpl, lt, mode, (srv, "execute"))
 g.exec_((srv, "then"), assign, (local, "execute"))
 g.exec_((srv, "else"), (local, "execute"))
 g.exec_((local, "then"), (pcast, "execute"))

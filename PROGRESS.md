@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-11-03 — P1d: tuning data asset — BUILT, awaiting user test
+- `/Game/WindowCleaning/Data/DA_Tuning` (class `BP_TuningData`, PrimaryDataAsset): rope, movement, look, tool (sponge), economy numbers, grouped by category. **Edit numbers there.**
+- `BP_CleanerCharacter` / `BP_CleaningGameState` have `Tuning` (defaults to DA_Tuning) and `LoadTuning` at BeginPlay, copying into same-named runtime vars; BP var defaults are only fallbacks.
+- Field list lives in `Tools/build/tuning.py`; `00_tuning.py` creates the class/asset once and never overwrites tuned values. Build order now: 00, 01, 02, 03, 04, 05, 06.
+Not moved yet: panel CellSize (per-instance), 98% completion threshold (2 graphs), section layout. Tool stats will move to a per-equipment table when upgrades start.
+
 ## 2026-11-03 — P1c: glass state catch-up (late join / lost strokes) — DONE (user-tested, PIE late join)
 - `BP_GlassPanel.CleanBytes` (byte per cell, 0..255) written by the server inside `ApplyStroke`, replicated RepNotify at NetUpdateFrequency 2 Hz.
 - `SyncFromServer` (OnRep + end of client `InitPanel`) merges with max(local, server) — cleaning only goes up, so the owner's predicted strokes never flicker back. Redraws only cells that changed.

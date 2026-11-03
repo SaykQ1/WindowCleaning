@@ -1,0 +1,55 @@
+"""Shared tuning field list + LoadTuning builder. exec'd by 00_tuning.py, 04_state_hud.py, 05_character.py (after bpkit).
+
+All gameplay numbers live in /Game/WindowCleaning/Data/DA_Tuning (class BP_TuningData). Blueprints keep runtime
+copies of the same-named variables and fill them in LoadTuning at BeginPlay, so graphs read plain member variables.
+"""
+TUNING_BP = "/Game/WindowCleaning/Data/BP_TuningData"
+TUNING_DA = "/Game/WindowCleaning/Data/DA_Tuning"
+TUNING_CLS = "BP_TuningData_C"
+
+# (name, default, comment) — defaults only seed a NEW DA_Tuning; existing asset values are never overwritten
+TUNING = {
+    "character": [
+        ("MinRope", 150.0, "Rope|cm"), ("MaxRope", 6000.0, "Rope|cm"),
+        ("WinchSpeed", 250.0, "Rope|cm/s W/S"),
+        ("Gravity", 980.0, "Movement|cm/s2"),
+        ("Damping", 0.25, "Movement|velocity fraction lost per second"),
+        ("WallAccel", 900.0, "Movement|A/D accel, feet on glass"),
+        ("AirAccel", 200.0, "Movement|A/D accel while swinging"),
+        ("PushOut", 650.0, "Movement|Space impulse away from glass"),
+        ("PushSide", 500.0, "Movement|extra sideways impulse from A/D during push"),
+        ("WallCheckDist", 60.0, "Movement|feet-on-glass trace length"),
+        ("LookSensitivity", 0.4, "Look|deg per mouse unit"),
+        ("LookPitchLimit", 80.0, "Look|deg up/down"),
+        ("ArmReach", 220.0, "Tool|cm from camera"),
+        ("ToolIdleDist", 55.0, "Tool|sponge distance in front of camera when not on glass"),
+        ("ToolHover", 10.0, "Tool|sponge gap to glass while LMB is up"),
+        ("ToolRadius", 12.0, "Tool|sponge radius cm"),
+        ("CleanPower", 0.6, "Tool|cleanliness per tool-diameter travelled"),
+    ],
+    "gamestate": [
+        ("PricePerM2", 25.0, "Economy|$ per m2 cleaned"),
+        ("SectionBonus", 500.0, "Economy|one-time $ per finished section"),
+    ],
+}
+
+
+def build_load_tuning(bp, group):
+    """Adds a 'Tuning' var (defaults to DA_Tuning) and a LoadTuning function copying every field of `group`."""
+    var(bp, "Tuning", "BP_TuningData", "")
+    assert BS.set_variable_default_value(bp, "Tuning", f"{TUNING_DA}.DA_Tuning"), "Tuning default"
+    compile_bp(bp)
+    func(bp, "LoadTuning")
+    entry, _ = entry_result(bp, "LoadTuning")
+    g = G(bp, "LoadTuning")
+    tun = R(g.get("Tuning"), "Tuning")
+    ok = g.branch(R(g.call("KismetSystemLibrary", "IsValid", Object=tun)))
+    chain = []
+    for name, _d, _c in TUNING[group]:
+        mg = g.node("member_get", {"member": name, "class": TUNING_CLS}, {"self": R(g.get("Tuning"), "Tuning")}, "mg")
+        chain.append(g.set(name, (mg, name)))
+    warn = g.call("KismetSystemLibrary", "PrintString", InString="DA_Tuning missing - using Blueprint defaults", Duration=8.0)
+    g.exec_((entry, "then"), (ok, "execute"))
+    g.exec_((ok, "then"), *chain)
+    g.exec_((ok, "else"), warn)
+    g.flush()
