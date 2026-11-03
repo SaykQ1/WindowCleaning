@@ -74,6 +74,30 @@ for name, loc, text in [("LabelUp", "(X=-41,Y=130,Z=115)", "R: UP"), ("LabelDown
     BS.set_component_property(gd, name, "HorizontalAlignment", "EHTA_Center")
     BS.set_component_property(gd, name, "WorldSize", "10")
     BS.set_component_property(gd, name, "TextRenderColor", "(R=255,G=220,B=40,A=255)")
+# art: SM_GondolaBody (Tools/city/build_gondola.py, Fable worker) is the visible cradle; the placeholder cubes stay
+# as invisible collision (floor + walls) and the interactive parts are re-seated in the body's bezels
+if not BS.component_exists(gd, "Body"):
+    BS.add_component(gd, "StaticMeshComponent", "Body", "Root")
+assert BS.set_component_property(gd, "Body", "StaticMesh", "/Game/WindowCleaning/Environment/City/SM_GondolaBody.SM_GondolaBody"), "gondola body (run 02c_city)"
+BS.set_collision_settings(gd, "Body", "NoCollision", "", "NoCollision", {})
+for name in ("Floor", "WallOut", "WallL", "WallR", "Console"):
+    BS.set_component_property(gd, name, "bHiddenInGame", "True")
+    BS.set_component_property(gd, name, "bVisible", "False")
+MATS = "/Game/WindowCleaning/Environment/Materials"
+for name, loc, scale, mat in (("BtnUp", "(X=-47,Y=130,Z=78)", "(X=0.05,Y=0.18,Z=0.18)", "M_Gold"),
+                              ("BtnDown", "(X=-47,Y=170,Z=78)", "(X=0.05,Y=0.18,Z=0.18)", "M_FlagRed"),
+                              ("Screen", "(X=-88,Y=-140,Z=130)", "(X=0.04,Y=1.1,Z=0.8)", "M_CarGlass")):
+    BS.set_component_property(gd, name, "RelativeLocation", loc)
+    BS.set_component_property(gd, name, "RelativeScale3D", scale)
+    BS.set_component_property(gd, name, "OverrideMaterials", f'("{MATS}/{mat}.{mat}")')
+for name, loc in (("LabelUp", "(X=-49,Y=130,Z=93)"), ("LabelDown", "(X=-49,Y=170,Z=93)"), ("LabelScreen", "(X=-84,Y=-140,Z=176)")):
+    BS.set_component_property(gd, name, "RelativeLocation", loc)
+if not BS.component_exists(gd, "NamePlate"):
+    BS.add_component(gd, "TextRenderComponent", "NamePlate", "Root")
+for k, v in {"RelativeLocation": "(X=-103.5,Y=0,Z=66)", "RelativeRotation": "(Pitch=0,Yaw=180,Roll=0)", "Text": "SKYLINE  CLEAN  CO.",
+             "HorizontalAlignment": "EHTA_Center", "VerticalAlignment": "EVRTA_TextCenter", "WorldSize": "26",
+             "TextRenderColor": "(R=230,G=110,B=20,A=255)"}.items():
+    BS.set_component_property(gd, "NamePlate", k, v)
 for name in ("BoardPoint",):
     if not BS.component_exists(gd, name):
         BS.add_component(gd, "SceneComponent", name, "Root")
