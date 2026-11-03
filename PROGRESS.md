@@ -8,7 +8,7 @@
 - Worker A (buildings): task A2 (1-1.5 km feather, colour balance <= 15 % pale, cantilever undersides, landmark PROPOSAL text for the developer) — stopped mid-way; WIP committed on branch `worktree-agent-ac5c87d4983475bd7` (unreviewed, do not merge blindly; resume the agent or redo).
 - Worker B (landscape): task B2 (fixes + scaffolding sheds, construction site, steam stacks, manholes, curb ramps, Bryant carousel/library steps) — stopped mid-way; WIP on `worktree-agent-a4b359d1e3dca42e8` (it was merging master when stopped).
 - Lead's open notes: an idle hook looked edge-on (rig_3); confirm in PIE that the parked gondola footprint is free of landscape pieces and PlayerStarts spawn; pale facades near clipping -> maybe exposure bias -0.5 after A2.
-- No git remote is configured (nothing pushed).
+- Remote: origin = https://github.com/SaykQ1/WindowCleaning (private). master + both WIP agent branches pushed (LFS).
 
 ## 2026-11-03 — A4: city variety + landscape (Fable workers) — BUILT (AI checked editor views; lead review pending)
 - Worker A `Tools/city/buildings.py` (+56 palette slots): every lot within 1 km gets its own seeded look — setback / podium / prism / ribbon / fin / twin+skybridge / terraced / piloti towers, five mid-rise types, 14 crown types, bases, cornices, balconies, bands, billboards, roof gardens. Layout outside 1 km byte-identical.
