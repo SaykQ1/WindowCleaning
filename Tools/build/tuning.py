@@ -29,6 +29,8 @@ TUNING = {
         ("ToolRestRight", 26.0, "Tool|rest pose: cm to the right of the view centre"),
         ("ToolRestDown", 22.0, "Tool|rest pose: cm below the view centre"),
         ("BrushSpin", 720.0, "Tool|rotary brush disc spin while scrubbing, deg/s"),
+        ("StrokeTurnMin", 1.0, "Tool|cm moved per frame before the tool turns to the scrub direction"),
+        ("StrokeTurnSpeed", 8.0, "Tool|how fast the tool turns to the scrub direction"),
         ("ToolHover", 10.0, "Tool|sponge gap to glass while LMB is up"),
         ("ToolRadius", 12.0, "Tool|sponge radius cm"),
         ("CleanPower", 0.6, "Tool|cleanliness per tool-diameter travelled"),

@@ -101,6 +101,8 @@ for n, t, d, e in [
     ("NoticeUntil", "float", "0.0", False), ("SeenNoticeSerial", "int", "0", False),   # HUD notice line
     ("DispRailS", "float", "0.0", False),   # smoothed RepRailS for other players' hooks
     ("S_Vel", "FVector", "", False), ("S_ToolLoc", "FVector", "", False), ("S_ToolRot", "FRotator", "", False),
+    ("S_StrokeDir", "FVector", "(X=0.0,Y=0.0,Z=1.0)", False),   # smoothed scrub direction on the glass (tool up axis follows it)
+    ("StrokeTurnMin", "float", "1.0", True), ("StrokeTurnSpeed", "float", "8.0", True),
     ("BrushSpin", "float", "720.0", True),       # rotary brush disc, deg/s while scrubbing (a slow idle turn otherwise)
 ]:
     var(bp, n, t, d, editable=e)
@@ -1142,7 +1144,8 @@ rest = g.call(KML, "Add_VectorVector",
 sOn = g.set("S_ToolLoc", R(g.call(KML, "SelectVector", A=R(onloc), B=R(rest), bPickA=R(g.get("bCleaning"), "bCleaning"))))
 camrot = lambda: R(g.call("SceneComponent", "K2_GetComponentRotation", target=R(g.get("Camera"), "Camera")))
 sOnR = g.set("S_ToolRot", R(g.call(KML, "SelectRotator", B=camrot(), bPickA=R(g.get("bCleaning"), "bCleaning"),
-                                   A=R(g.call(KML, "MakeRotFromX", X=R(g.call(KML, "Multiply_VectorFloat", A=(hit, "Normal"), B=-1.0)))))))
+                                   A=R(g.call(KML, "MakeRotFromXZ", X=R(g.call(KML, "Multiply_VectorFloat", A=(hit, "Normal"), B=-1.0)),
+                                              Z=R(g.get("S_StrokeDir"), "S_StrokeDir"))))))
 sOffR = g.set("S_ToolRot", camrot())
 moved = g.call(KML, "Vector_Distance", V1=(hit, "Location"), V2=R(g.get("LastToolLoc"), "LastToolLoc"))
 c1 = g.call(KML, "Greater_DoubleDouble", A=R(moved), B=0.3)
@@ -1150,6 +1153,17 @@ c2 = g.call(KML, "Less_DoubleDouble", A=R(moved), B=150.0)   # bigger jumps = te
 cond = g.call(KML, "BooleanAND", A=R(g.call(KML, "BooleanAND", A=R(c1), B=R(c2))),
               B=R(g.call(KML, "BooleanAND", A=R(g.get("bToolOnGlass"), "bToolOnGlass"), B=R(g.get("bCleaning"), "bCleaning"))))
 stroke = g.branch(R(cond))
+# scrub direction: the tool turns about the glass normal so its up axis (squeegee: across the blade) follows the stroke
+# line. Sign-free (flipped into the current direction's hemisphere) so back-and-forth scrubbing does not spin it 180 deg.
+delta = g.call(KML, "Subtract_VectorVector", A=(hit, "Location"), B=R(g.get("LastToolLoc"), "LastToolLoc"))
+same = g.call(KML, "GreaterEqual_DoubleDouble", B=0.0, A=R(g.call(KML, "Dot_VectorVector", A=R(delta), B=R(g.get("S_StrokeDir"), "S_StrokeDir"))))
+line = g.call(KML, "SelectVector", A=R(delta), B=R(g.call(KML, "Multiply_VectorFloat", A=R(delta), B=-1.0)), bPickA=R(same))
+turn_ok = g.call(KML, "BooleanAND", A=R(cond), B=R(g.call(KML, "Greater_DoubleDouble", A=R(moved), B=R(g.get("StrokeTurnMin"), "StrokeTurnMin"))))
+target_dir = g.call(KML, "SelectVector", A=R(g.call(KML, "Normal", A=R(line), Tolerance=0.0001)),
+                    B=R(g.get("S_StrokeDir"), "S_StrokeDir"), bPickA=R(turn_ok))
+sDir = g.set("S_StrokeDir", R(g.call(KML, "Normal", Tolerance=0.0001,
+             A=R(g.call(KML, "VInterpTo", Current=R(g.get("S_StrokeDir"), "S_StrokeDir"), Target=R(target_dir),
+                        DeltaTime=(entry, "DeltaTime"), InterpSpeed=R(g.get("StrokeTurnSpeed"), "StrokeTurnSpeed"))))))
 # swept stroke from last frame's contact point: a full pass (moved >= 2x stamp radius) adds CleanPower, less adds a share
 amount = g.call(KML, "Multiply_DoubleDouble", A=R(g.get("CleanPower"), "CleanPower"),
                 B=R(g.call(KML, "FMin", B=1.0, A=R(g.call(KML, "Divide_DoubleDouble", A=R(moved),
@@ -1171,7 +1185,7 @@ place = g.call("SceneComponent", "K2_SetWorldLocation", target=toolc(), bSweep="
                NewLocation=R(g.call(KML, "VInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())),
                                     Target=R(g.get("S_ToolLoc"), "S_ToolLoc"), DeltaTime=(entry, "DeltaTime"), InterpSpeed=28.0)))
 g.exec_((entry, "then"), trace, (cast, "execute"))
-g.exec_((cast, "then"), sOn, sOnR, (stroke, "execute"))
+g.exec_((cast, "then"), sOn, sDir, sOnR, (stroke, "execute"))
 g.exec_((stroke, "then"), (auth, "execute"))
 g.exec_((auth, "else"), predict, rpc)
 g.exec_((auth, "then"), rpc)

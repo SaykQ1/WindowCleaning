@@ -2,7 +2,7 @@
 
 ## 2026-11-03 — Where we stopped (agents stopped at the usage limit)
 **Developer tested OK:** gondola (lift / controls).
-**Untested by the developer** (test these first): L2 toon clouds, L1 stylized look, C3 held tool meshes (entry below), G4 whole-tower glass streaming (panes appear as the gondola rises, cleaned panes kept when you come back), tool rest pose, rope rig (rail arcs, coloured + numbered trolley hooks, bosun chair, rope trolley->chair), city variety + landscape.
+**Untested by the developer** (test these first): C5 tool follows scrub direction, L2 toon clouds, L1 stylized look, C3 held tool meshes (entry below), G4 whole-tower glass streaming (panes appear as the gondola rises, cleaned panes kept when you come back), tool rest pose, rope rig (rail arcs, coloured + numbered trolley hooks, bosun chair, rope trolley->chair), city variety + landscape.
 
 **Agent team (Fable 5.1)** — LEAD reviews/approves, workers never touch the editor; main agent merges, runs `python Tools/city/build_city.py` -> 02b_environment -> 02c_city (until "remaining 0") -> 06_level, screenshots to the lead.
 - Worker C (gondola/rig): C3 hand tools imported + wired (see C3 entry). Next: C4 cleaner body (coveralls, helmet, harness).
@@ -10,6 +10,9 @@
 - Worker B (landscape): task B2 (fixes + scaffolding sheds, construction site, steam stacks, manholes, curb ramps, Bryant carousel/library steps) — stopped mid-way; WIP on `worktree-agent-a4b359d1e3dca42e8` (it was merging master when stopped).
 - Lead's open notes: an idle hook looked edge-on (rig_3); confirm in PIE that the parked gondola footprint is free of landscape pieces and PlayerStarts spawn; pale facades near clipping -> maybe exposure bias -0.5 after A2.
 - Remote: origin = https://github.com/SaykQ1/WindowCleaning (private). master + both WIP agent branches pushed (LFS).
+
+## 2026-11-03 — C5: held tool turns with the scrub direction — BUILT (compiles; developer to test)
+- UpdateTool: while scrubbing, the tool's up axis follows a smoothed stroke direction `S_StrokeDir` (MakeRotFromXZ(-Normal, dir)); squeegee blades sit across the stroke. Sign-free (direction flipped into the current hemisphere) so back-and-forth scrubbing does not flip the tool 180 deg; turns only when moved > `StrokeTurnMin` 1 cm/frame, at `StrokeTurnSpeed` 8 (DA_Tuning). Owner view only (remote players see the tool at its replicated location, unrotated).
 
 ## 2026-11-03 — L2: stylized toon clouds — BUILT (AI checked editor views: above the roof, street, inside the deck by the facade)
 - Volumetric cloud deck replaced by mesh cumulus: `Tools/city/build_clouds.py` -> `SM_Cloud_0..5` (rings of fine icosphere puffs on a flat base + smaller puffs on top, 3.8-5.8 k tris, Nanite). meshkit `sphere(..., fine=True, flat_below=z)`.
