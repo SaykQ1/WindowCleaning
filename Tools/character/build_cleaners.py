@@ -331,15 +331,19 @@ def grip(arm, side, deg=75):
 
 
 def hold_pose(arm, scrub=None):
-    """Right arm forward holding the tool at chest height; scrub = phase 0..1 adds a small circle."""
+    """scrub None: relaxed carry - upper arm hanging slightly forward, elbow bent, the tool at waist height in front.
+    scrub = phase 0..1: arm reaching forward to the glass at chest height, hand drawing a small circle."""
     P = arm.pose.bones
-    fwd = Vector((-0.18, -1.0, -0.05))
-    if scrub is not None:
+    if scrub is None:
+        aim(arm, P["RightArm"], (-0.12, -0.38, -0.92))
+        aim(arm, P["RightForeArm"], (0.12, -0.97, 0.18))
+        aim(arm, P["RightHand"], (0.05, -1.0, 0.12))
+    else:
         a = scrub * 2 * math.pi
-        fwd = fwd + Vector((0.28 * math.cos(a), 0, 0.22 * math.sin(a)))
-    aim(arm, P["RightArm"], fwd + Vector((0, 0, -0.35)))
-    aim(arm, P["RightForeArm"], fwd + Vector((0.1, 0, 0.15)))
-    aim(arm, P["RightHand"], fwd)
+        fwd = Vector((-0.18, -1.0, -0.05)) + Vector((0.28 * math.cos(a), 0, 0.22 * math.sin(a)))
+        aim(arm, P["RightArm"], fwd + Vector((0, 0, -0.35)))
+        aim(arm, P["RightForeArm"], fwd + Vector((0.1, 0, 0.15)))
+        aim(arm, P["RightHand"], fwd)
     grip(arm, "Right")
 
 
@@ -440,6 +444,7 @@ def build_clips():
     for i in range(2 * FPS + 1):
         clear_pose(arm)
         rots = dict(sit)
+        rots.update(hold)  # tool carried in the lap while not scrubbing
         rots["Spine1"] = Matrix.Rotation(math.radians(1.5 * math.sin(i / FPS * math.pi)), 4, "X").to_quaternion()
         key_all(i, rots)
     clips["Sit_Rope"] = {"frames": 2 * FPS + 1, "loop": True}

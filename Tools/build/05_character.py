@@ -27,16 +27,11 @@ for _i, (_c, _m, _nom) in enumerate(TOOL_MESHES + [("ToolDisc", "SM_Tool_BrushDi
     BS.set_component_property(bp, _c, "bVisible", "True" if _i == 0 else "False")   # disc: shown with Tool_4 (propagated)
     BS.set_collision_settings(bp, _c, "NoCollision", "", "NoCollision", {})
     BS.set_component_property(bp, _c, "CastShadow", "False")
-# the glove on each tool is its own mesh (SM_Tool_*_Glove) shown to the owner only: in first person it is your hand;
-# everyone else sees the avatar's hand holding the tool instead
+# no glove on the held tools (developer, 2026-11-07): the avatar's hand holds the tool; the SM_Tool_*_Glove meshes
+# build_tools.py exports stay unused
 for _c, _m, _nom in TOOL_MESHES:
-    _gc = _c + "_Glove"
-    if not BS.component_exists(bp, _gc):
-        assert BS.add_component(bp, "StaticMeshComponent", _gc, _c), _gc
-    assert BS.set_component_property(bp, _gc, "StaticMesh", f"/Game/WindowCleaning/Environment/City/{_m}_Glove.{_m}_Glove"), f"{_m}_Glove (run 02c_city)"
-    BS.set_component_property(bp, _gc, "bOnlyOwnerSee", "True")
-    BS.set_collision_settings(bp, _gc, "NoCollision", "", "NoCollision", {})
-    BS.set_component_property(bp, _gc, "CastShadow", "False")
+    if BS.component_exists(bp, _c + "_Glove"):
+        assert BS.remove_component(bp, _c + "_Glove", False), _c + "_Glove"
 BS.set_component_property(bp, "Tool", "RelativeLocation", "(X=60,Y=0,Z=40)")
 BS.set_collision_settings(bp, "Tool", "NoCollision", "", "NoCollision", {})
 # the body other players see is the Character's own Mesh (SK_Cleaner_*, Tools/character + 02f_characters, set up on
@@ -53,9 +48,10 @@ LOOKS = 8                                   # SK_Cleaner_0..7, picked by the pla
 CLIPS = ["Idle_H", "Walk_F_H", "Walk_B_H", "Walk_L_H", "Walk_R_H", "Sit_Rope", "Sit_Scrub"]
 MESH_WALK = "(X=0,Y=0,Z=-88)"               # feet on the capsule bottom (half height 88)
 MESH_SIT = "(X=-5,Y=0,Z=-105)"              # hips over the bosun chair seat (seat top 58 below the chair at Z 30)
-# Tool holder in the avatar's RightHand for other players: palm centre, +X along the fingers, +Z up (measured from
-# A_Cleaner_Idle_H with AnimPose: RightHand -> palm transform). Each tool's DT_Tools Grip point is moved onto it.
-HAND_LOC, HAND_ROT = "(X=0.76,Y=-5.94,Z=0.30)", "(Pitch=2.86,Yaw=-82.71,Roll=41.25)"
+# Tool holder in the avatar's RightHand for other players: palm centre, +X along the fingers (RightHand ->
+# RightHandMiddle1), +Z along the knuckles from pinky to index (thumb-up fist = up while carrying). Bone-relative,
+# measured with AnimPose on A_Cleaner_Idle_H. Each tool's DT_Tools Grip point is moved onto it.
+HAND_LOC, HAND_ROT = "(X=0.76,Y=-5.94,Z=0.30)", "(Pitch=2.86,Yaw=-82.71,Roll=-1.34)"
 BS.set_component_property(bp, "Rope", "RelativeLocation", "(X=-10,Y=0,Z=30)")   # = bosun chair hang point
 # bosun chair (Tools/city/build_rig.py): hangs from the rope point, seat under the hips; shown only while on the rope
 comp("Chair", "StaticMeshComponent")
