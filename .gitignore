@@ -22,3 +22,6 @@ Tools/city/out/rooms/
 .claude/worktrees/
 
 __pycache__/
+
+# generated characters (rebuild with Blender: Tools/character/build_cleaners.py)
+Tools/character/out/

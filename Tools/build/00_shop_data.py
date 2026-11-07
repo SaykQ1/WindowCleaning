@@ -10,7 +10,8 @@ if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor
 
 STRUCTS = {
     "FToolRow": [("DisplayName", "FString", ""), ("Price", "float", "0.0"), ("Radius", "float", "12.0"), ("Power", "float", "0.6"),
-                 ("Thickness", "float", "0.0")],   # >0: squeegee blade, Radius = half blade length
+                 ("Thickness", "float", "0.0"),    # >0: squeegee blade, Radius = half blade length
+                 ("Grip", "FVector", "(X=0,Y=0,Z=0)")],   # hand position on the tool mesh (cm, nominal size)
     "FUpgradeRow": [("DisplayName", "FString", ""), ("bTeamWide", "bool", "false"),
                      ("Price1", "float", "0.0"), ("Price2", "float", "0.0"), ("Price3", "float", "0.0"),
                      ("Mult1", "float", "1.25"), ("Mult2", "float", "1.5"), ("Mult3", "float", "1.75")],
@@ -57,6 +58,22 @@ if not any(_thk):
         [{"Name": k, "DisplayName": n, "Price": p, "Radius": r, "Power": w, "Thickness": t} for k, n, p, r, w, t in TOOLS]))
     EAL.save_asset(f"{D}/DT_Tools", False)
     print("migrated DT_Tools Thickness")
+# one-time migration: Grip = centre of the glove on each SM_Tool_* mesh (Tools/city/build_tools.py), where the
+# cleaner's hand holds it; other players see the tool in the avatar's RightHand with this point in the palm
+GRIPS = {"Sponge": (-11.8, 2.3, 6.6), "SmallSqueegee": (-29.7, 0.0, 0.6), "LargeSqueegee": (-29.7, 0.0, 0.6),
+         "DoubleSqueegee": (-37.2, 0.0, 0.6), "RotaryBrush": (-37.2, 0.0, 24.6)}
+_gcol = next(c for c in unreal.DataTableFunctionLibrary.get_data_table_column_names(dt_tools) if str(c).startswith("Grip"))
+if all("X=0.0" in g and "Y=0.0" in g and "Z=0.0" in g
+       for g in unreal.DataTableFunctionLibrary.get_data_table_column_as_string(dt_tools, _gcol)):
+    rows = json.loads(dt_tools.export_to_json_string() if hasattr(dt_tools, "export_to_json_string")
+                      else unreal.DataTableFunctionLibrary.export_data_table_to_json_string(dt_tools))
+    for r in rows:   # keep every edited value, only fill Grip
+        gk = next(k for k in r if k.startswith("Grip"))
+        x, y, z = GRIPS.get(r["Name"], (0.0, 0.0, 0.0))
+        r[gk] = {"X": x, "Y": y, "Z": z}
+    assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(rows))
+    EAL.save_asset(f"{D}/DT_Tools", False)
+    print("migrated DT_Tools Grip")
 dt_up = table("DT_Upgrades", "FUpgradeRow",
               [{"Name": k, "DisplayName": n, "bTeamWide": t, "Price1": a, "Price2": b, "Price3": c, "Mult1": 1.25, "Mult2": 1.5, "Mult3": 1.75}
                for k, n, t, a, b, c in UPGRADES])

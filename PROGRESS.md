@@ -1,5 +1,25 @@
 # Progress
 
+## 2026-11-07 — C4: cleaner characters (ithappy City Characters) — BUILT (compiles; developer to test with 2+ players)
+- Source: the ithappy City Characters pack from the Tidy Pills repo (developer's call: same team licence), sparse clone at
+  `C:\Dev\SourceArt\tidy-pills` (clone commands in the script docstring). Developer picked a company uniform look,
+  outfits A (cleaner shirt), B (overall + lamp helmet), C (hi-vis vest), D (apron, female).
+- `Tools/character/build_cleaners.py` (Blender 4.5 headless): 8 looks (one per hook number) merged into one skinned mesh
+  each, recoloured to GondolaTeal / GondolaOrange by moving UVs on the pack's gradient atlas; rig converted to cm (no
+  x100 Root in UE); 19 clips in place: pack Idle / Walk / Run / Jump / Fall / Climb, the same with the right arm holding
+  the tool forward (`*_H`), plus authored `Sit_Rope` (bosun chair, feet to the glass, left hand on the rope) and
+  `Sit_Scrub` (right arm circles). Render check: `Tools/character/out/preview.png`.
+- `Tools/build/02f_characters.py` -> `/Game/WindowCleaning/Characters/Cleaner/`: SKEL_Cleaner, SK_Cleaner_0..7,
+  A_Cleaner_<clip>, M_Cleaner (atlas through the stylize layer).
+- BP_CleanerCharacter: placeholder Body cylinder removed; the Character `Mesh` is the avatar (owner never sees it).
+  `UpdateAvatar` (every machine, Tick): look = SK_Cleaner_<HookIndex % 8> (matches the hook colour/number); clip =
+  Idle_H / Walk_F/B/L/R_H by velocity on the gondola or street, Sit_Rope / Sit_Scrub on the rope (scrub when the
+  replicated RepToolLoc moves faster than `AvatarScrubMin` 20 cm/s; walk above `AvatarWalkMin` 30 cm/s, both DA_Tuning).
+  Other players' `Tool` holder is attached to the avatar's RightHand (palm frame measured from A_Cleaner_Idle_H) and
+  each tool mesh is shifted by its new DT_Tools `Grip` column (glove centre on SM_Tool_*), so the tool sits in the hand.
+- Not done / known: no AnimBP (clips switch without blending); the tool meshes keep their built-in orange glove, so
+  remote players show glove + avatar hand; chair seat offset (`MESH_SIT`) is a first guess from the chair geometry.
+
 ## 2026-11-03 — Where we stopped (agents stopped at the usage limit)
 **Developer tested OK:** gondola (lift / controls).
 **Untested by the developer** (test these first): C5 tool follows scrub direction, L2 toon clouds, L1 stylized look, C3 held tool meshes (entry below), G4 whole-tower glass streaming (panes appear as the gondola rises, cleaned panes kept when you come back), tool rest pose, rope rig (rail arcs, coloured + numbered trolley hooks, bosun chair, rope trolley->chair), city variety + landscape.

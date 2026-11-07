@@ -29,17 +29,23 @@ for _i, (_c, _m, _nom) in enumerate(TOOL_MESHES + [("ToolDisc", "SM_Tool_BrushDi
     BS.set_component_property(bp, _c, "CastShadow", "False")
 BS.set_component_property(bp, "Tool", "RelativeLocation", "(X=60,Y=0,Z=40)")
 BS.set_collision_settings(bp, "Tool", "NoCollision", "", "NoCollision", {})
-# placeholder body for OTHER players (owner never sees it): leaning torso, feet towards the glass, head turns with the look
-comp("Body", "StaticMeshComponent")
+# the body other players see is the Character's own Mesh (SK_Cleaner_*, Tools/character + 02f_characters, set up on
+# the CDO below and driven by UpdateAvatar). The old placeholder cylinder is gone; Head stays as an empty look pivot.
+if BS.component_exists(bp, "Body"):
+    assert BS.remove_component(bp, "Body", False), "remove placeholder Body"
 comp("Head", "StaticMeshComponent")
-for _c, _mesh, _loc, _rot, _scl in [("Body", "/Engine/BasicShapes/Cylinder.Cylinder", "(X=-15,Y=0,Z=-5)", "(Pitch=-22,Yaw=0,Roll=0)", "(X=0.55,Y=0.55,Z=1.6)"),
-                                    ("Head", "/Engine/BasicShapes/Sphere.Sphere", "(X=-50,Y=0,Z=64)", "(Pitch=0,Yaw=0,Roll=0)", "(X=0.3,Y=0.26,Z=0.32)")]:
-    BS.set_component_property(bp, _c, "StaticMesh", _mesh)
-    BS.set_component_property(bp, _c, "RelativeLocation", _loc)
-    BS.set_component_property(bp, _c, "RelativeRotation", _rot)
-    BS.set_component_property(bp, _c, "RelativeScale3D", _scl)
-    BS.set_component_property(bp, _c, "bOwnerNoSee", "True")
-    BS.set_collision_settings(bp, _c, "NoCollision", "", "NoCollision", {})
+BS.set_component_property(bp, "Head", "StaticMesh", "None")
+BS.set_component_property(bp, "Head", "RelativeLocation", "(X=-50,Y=0,Z=64)")
+BS.set_collision_settings(bp, "Head", "NoCollision", "", "NoCollision", {})
+CHAR = "/Game/WindowCleaning/Characters/Cleaner"
+LOOKS = 8                                   # SK_Cleaner_0..7, picked by the player's hook number
+# clip ids used by UpdateAvatar (gondola / street: stand + 4 walk directions, all with the tool held; rope: sit, scrub)
+CLIPS = ["Idle_H", "Walk_F_H", "Walk_B_H", "Walk_L_H", "Walk_R_H", "Sit_Rope", "Sit_Scrub"]
+MESH_WALK = "(X=0,Y=0,Z=-88)"               # feet on the capsule bottom (half height 88)
+MESH_SIT = "(X=-5,Y=0,Z=-105)"              # hips over the bosun chair seat (seat top 58 below the chair at Z 30)
+# Tool holder in the avatar's RightHand for other players: palm centre, +X along the fingers, +Z up (measured from
+# A_Cleaner_Idle_H with AnimPose: RightHand -> palm transform). Each tool's DT_Tools Grip point is moved onto it.
+HAND_LOC, HAND_ROT = "(X=0.76,Y=-5.94,Z=0.30)", "(Pitch=2.86,Yaw=-82.71,Roll=41.25)"
 BS.set_component_property(bp, "Rope", "RelativeLocation", "(X=-10,Y=0,Z=30)")   # = bosun chair hang point
 # bosun chair (Tools/city/build_rig.py): hangs from the rope point, seat under the hips; shown only while on the rope
 comp("Chair", "StaticMeshComponent")
@@ -104,6 +110,10 @@ for n, t, d, e in [
     ("S_StrokeDir", "FVector", "(X=0.0,Y=0.0,Z=1.0)", False),   # smoothed scrub direction on the glass (tool up axis follows it)
     ("StrokeTurnMin", "float", "1.0", True), ("StrokeTurnSpeed", "float", "8.0", True),
     ("BrushSpin", "float", "720.0", True),       # rotary brush disc, deg/s while scrubbing (a slow idle turn otherwise)
+    # avatar (UpdateAvatar, every machine): clip index into CLIPS / look index playing now (-1 = none yet)
+    ("S_ClipId", "int", "-1", False), ("S_LookIdx", "int", "-1", False),
+    ("S_PrevRepTool", "FVector", "", False), ("S_ToolSpeed", "float", "0.0", False),
+    ("AvatarWalkMin", "float", "30.0", True), ("AvatarScrubMin", "float", "20.0", True),
 ]:
     var(bp, n, t, d, editable=e)
 print("vars", compile_bp(bp)[0])
@@ -120,6 +130,16 @@ for k, v in {"default_land_movement_mode": unreal.MovementMode.MOVE_FLYING, "bra
              "server_accept_client_authoritative_position": True,
              "ignore_client_movement_error_checks_and_correction": True}.items():
     cmc.set_editor_property(k, v)
+# avatar mesh: other players only (the owner looks through the camera), one clip at a time (UpdateAvatar picks it)
+_mesh = cdo.get_editor_property("mesh")
+_mesh.set_editor_property("skeletal_mesh_asset", unreal.load_asset(f"{CHAR}/SK_Cleaner_0"))
+_mesh.set_editor_property("owner_no_see", True)
+_mesh.set_editor_property("animation_mode", unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+_mesh.set_editor_property("relative_location", unreal.Vector(0, 0, -88))
+_mesh.set_editor_property("relative_rotation", unreal.Rotator(0, 0, -90))   # (roll, pitch, yaw): asset faces +Y -> actor +X
+_mesh.set_editor_property("visibility_based_anim_tick_option",
+                          unreal.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
+_mesh.set_collision_profile_name("NoCollision")
 
 def vec_get(g):
     return R(g.call("Actor", "K2_GetActorLocation"))
@@ -481,6 +501,12 @@ for _i, (_c, _m, _nom) in enumerate(TOOL_MESHES):
                           bNewVisibility=R(g.call(KML, "EqualEqual_IntInt", A=clamped, B=_i))))
     meshset.append(g.call("SceneComponent", "SetRelativeScale3D", target=R(g.get(_c), _c),
                           NewScale3D=R(g.call(KML, "MakeVector", X=_k, Y=_k, Z=_k))))
+    # other players hold the tool in the avatar's palm: shift the mesh so its Grip (DT_Tools, scaled) is at the holder
+    meshset.append(g.call("SceneComponent", "K2_SetRelativeLocation", target=R(g.get(_c), _c), bSweep="false", bTeleport="true",
+                          NewLocation=R(g.call(KML, "SelectVector", B=R(g.call(KML, "MakeVector", X=0.0, Y=0.0, Z=0.0)),
+                                               A=R(g.call(KML, "Multiply_VectorFloat", A=(ti, "Grip"),
+                                                          B=R(g.call(KML, "Multiply_DoubleDouble", A=_k, B=-1.0)))),
+                                               bPickA=R(g.call(KML, "Not_PreBool", A=R(g.call("Pawn", "IsLocallyControlled"))))))))
 chain = [cr, (ok, "execute")]
 after_ok = [ti, sR, sP, sT, sSR, sSH] + meshset
 for row, lvlv, stat in [("Trolley", "TrolleyLvl", "TrolleySpeed"), ("Winch", "WinchLvl", "WinchSpeed"), ("Push", "PushLvl", "PushOut")]:
@@ -596,6 +622,79 @@ g.exec_((newn, "then"), seen, shown)
 g.flush()
 compile_bp(bp)
 
+# ------------------------------------------------------------------ UpdateAvatar(DeltaTime): every machine, every frame
+# Look = SK_Cleaner_<hook number % 8> (the hook colour and number match the body). Clip: on the gondola / street
+# Idle_H, or a Walk_*_H by the velocity's direction relative to the body; on the rope Sit_Rope, or Sit_Scrub while the
+# replicated tool position (RepToolLoc) moves faster than AvatarScrubMin. Only a changed clip restarts the player.
+func(bp, "UpdateAvatar", inputs=[("DeltaTime", "float")])
+entry, _ = entry_result(bp, "UpdateAvatar")
+g = G(bp, "UpdateAvatar")
+meshc = lambda: R(g.get("Mesh"), "Mesh")
+dtp = (entry, "DeltaTime")
+
+
+def chain_switch(g, index, n, action):
+    """Branches 'index == 0..n-1' in a row, each running action(i) (a node ref). Returns (first branch, actions)."""
+    firsts, acts = [], []
+    for i in range(n):
+        b = g.branch(R(g.call(KML, "EqualEqual_IntInt", A=index(), B=i)))
+        a = action(i)
+        g.exec_((b, "then"), a)
+        if firsts:
+            g.exec_((firsts[-1], "else"), (b, "execute"))
+        firsts.append(b)
+        acts.append(a)
+    return firsts[0], acts
+
+
+acast = g.node("cast", {"target_class": "BP_RopeAnchor"}, {"Object": R(g.get("Anchor"), "Anchor")}, "cast")
+hidx = g.node("member_get", {"member": "HookIndex", "class": "BP_RopeAnchor_C"}, {"self": (acast, "AsBP Rope Anchor")}, "mg")
+look = lambda: R(g.call(KML, "Percent_IntInt", A=(hidx, "HookIndex"), B=LOOKS))
+newlook = g.branch(R(g.call(KML, "NotEqual_IntInt", A=look(), B=R(g.get("S_LookIdx"), "S_LookIdx"))))
+sLook, sReset = g.set("S_LookIdx", look()), g.set("S_ClipId", -1)
+lsw, lacts = chain_switch(g, look, LOOKS, lambda i: g.call("SkeletalMeshComponent", "SetSkeletalMeshAsset", target=meshc(),
+                                                            NewMesh=f"{CHAR}/SK_Cleaner_{i}.SK_Cleaner_{i}"))
+# tool speed from the replicated tool position (5 Hz updates, smoothed)
+inst = g.call(KML, "Divide_DoubleDouble", B=R(g.call(KML, "FMax", A=dtp, B=0.001)),
+              A=R(g.call(KML, "VSize", A=R(g.call(KML, "Subtract_VectorVector", A=R(g.get("RepToolLoc"), "RepToolLoc"),
+                                                                 B=R(g.get("S_PrevRepTool"), "S_PrevRepTool"))))))
+sSpd = g.set("S_ToolSpeed", R(g.call(KML, "FInterpTo", Current=R(g.get("S_ToolSpeed"), "S_ToolSpeed"), Target=R(inst),
+                                      DeltaTime=dtp, InterpSpeed=4.0)))
+sPrev = g.set("S_PrevRepTool", R(g.get("RepToolLoc"), "RepToolLoc"))
+g.exec_((entry, "then"), (acast, "execute"))
+g.exec_((acast, "then"), (newlook, "execute"))
+g.exec_((newlook, "then"), sLook, sReset, (lsw, "execute"))
+for a in lacts:
+    g.exec_(a, sSpd)
+g.exec_((newlook, "else"), sSpd)
+g.exec_((acast, "CastFailed"), sSpd)
+# clip id
+walking = lambda: R(g.call(KML, "BooleanOR", A=R(g.get("bOnGondola"), "bOnGondola"), B=R(g.get("bOnFoot"), "bOnFoot")))
+vel = lambda: R(g.call("Actor", "GetVelocity"))
+fx = lambda: R(g.call(KML, "Dot_VectorVector", A=vel(), B=R(g.call("Actor", "GetActorForwardVector"))))
+ry = lambda: R(g.call(KML, "Dot_VectorVector", A=vel(), B=R(g.call("Actor", "GetActorRightVector"))))
+along = R(g.call(KML, "GreaterEqual_DoubleDouble", A=R(g.call(KML, "Abs", A=fx())), B=R(g.call(KML, "Abs", A=ry()))))
+dir_id = g.call(KML, "SelectInt", bPickA=along,
+                A=R(g.call(KML, "SelectInt", A=1, B=2, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=fx(), B=0.0)))),
+                B=R(g.call(KML, "SelectInt", A=4, B=3, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=ry(), B=0.0)))))
+moving = R(g.call(KML, "Greater_DoubleDouble", A=R(g.call(KML, "VSize", A=vel())), B=R(g.get("AvatarWalkMin"), "AvatarWalkMin")))
+walk_id = g.call(KML, "SelectInt", A=R(dir_id), B=0, bPickA=moving)
+rope_id = g.call(KML, "SelectInt", A=6, B=5, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=R(g.get("S_ToolSpeed"), "S_ToolSpeed"),
+                                                                   B=R(g.get("AvatarScrubMin"), "AvatarScrubMin"))))
+new_id = lambda: R(g.call(KML, "SelectInt", A=R(walk_id), B=R(rope_id), bPickA=walking()))
+changed = g.branch(R(g.call(KML, "NotEqual_IntInt", A=new_id(), B=R(g.get("S_ClipId"), "S_ClipId"))))
+sClip = g.set("S_ClipId", new_id())
+_v = lambda s: R(g.call(KML, "MakeVector", **dict(zip("XYZ", (float(p.split("=")[1]) for p in s.strip("()").split(","))))))
+sLoc = g.call("SceneComponent", "K2_SetRelativeLocation", target=meshc(), bSweep="false", bTeleport="true",
+              NewLocation=R(g.call(KML, "SelectVector", A=_v(MESH_WALK), B=_v(MESH_SIT), bPickA=walking())))
+csw, _ = chain_switch(g, lambda: R(g.get("S_ClipId"), "S_ClipId"), len(CLIPS),
+                      lambda i: g.call("SkeletalMeshComponent", "PlayAnimation", target=meshc(), bLooping="true",
+                                       NewAnimToPlay=f"{CHAR}/A_Cleaner_{CLIPS[i]}.A_Cleaner_{CLIPS[i]}"))
+g.exec_(sSpd, sPrev, (changed, "execute"))
+g.exec_((changed, "then"), sClip, sLoc, (csw, "execute"))
+g.flush()
+compile_bp(bp)
+
 # ------------------------------------------------------------------ EventGraph
 clear_graph(bp, "EventGraph")
 eg = "EventGraph"
@@ -642,7 +741,15 @@ g.exec_((local, "then"), (pcast, "execute"))
 rtmr = g.call(KSL, "K2_SetTimerDelegate", Time=0.5, bLooping="true")
 rrem = g.node("custom_event", {"name": "RefreshRemote"}, {}, "ce")
 g.link((rrem, "OutputDelegate"), (rtmr, "Delegate"))
-g.exec_((local, "else"), rtmr)
+# other players: the tool rides in the avatar's right hand (palm frame); ApplyLoadout puts each tool's Grip in the palm
+hatt = g.call("SceneComponent", "K2_AttachToComponent", target=R(g.get("Tool"), "Tool"), Parent=R(g.get("Mesh"), "Mesh"),
+              SocketName="RightHand", LocationRule="SnapToTarget", RotationRule="SnapToTarget", ScaleRule="KeepRelative",
+              bWeldSimulatedBodies="false")
+_hv = dict(zip("XYZ", (float(p.split("=")[1]) for p in HAND_LOC.strip("()").split(","))))
+_hr = dict(zip(("Pitch", "Yaw", "Roll"), (float(p.split("=")[1]) for p in HAND_ROT.strip("()").split(","))))
+hrel = g.call("SceneComponent", "K2_SetRelativeLocationAndRotation", target=R(g.get("Tool"), "Tool"), bSweep="false", bTeleport="true",
+              NewLocation=R(g.call(KML, "MakeVector", **_hv)), NewRotation=R(g.call(KML, "MakeRotator", **_hr)))
+g.exec_((local, "else"), hatt, hrel, rtmr)
 g.exec_(rrem, g.key("FUNC BP_CleanerCharacter_C::ApplyLoadout"))   # tool size from this player's PlayerState
 g.exec_((pcast, "then"), addctx, (cw, "execute"))
 g.exec_((cw, "then"), sHud, view, tmr)
@@ -681,24 +788,21 @@ pplace = g.call("Actor", "K2_SetActorLocationAndRotation", target=R(g.get("Ancho
                NewRotation=R(g.call(KML, "MakeRotFromX", X=(pfr, "Inward"))), bSweep="false", bTeleport="true")   # trolley faces the facade
 pdist = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
 pcable = g.node("member_set", {"member": "CableLength", "class": "CableComponent"}, {"self": R(g.get("Rope"), "Rope"), "CableLength": R(pdist)}, "ms")
-g.exec_((tick, "then"), (ltick, "execute"))
+uav = g.key("FUNC BP_CleanerCharacter_C::UpdateAvatar", DeltaTime=(tick, "DeltaSeconds"))
+g.exec_((tick, "then"), uav, (ltick, "execute"))
 gb = g.branch(R(g.call(KML, "BooleanOR", A=R(g.get("bOnGondola"), "bOnGondola"), B=R(g.get("bOnFoot"), "bOnFoot"))))
 wm = g.key("FUNC BP_CleanerCharacter_C::WalkMove", DeltaTime=(tick, "DeltaSeconds"))
 g.exec_((ltick, "then"), (gb, "execute"))
 g.exec_((gb, "then"), wm, ut, setrot)
 g.exec_((gb, "else"), urail, ur, ut)
-toolc = lambda: R(g.get("Tool"), "Tool")
-vt = g.call("SceneComponent", "K2_SetWorldLocation", target=toolc(), bSweep="false", bTeleport="true",
-            NewLocation=R(g.call(KML, "VInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())),
-                                 Target=R(g.get("RepToolLoc"), "RepToolLoc"), DeltaTime=(tick, "DeltaSeconds"), InterpSpeed=12.0)))
+# (other players' tools sit in their avatar's hand now, attached at BeginPlay; RepToolLoc still drives UpdateAvatar)
 headc = lambda: R(g.get("Head"), "Head")
 sHR = g.set("S_HeadRot", R(g.call(KML, "RInterpTo", Current=R(g.get("S_HeadRot"), "S_HeadRot"),
                                   Target=R(g.get("RepLook"), "RepLook"), DeltaTime=(tick, "DeltaSeconds"), InterpSpeed=12.0)))
 vh0 = g.call("SceneComponent", "K2_SetRelativeRotation", target=headc(), bSweep="false", bTeleport="false",
              NewRotation=(sHR, "Output_Get"))
 g.exec_((ltick, "else"), pens, (pvalid, "execute"))
-g.exec_((pvalid, "then"), sDisp, pplace, pcable, vt, sHR, vh0)
-g.exec_((pvalid, "else"), vt)
+g.exec_((pvalid, "then"), sDisp, pplace, pcable, sHR, vh0)
 
 # Input: move (WASD)
 iam = g.input_action(f"{IN}/IA_Move.IA_Move")
