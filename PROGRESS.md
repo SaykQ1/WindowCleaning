@@ -11,9 +11,19 @@
   Play rate is the mesh's GlobalAnimRateScale.
 - On the rope the body moved back so the soles meet the glass (`MESH_SIT` X -40, chair + rope (-45,0,30); before,
   the feet were ~30 cm inside the glass).
-- Known / to judge in PIE: on the gondola the body keeps the actor's facing while the camera turns freely (legs can
-  point sideways to the view); far crosshair spots on the glass stretch the arm to its limit; camera numbers may
-  need a nudge if the neck/shoulders clip.
+- Developer test feedback, fixed (2026-11-08, compiles; to re-test):
+  1. Body now turns with the look on the gondola / street (mesh yaw = -90 + look yaw, camera position turns too;
+     walk clip directions are relative to the body). On the rope the seated body still faces the glass.
+  2. Mesh tearing with the hand near the body: the IK target is kept `AvatarHandMin` 30 cm from the shoulder and
+     `AvatarHandFwd` 15 cm in front of the body (DA_Tuning).
+  3. Sponge held "like a cup": new DT_Tools `GripRot` column (tool rotation in the palm frame); the sponge has the
+     palm flat on its back (Yaw -90, Roll 90), squeegees / brush stay in line with the forearm.
+  4. Client sliding on ice: WalkMove puts the character back to Walking whenever it finds Flying (the default land
+     mode, re-applied on a client restart, has no gravity and no braking).
+  5. Look direction now shows on other players: ABP_Cleaner `HeadDelta` turns the Head bone (pitch, plus yaw while
+     seated; `AvatarHeadPitchMax` / `AvatarHeadYawMax`), bodies turn with RepLook, and ServerPose also sends the tool
+     rotation (`RepToolRot`): other players' tools follow RepToolLoc/Rot and their hand IK holds them (no more
+     attaching the tool to the hand).
 
 ## 2026-11-07 — C4: cleaner characters (ithappy City Characters) — BUILT (compiles; developer to test with 2+ players)
 - Source: the ithappy City Characters pack from the Tidy Pills repo (developer's call: same team licence), sparse clone at

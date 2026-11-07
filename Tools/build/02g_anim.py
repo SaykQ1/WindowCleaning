@@ -27,7 +27,8 @@ if not EAL.does_asset_exist(PATH):
     unreal.AssetToolsHelpers.get_asset_tools().create_asset(NAME, CHAR, unreal.AnimBlueprint, f)
     print("created", PATH)
 
-for n, t, d in [("ClipId", "int", "0"), ("IKAlpha", "float", "0.0"), ("HandLoc", "FVector", ""), ("HandRot", "FRotator", "")]:
+for n, t, d in [("ClipId", "int", "0"), ("IKAlpha", "float", "0.0"), ("HandLoc", "FVector", ""), ("HandRot", "FRotator", ""),
+                ("HeadDelta", "FRotator", "")]:
     var(PATH, n, t, d)
 print("vars", compile_bp(PATH)[0])
 
@@ -108,8 +109,22 @@ assert AG.connect_anim_nodes(PATH, G_, ik, "Pose", mb, "ComponentPose"), "mb in"
 assert BS.connect_nodes(PATH, G_, getter("HandRot", -350, 250), "HandRot", mb, "Rotation"), "HandRot"
 assert BS.connect_nodes(PATH, G_, getter("IKAlpha", -350, 400), "IKAlpha", mb, "Alpha"), "IKAlpha mb"
 
-c2l = BS.create_node_by_key(PATH, G_, C2L, 200, 0)
-assert AG.connect_anim_nodes(PATH, G_, mb, "Pose", c2l, "ComponentPose"), "c2l"
+# where the player looks: HeadDelta (world-space rotation, built by the character from its replicated look) added to
+# the Head bone, so everyone can see who looks where
+hb = AG.add_modify_bone_node(PATH, G_, "Head", 150, 0)
+ho = node_obj("AnimGraphNode_ModifyBone")
+hn = ho.get_editor_property("node")
+hn.set_editor_property("rotation_mode", unreal.BoneModificationMode.BMM_ADDITIVE)
+hn.set_editor_property("rotation_space", unreal.BoneControlSpace.BCS_WORLD_SPACE)
+hn.set_editor_property("translation_mode", unreal.BoneModificationMode.BMM_IGNORE)
+hn.set_editor_property("scale_mode", unreal.BoneModificationMode.BMM_IGNORE)
+ho.set_editor_property("node", hn)
+BS.refresh_node(PATH, G_, hb)
+assert AG.connect_anim_nodes(PATH, G_, mb, "Pose", hb, "ComponentPose"), "head in"
+assert BS.connect_nodes(PATH, G_, getter("HeadDelta", -50, 250), "HeadDelta", hb, "Rotation"), "HeadDelta"
+
+c2l = BS.create_node_by_key(PATH, G_, C2L, 450, 0)
+assert AG.connect_anim_nodes(PATH, G_, hb, "Pose", c2l, "ComponentPose"), "c2l"
 assert AG.connect_to_output_pose(PATH, G_, c2l, "Pose"), "output"
 ok, errs, warns = compile_bp(PATH)
 print("anim compiled", ok, errs, [w for w in warns][:5])

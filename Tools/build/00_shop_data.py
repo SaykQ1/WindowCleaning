@@ -11,7 +11,8 @@ if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor
 STRUCTS = {
     "FToolRow": [("DisplayName", "FString", ""), ("Price", "float", "0.0"), ("Radius", "float", "12.0"), ("Power", "float", "0.6"),
                  ("Thickness", "float", "0.0"),    # >0: squeegee blade, Radius = half blade length
-                 ("Grip", "FVector", "(X=0,Y=0,Z=0)")],   # hand position on the tool mesh (cm, nominal size)
+                 ("Grip", "FVector", "(X=0,Y=0,Z=0)"),    # hand position on the tool mesh (cm, nominal size)
+                 ("GripRot", "FRotator", "(Pitch=0,Yaw=0,Roll=0)")],   # tool rotation in the palm frame (see below)
     "FUpgradeRow": [("DisplayName", "FString", ""), ("bTeamWide", "bool", "false"),
                      ("Price1", "float", "0.0"), ("Price2", "float", "0.0"), ("Price3", "float", "0.0"),
                      ("Mult1", "float", "1.25"), ("Mult2", "float", "1.5"), ("Mult3", "float", "1.75")],
@@ -74,6 +75,24 @@ if all("X=0.0" in g and "Y=0.0" in g and "Z=0.0" in g
     assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(rows))
     EAL.save_asset(f"{D}/DT_Tools", False)
     print("migrated DT_Tools Grip")
+# one-time migration: GripRot = the tool's rotation in the palm frame (palm frame: +X along the fingers / forearm,
+# +Z pinky -> index = up in a thumb-up fist, so the palm faces -Y). Squeegees and the brush are held in line with
+# the forearm (identity). The sponge has the palm flat on its back: scrub face (+X) along the palm normal (-Y),
+# its glove fingers (+Z) along the hand's +X.
+_sponge = unreal.MathLibrary.make_rot_from_xz(unreal.Vector(0, -1, 0), unreal.Vector(1, 0, 0))
+GRIPROT = {"Sponge": (_sponge.pitch, _sponge.yaw, _sponge.roll)}
+_rcol = next(c for c in unreal.DataTableFunctionLibrary.get_data_table_column_names(dt_tools) if str(c).startswith("GripRot"))
+if all(all(f"{k}=0.0" in r for k in ("Pitch", "Yaw", "Roll"))
+       for r in unreal.DataTableFunctionLibrary.get_data_table_column_as_string(dt_tools, _rcol)):
+    rows = json.loads(dt_tools.export_to_json_string() if hasattr(dt_tools, "export_to_json_string")
+                      else unreal.DataTableFunctionLibrary.export_data_table_to_json_string(dt_tools))
+    for r in rows:
+        rk = next(k for k in r if k.startswith("GripRot"))
+        p, y, rl = GRIPROT.get(r["Name"], (0.0, 0.0, 0.0))
+        r[rk] = {"Pitch": p, "Yaw": y, "Roll": rl}
+    assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(rows))
+    EAL.save_asset(f"{D}/DT_Tools", False)
+    print("migrated DT_Tools GripRot")
 dt_up = table("DT_Upgrades", "FUpgradeRow",
               [{"Name": k, "DisplayName": n, "bTeamWide": t, "Price1": a, "Price2": b, "Price3": c, "Mult1": 1.25, "Mult2": 1.5, "Mult3": 1.75}
                for k, n, t, a, b, c in UPGRADES])
