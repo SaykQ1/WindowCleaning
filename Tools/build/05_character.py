@@ -45,7 +45,11 @@ BS.set_collision_settings(bp, "Head", "NoCollision", "", "NoCollision", {})
 CHAR = "/Game/WindowCleaning/Characters/Cleaner"
 LOOKS = 8                                   # SK_Cleaner_0..7, picked by the player's hook number
 # clip ids used by UpdateAvatar (gondola / street: stand + 4 walk directions, all with the tool held; rope: sit, scrub)
-CLIPS = ["Idle_H", "Walk_F_H", "Walk_B_H", "Walk_L_H", "Walk_R_H", "Sit_Rope", "Sit_Scrub"]
+CLIPS = ["Idle_H", "Walk_F_H", "Walk_B_H", "Walk_L_H", "Walk_R_H", "Sit_Rope", "Sit_Scrub",
+         "Run_F_H", "Run_B_H", "Run_L_H", "Run_R_H"]
+RUN0 = CLIPS.index("Run_F_H")               # run ids = walk ids (1..4) + RUN0 - 1, same F/B/L/R order
+import json as _json
+SPEED = {k: v.get("speed") for k, v in _json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/character/out/looks.json"))["clips"].items()}
 MESH_WALK = "(X=0,Y=0,Z=-88)"               # feet on the capsule bottom (half height 88)
 MESH_SIT = "(X=-5,Y=0,Z=-105)"              # hips over the bosun chair seat (seat top 58 below the chair at Z 30)
 # Tool holder in the avatar's RightHand for other players: palm centre, +X along the fingers (RightHand ->
@@ -120,6 +124,8 @@ for n, t, d, e in [
     ("S_ClipId", "int", "-1", False), ("S_LookIdx", "int", "-1", False),
     ("S_PrevRepTool", "FVector", "", False), ("S_ToolSpeed", "float", "0.0", False),
     ("AvatarWalkMin", "float", "30.0", True), ("AvatarScrubMin", "float", "20.0", True),
+    ("AvatarRunMin", "float", "215.0", True),
+    ("S_PrevLoc", "FVector", "", False), ("S_AvVel", "FVector", "", False),
 ]:
     var(bp, n, t, d, editable=e)
 print("vars", compile_bp(bp)[0])
@@ -676,15 +682,27 @@ g.exec_((newlook, "else"), sSpd)
 g.exec_((acast, "CastFailed"), sSpd)
 # clip id
 walking = lambda: R(g.call(KML, "BooleanOR", A=R(g.get("bOnGondola"), "bOnGondola"), B=R(g.get("bOnFoot"), "bOnFoot")))
-vel = lambda: R(g.call("Actor", "GetVelocity"))
+# horizontal velocity from the position change (GetVelocity is 0 on the server for a client-authoritative pawn, and
+# the gondola's lift must not read as walking); clamped against teleports, smoothed against 5 Hz / jittery updates
+loc = lambda: R(g.call("Actor", "K2_GetActorLocation"))
+step_v = g.call(KML, "Multiply_VectorVector", B=R(g.call(KML, "MakeVector", X=1.0, Y=1.0, Z=0.0)),
+                A=R(g.call(KML, "Divide_VectorFloat", B=R(g.call(KML, "FMax", A=dtp, B=0.001)),
+                           A=R(g.call(KML, "Subtract_VectorVector", A=loc(), B=R(g.get("S_PrevLoc"), "S_PrevLoc"))))))
+sVel = g.set("S_AvVel", R(g.call(KML, "VInterpTo", Current=R(g.get("S_AvVel"), "S_AvVel"), DeltaTime=dtp, InterpSpeed=12.0,
+                                  Target=R(g.call(KML, "ClampVectorSize", A=R(step_v), Min=0.0, Max=1500.0)))))
+sPL = g.set("S_PrevLoc", loc())
+vel = lambda: R(g.get("S_AvVel"), "S_AvVel")
+hspd = lambda: R(g.call(KML, "VSize", A=vel()))
+is_run = lambda: R(g.call(KML, "Greater_DoubleDouble", A=hspd(), B=R(g.get("AvatarRunMin"), "AvatarRunMin")))
 fx = lambda: R(g.call(KML, "Dot_VectorVector", A=vel(), B=R(g.call("Actor", "GetActorForwardVector"))))
 ry = lambda: R(g.call(KML, "Dot_VectorVector", A=vel(), B=R(g.call("Actor", "GetActorRightVector"))))
 along = R(g.call(KML, "GreaterEqual_DoubleDouble", A=R(g.call(KML, "Abs", A=fx())), B=R(g.call(KML, "Abs", A=ry()))))
 dir_id = g.call(KML, "SelectInt", bPickA=along,
                 A=R(g.call(KML, "SelectInt", A=1, B=2, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=fx(), B=0.0)))),
                 B=R(g.call(KML, "SelectInt", A=4, B=3, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=ry(), B=0.0)))))
-moving = R(g.call(KML, "Greater_DoubleDouble", A=R(g.call(KML, "VSize", A=vel())), B=R(g.get("AvatarWalkMin"), "AvatarWalkMin")))
-walk_id = g.call(KML, "SelectInt", A=R(dir_id), B=0, bPickA=moving)
+moving = lambda: R(g.call(KML, "Greater_DoubleDouble", A=hspd(), B=R(g.get("AvatarWalkMin"), "AvatarWalkMin")))
+move_id = g.call(KML, "SelectInt", A=R(g.call(KML, "Add_IntInt", A=R(dir_id), B=RUN0 - 1)), B=R(dir_id), bPickA=is_run())
+walk_id = g.call(KML, "SelectInt", A=R(move_id), B=0, bPickA=moving())
 rope_id = g.call(KML, "SelectInt", A=6, B=5, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=R(g.get("S_ToolSpeed"), "S_ToolSpeed"),
                                                                    B=R(g.get("AvatarScrubMin"), "AvatarScrubMin"))))
 new_id = lambda: R(g.call(KML, "SelectInt", A=R(walk_id), B=R(rope_id), bPickA=walking()))
@@ -693,11 +711,20 @@ sClip = g.set("S_ClipId", new_id())
 _v = lambda s: R(g.call(KML, "MakeVector", **dict(zip("XYZ", (float(p.split("=")[1]) for p in s.strip("()").split(","))))))
 sLoc = g.call("SceneComponent", "K2_SetRelativeLocation", target=meshc(), bSweep="false", bTeleport="true",
               NewLocation=R(g.call(KML, "SelectVector", A=_v(MESH_WALK), B=_v(MESH_SIT), bPickA=walking())))
-csw, _ = chain_switch(g, lambda: R(g.get("S_ClipId"), "S_ClipId"), len(CLIPS),
+csw, _clip_acts = chain_switch(g, lambda: R(g.get("S_ClipId"), "S_ClipId"), len(CLIPS),
                       lambda i: g.call("SkeletalMeshComponent", "PlayAnimation", target=meshc(), bLooping="true",
                                        NewAnimToPlay=f"{CHAR}/A_Cleaner_{CLIPS[i]}.A_Cleaner_{CLIPS[i]}"))
-g.exec_(sSpd, sPrev, (changed, "execute"))
+# play rate = real speed / the speed the clip was authored for (looks.json), so the feet stay planted
+base = g.call(KML, "SelectFloat", bPickA=is_run(), A=SPEED["Run_F_H"],
+              B=R(g.call(KML, "SelectFloat", A=SPEED["Walk_F_H"], B=SPEED["Walk_L_H"], bPickA=along)))
+rate = g.call(KML, "SelectFloat", B=1.0, bPickA=R(g.call(KML, "BooleanAND", A=walking(), B=moving())),
+              A=R(g.call(KML, "FClamp", Value=R(g.call(KML, "Divide_DoubleDouble", A=hspd(), B=R(base))), Min=0.5, Max=2.0)))
+sRate = g.call("SkeletalMeshComponent", "SetPlayRate", target=meshc(), Rate=R(rate))
+g.exec_(sSpd, sPrev, sVel, sPL, (changed, "execute"))
 g.exec_((changed, "then"), sClip, sLoc, (csw, "execute"))
+g.exec_((changed, "else"), sRate)
+for a in _clip_acts:
+    g.exec_(a, sRate)
 g.flush()
 compile_bp(bp)
 

@@ -33,6 +33,7 @@ TUNING = {
         ("StrokeTurnSpeed", 8.0, "Tool|how fast the tool turns to the scrub direction"),
         ("ToolHover", 10.0, "Tool|sponge gap to glass while LMB is up"),
         ("AvatarWalkMin", 30.0, "Avatar|cm/s: other players' bodies switch from standing to a walk clip above this"),
+        ("AvatarRunMin", 215.0, "Avatar|cm/s: walk clips below, run clips above (play rate follows the real speed)"),
         ("AvatarScrubMin", 20.0, "Avatar|cm/s of tool motion: bodies on the rope play the scrub loop above this"),
         ("ToolRadius", 12.0, "Tool|sponge radius cm"),
         ("CleanPower", 0.6, "Tool|cleanliness per tool-diameter travelled"),

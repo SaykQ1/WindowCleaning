@@ -74,10 +74,12 @@ RECOLOUR = {
 
 PACK_CLIPS = {  # ours -> pack action
     "Idle": "Idle_Relaxed", "Idle_Look": "Idle_Look_Around", "Walk_F": "Walk_Forward", "Walk_B": "Walk_Backward",
-    "Walk_L": "Strafe_Left", "Walk_R": "Strafe_Right", "Run_F": "Run_Forward", "Jump_Start": "Jump_Start",
+    "Walk_L": "Strafe_Left", "Walk_R": "Strafe_Right", "Run_F": "Run_Forward", "Run_B": "Run_Backward",
+    "Run_L": "Run_Left", "Run_R": "Run_Right", "Jump_Start": "Jump_Start",
     "Jump_Loop": "Jump_Loop", "Jump_End": "Jump_End", "Fall": "Fall", "Climb": "Climb_Ladder",
 }
-HOLD_CLIPS = {"Idle_H": "Idle", "Walk_F_H": "Walk_F", "Walk_B_H": "Walk_B", "Walk_L_H": "Walk_L", "Walk_R_H": "Walk_R"}
+HOLD_CLIPS = {"Idle_H": "Idle", "Walk_F_H": "Walk_F", "Walk_B_H": "Walk_B", "Walk_L_H": "Walk_L", "Walk_R_H": "Walk_R",
+              "Run_F_H": "Run_F", "Run_B_H": "Run_B", "Run_L_H": "Run_L", "Run_R_H": "Run_R"}
 NO_LOOP = {"Jump_Start", "Jump_End"}
 
 
@@ -423,11 +425,16 @@ def build_clips():
         src.animation_data.action = sact
         src.animation_data.action_slot = sact.slots[0]
         f0, f1 = (int(round(x)) for x in sact.frame_range)
-        frames = []
+        frames, root = [], []
         for f in range(f0, f1 + 1):
             sc.frame_set(f)
             frames.append(({pb.name: pb.rotation_quaternion.copy() for pb in src.pose.bones},
                            src.pose.bones["Hips"].location * ratio))
+            root.append(src.matrix_world @ src.pose.bones["Root"].head)
+        # ground speed the clip was authored for (its root motion, removed below): the BP scales the play rate by
+        # the real speed / this, so the feet do not slide
+        # (the pack armature's world comes in at x100 next to the metre Hips height that `ratio` divides by)
+        speed = (root[-1] - root[0]).length * ratio / 100.0 / max((len(root) - 1) / FPS, 1e-3)
         for name, extra in [(ours, None)] + [(h, hold) for h, base in HOLD_CLIPS.items() if base == ours]:
             new_action(name)
             for i, (rots, hips) in enumerate(frames):
@@ -437,7 +444,7 @@ def build_clips():
                     rots.update(extra)
                 clear_pose(arm)
                 key_all(i, rots, hips)
-            clips[name] = {"frames": len(frames), "loop": name not in NO_LOOP}
+            clips[name] = {"frames": len(frames), "loop": name not in NO_LOOP, "speed": round(speed, 1)}
 
     # Sit_Rope: 2 s breathing loop (spine bob), Sit_Scrub: 1 s circle
     new_action("Sit_Rope")
