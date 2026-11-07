@@ -51,16 +51,22 @@ RUN0 = CLIPS.index("Run_F_H")               # run ids = walk ids (1..4) + RUN0 -
 import json as _json
 SPEED = {k: v.get("speed") for k, v in _json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/character/out/looks.json"))["clips"].items()}
 MESH_WALK = "(X=0,Y=0,Z=-88)"               # feet on the capsule bottom (half height 88)
-MESH_SIT = "(X=-5,Y=0,Z=-105)"              # hips over the bosun chair seat (seat top 58 below the chair at Z 30)
+# on the rope the capsule (radius 34) rests against the glass, and Sit_Rope's toes are 69 cm ahead of the hips:
+# hips at X -40 put the soles on the glass. Chair + rope hang 5 cm behind the hips (seat top 58 below them, Z 30).
+MESH_SIT = "(X=-40,Y=0,Z=-105)"
+CHAIR_LOC = "(X=-45,Y=0,Z=30)"
+# first-person eyes (A_Cleaner_* Head bone + 10 forward / 10 up, through the mesh offsets above)
+CAM_WALK = "(X=8,Y=0,Z=70)"
+CAM_SIT = "(X=-39,Y=0,Z=56)"
 # Tool holder in the avatar's RightHand for other players: palm centre, +X along the fingers (RightHand ->
 # RightHandMiddle1), +Z along the knuckles from pinky to index (thumb-up fist = up while carrying). Bone-relative,
 # measured with AnimPose on A_Cleaner_Idle_H. Each tool's DT_Tools Grip point is moved onto it.
 HAND_LOC, HAND_ROT = "(X=0.76,Y=-5.94,Z=0.30)", "(Pitch=2.86,Yaw=-82.71,Roll=-1.34)"
-BS.set_component_property(bp, "Rope", "RelativeLocation", "(X=-10,Y=0,Z=30)")   # = bosun chair hang point
+BS.set_component_property(bp, "Rope", "RelativeLocation", CHAIR_LOC)   # = bosun chair hang point
 # bosun chair (Tools/city/build_rig.py): hangs from the rope point, seat under the hips; shown only while on the rope
 comp("Chair", "StaticMeshComponent")
 assert BS.set_component_property(bp, "Chair", "StaticMesh", "/Game/WindowCleaning/Environment/City/SM_BosunChair.SM_BosunChair"), "chair mesh"
-BS.set_component_property(bp, "Chair", "RelativeLocation", "(X=-10,Y=0,Z=30)")
+BS.set_component_property(bp, "Chair", "RelativeLocation", CHAIR_LOC)
 BS.set_collision_settings(bp, "Chair", "NoCollision", "", "NoCollision", {})
 for k, v in {"CableWidth": "2.5", "NumSegments": "20", "SolverIterations": "4", "bAttachEnd": "true",
              "EndLocation": "(X=0,Y=0,Z=-40)", "CableLength": "800"}.items():
@@ -125,6 +131,7 @@ for n, t, d, e in [
     ("S_PrevRepTool", "FVector", "", False), ("S_ToolSpeed", "float", "0.0", False),
     ("AvatarWalkMin", "float", "30.0", True), ("AvatarScrubMin", "float", "20.0", True),
     ("AvatarRunMin", "float", "215.0", True),
+    ("S_Grip", "FVector", "", False), ("S_ToolK", "float", "1.0", False),   # equipped tool's grip point + mesh scale
     ("S_PrevLoc", "FVector", "", False), ("S_AvVel", "FVector", "", False),
 ]:
     var(bp, n, t, d, editable=e)
@@ -142,11 +149,13 @@ for k, v in {"default_land_movement_mode": unreal.MovementMode.MOVE_FLYING, "bra
              "server_accept_client_authoritative_position": True,
              "ignore_client_movement_error_checks_and_correction": True}.items():
     cmc.set_editor_property(k, v)
-# avatar mesh: other players only (the owner looks through the camera), one clip at a time (UpdateAvatar picks it)
+# avatar mesh: seen by everyone, the owner included (first-person body; UpdateAvatar hides the owner's own head),
+# driven by ABP_Cleaner (02g_anim): clip blend + right-hand IK onto the tool
 _mesh = cdo.get_editor_property("mesh")
 _mesh.set_editor_property("skeletal_mesh_asset", unreal.load_asset(f"{CHAR}/SK_Cleaner_0"))
-_mesh.set_editor_property("owner_no_see", True)
-_mesh.set_editor_property("animation_mode", unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+_mesh.set_editor_property("owner_no_see", False)
+_mesh.set_editor_property("animation_mode", unreal.AnimationMode.ANIMATION_BLUEPRINT)
+_mesh.set_editor_property("anim_class", unreal.load_class(None, f"{CHAR}/ABP_Cleaner.ABP_Cleaner_C"))
 _mesh.set_editor_property("relative_location", unreal.Vector(0, 0, -88))
 _mesh.set_editor_property("relative_rotation", unreal.Rotator(0, 0, -90))   # (roll, pitch, yaw): asset faces +Y -> actor +X
 _mesh.set_editor_property("visibility_based_anim_tick_option",
@@ -519,8 +528,14 @@ for _i, (_c, _m, _nom) in enumerate(TOOL_MESHES):
                                                A=R(g.call(KML, "Multiply_VectorFloat", A=(ti, "Grip"),
                                                           B=R(g.call(KML, "Multiply_DoubleDouble", A=_k, B=-1.0)))),
                                                bPickA=R(g.call(KML, "Not_PreBool", A=R(g.call("Pawn", "IsLocallyControlled"))))))))
+# equipped tool's grip point and mesh scale, for the owner's hand IK (UpdateAvatar)
+_nomsel = TOOL_MESHES[-1][2]
+for _i in range(len(TOOL_MESHES) - 2, -1, -1):
+    _nomsel = R(g.call(KML, "SelectFloat", A=TOOL_MESHES[_i][2], B=_nomsel, bPickA=R(g.call(KML, "EqualEqual_IntInt", A=clamped, B=_i))))
+sGrip = g.set("S_Grip", (ti, "Grip"))
+sK = g.set("S_ToolK", R(g.call(KML, "Divide_DoubleDouble", A=(ti, "Radius"), B=_nomsel)))
 chain = [cr, (ok, "execute")]
-after_ok = [ti, sR, sP, sT, sSR, sSH] + meshset
+after_ok = [ti, sR, sP, sT, sSR, sSH, sGrip, sK] + meshset
 for row, lvlv, stat in [("Trolley", "TrolleyLvl", "TrolleySpeed"), ("Winch", "WinchLvl", "WinchSpeed"), ("Push", "PushLvl", "PushOut")]:
     ui = g.call(LIB, "UpgradeInfo", RowName=row, Level=psg(g, lvlv))
     st = g.set(stat, R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Base_" + stat), "Base_" + stat), B=(ui, "Mult"))))
@@ -705,26 +720,47 @@ move_id = g.call(KML, "SelectInt", A=R(g.call(KML, "Add_IntInt", A=R(dir_id), B=
 walk_id = g.call(KML, "SelectInt", A=R(move_id), B=0, bPickA=moving())
 rope_id = g.call(KML, "SelectInt", A=6, B=5, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=R(g.get("S_ToolSpeed"), "S_ToolSpeed"),
                                                                    B=R(g.get("AvatarScrubMin"), "AvatarScrubMin"))))
-new_id = lambda: R(g.call(KML, "SelectInt", A=R(walk_id), B=R(rope_id), bPickA=walking()))
-changed = g.branch(R(g.call(KML, "NotEqual_IntInt", A=new_id(), B=R(g.get("S_ClipId"), "S_ClipId"))))
-sClip = g.set("S_ClipId", new_id())
+sClip = g.set("S_ClipId", R(g.call(KML, "SelectInt", A=R(walk_id), B=R(rope_id), bPickA=walking())))
 _v = lambda s: R(g.call(KML, "MakeVector", **dict(zip("XYZ", (float(p.split("=")[1]) for p in s.strip("()").split(","))))))
 sLoc = g.call("SceneComponent", "K2_SetRelativeLocation", target=meshc(), bSweep="false", bTeleport="true",
               NewLocation=R(g.call(KML, "SelectVector", A=_v(MESH_WALK), B=_v(MESH_SIT), bPickA=walking())))
-csw, _clip_acts = chain_switch(g, lambda: R(g.get("S_ClipId"), "S_ClipId"), len(CLIPS),
-                      lambda i: g.call("SkeletalMeshComponent", "PlayAnimation", target=meshc(), bLooping="true",
-                                       NewAnimToPlay=f"{CHAR}/A_Cleaner_{CLIPS[i]}.A_Cleaner_{CLIPS[i]}"))
-# play rate = real speed / the speed the clip was authored for (looks.json), so the feet stay planted
+# ABP_Cleaner (02g_anim) blends to the clip; the play rate is the mesh's GlobalAnimRateScale:
+# real speed / the speed the clip was authored for (looks.json), so the feet stay planted
+abp = g.node("cast", {"target_class": "ABP_Cleaner"}, {"Object": R(g.call("SkeletalMeshComponent", "GetAnimInstance", target=meshc()))}, "cast")
+aio = lambda: (abp, "AsABP Cleaner")
+aClip = g.node("member_set", {"member": "ClipId", "class": "ABP_Cleaner_C"}, {"self": aio(), "ClipId": R(g.get("S_ClipId"), "S_ClipId")}, "ms")
 base = g.call(KML, "SelectFloat", bPickA=is_run(), A=SPEED["Run_F_H"],
               B=R(g.call(KML, "SelectFloat", A=SPEED["Walk_F_H"], B=SPEED["Walk_L_H"], bPickA=along)))
 rate = g.call(KML, "SelectFloat", B=1.0, bPickA=R(g.call(KML, "BooleanAND", A=walking(), B=moving())),
               A=R(g.call(KML, "FClamp", Value=R(g.call(KML, "Divide_DoubleDouble", A=hspd(), B=R(base))), Min=0.5, Max=2.0)))
-sRate = g.call("SkeletalMeshComponent", "SetPlayRate", target=meshc(), Rate=R(rate))
-g.exec_(sSpd, sPrev, sVel, sPL, (changed, "execute"))
-g.exec_((changed, "then"), sClip, sLoc, (csw, "execute"))
-g.exec_((changed, "else"), sRate)
-for a in _clip_acts:
-    g.exec_(a, sRate)
+sRate = g.node("member_set", {"member": "GlobalAnimRateScale", "class": "SkeletalMeshComponent"}, {"self": meshc(), "GlobalAnimRateScale": R(rate)}, "ms")
+# first person body (owner): own head hidden, camera at the eyes, right hand IK'd onto the tool's grip
+local = g.branch(R(g.call("Pawn", "IsLocallyControlled")))
+needhide = g.branch(R(g.call(KML, "Not_PreBool", A=R(g.call("SkinnedMeshComponent", "IsBoneHiddenByName", target=meshc(), BoneName="Head")))))
+hide = g.call("SkinnedMeshComponent", "HideBoneByName", target=meshc(), BoneName="Head", PhysBodyOption="PBO_None")
+camloc = g.call("SceneComponent", "K2_SetRelativeLocation", target=R(g.get("Camera"), "Camera"), bSweep="false", bTeleport="true",
+                NewLocation=R(g.call(KML, "SelectVector", A=_v(CAM_WALK), B=_v(CAM_SIT), bPickA=walking())))
+toolT = g.call("SceneComponent", "K2_GetComponentToWorld", target=R(g.get("Tool"), "Tool"))
+grip_w = g.call(KML, "TransformLocation", T=R(toolT), Location=R(g.call(KML, "Multiply_VectorFloat",
+                A=R(g.get("S_Grip"), "S_Grip"), B=R(g.get("S_ToolK"), "S_ToolK"))))
+palm = g.call(KML, "MakeTransform", Location=R(grip_w), Rotation=R(g.call(KML, "BreakTransform", InTransform=R(toolT)), "Rotation"),
+              Scale=R(g.call(KML, "MakeVector", X=1.0, Y=1.0, Z=1.0)))
+_hv = dict(zip("XYZ", (float(p.split("=")[1]) for p in HAND_LOC.strip("()").split(","))))
+_hr = dict(zip(("Pitch", "Yaw", "Roll"), (float(p.split("=")[1]) for p in HAND_ROT.strip("()").split(","))))
+hand_in_palm = g.call(KML, "InvertTransform", T=R(g.call(KML, "MakeTransform", Location=R(g.call(KML, "MakeVector", **_hv)),
+                      Rotation=R(g.call(KML, "MakeRotator", **_hr)), Scale=R(g.call(KML, "MakeVector", X=1.0, Y=1.0, Z=1.0)))))
+hand_w = g.call(KML, "BreakTransform", InTransform=R(g.call(KML, "ComposeTransforms", A=R(hand_in_palm), B=R(palm))))
+aLoc = g.node("member_set", {"member": "HandLoc", "class": "ABP_Cleaner_C"}, {"self": aio(), "HandLoc": (hand_w, "Location")}, "ms")
+aRot = g.node("member_set", {"member": "HandRot", "class": "ABP_Cleaner_C"}, {"self": aio(), "HandRot": (hand_w, "Rotation")}, "ms")
+aOn = g.node("member_set", {"member": "IKAlpha", "class": "ABP_Cleaner_C"}, {"self": aio(), "IKAlpha": 1.0}, "ms")
+aOff = g.node("member_set", {"member": "IKAlpha", "class": "ABP_Cleaner_C"}, {"self": aio(), "IKAlpha": 0.0}, "ms")
+g.exec_(sSpd, sPrev, sVel, sPL, sClip, sLoc, sRate, (abp, "execute"))
+g.exec_((abp, "then"), aClip, (local, "execute"))
+g.exec_((local, "then"), (needhide, "execute"))
+g.exec_((needhide, "then"), hide, camloc)
+g.exec_((needhide, "else"), camloc)
+g.exec_(camloc, aLoc, aRot, aOn)
+g.exec_((local, "else"), aOff)
 g.flush()
 compile_bp(bp)
 

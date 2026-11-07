@@ -1,5 +1,20 @@
 # Progress
 
+## 2026-11-08 — C6: first-person body + tool in hand — BUILT (compiles; developer to test)
+- `ABP_Cleaner` (`Tools/build/02g_anim.py`): 11 clip players -> Blend Poses by Int (ClipId, 0.15 s blends, replaces
+  the old PlayAnimation switching) -> Two Bone IK RightHand (world effector HandLoc, stretch up to 1.25, pole = the
+  animated elbow) -> Modify Bone RightHand rotation (world HandRot); IKAlpha gates both.
+- BP_CleanerCharacter: the avatar is visible to its owner too; UpdateAvatar hides the owner's own Head bone (hat and
+  hair go with it), puts the camera at the eyes (`CAM_WALK` (8,0,70) / `CAM_SIT` (-39,0,56)) and, owner only, sets
+  IKAlpha 1 with the hand target = the equipped tool's DT_Tools Grip point (scaled) on the Tool holder, rotated with
+  the tool (same palm frame as the remote tool attachment). Other players: IKAlpha 0, tool attached to the hand.
+  Play rate is the mesh's GlobalAnimRateScale.
+- On the rope the body moved back so the soles meet the glass (`MESH_SIT` X -40, chair + rope (-45,0,30); before,
+  the feet were ~30 cm inside the glass).
+- Known / to judge in PIE: on the gondola the body keeps the actor's facing while the camera turns freely (legs can
+  point sideways to the view); far crosshair spots on the glass stretch the arm to its limit; camera numbers may
+  need a nudge if the neck/shoulders clip.
+
 ## 2026-11-07 — C4: cleaner characters (ithappy City Characters) — BUILT (compiles; developer to test with 2+ players)
 - Source: the ithappy City Characters pack from the Tidy Pills repo (developer's call: same team licence), sparse clone at
   `C:\Dev\SourceArt\tidy-pills` (clone commands in the script docstring). Developer picked a company uniform look,
