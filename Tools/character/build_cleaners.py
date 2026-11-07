@@ -357,8 +357,9 @@ def sit_pose(arm):
         aim(arm, P[f"{side}UpLeg"], (x, -1, -0.08))
         aim(arm, P[f"{side}Leg"], (x * 0.5, -0.75, -0.65))
         aim(arm, P[f"{side}Foot"], (0, -0.35, 1))
-    aim(arm, P["LeftArm"], (0.25, -0.25, 1))
-    aim(arm, P["LeftForeArm"], (0.0, -0.15, 1))
+    # left hand on the rope: it rises from the chair's hang point, ~50 cm over the hips, straight above the body
+    aim(arm, P["LeftArm"], (0.05, -0.15, 1))
+    aim(arm, P["LeftForeArm"], (-0.45, -0.05, 0.9))
     grip(arm, "Left")
 
 
