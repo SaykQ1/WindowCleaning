@@ -14,6 +14,7 @@
 		{ "Name": "PythonScriptPlugin", "Enabled": true },
 		{ "Name": "VibeUE", "Enabled": true },
 		{ "Name": "EnhancedInput", "Enabled": true },
-		{ "Name": "CableComponent", "Enabled": true }
+		{ "Name": "CableComponent", "Enabled": true },
+		{ "Name": "MovieRenderPipeline", "Enabled": true }
 	]
 }

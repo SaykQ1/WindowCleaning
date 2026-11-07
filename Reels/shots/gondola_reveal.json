@@ -1,0 +1,53 @@
+{
+ "name": "gondola_reveal",
+ "map": "/Game/WindowCleaning/Maps/L_P0_Facade",
+ "seconds": 6,
+ "focal": 18,
+ "keys": [
+  {
+   "t": 0,
+   "loc": [
+    -900,
+    450,
+    140
+   ],
+   "lookAt": {
+    "actor": "Gondola",
+    "offset": [
+     0,
+     0,
+     160
+    ]
+   }
+  },
+  {
+   "t": 3,
+   "loc": [
+    -1300,
+    250,
+    900
+   ],
+   "lookAt": {
+    "actor": "Gondola",
+    "offset": [
+     0,
+     0,
+     120
+    ]
+   }
+  },
+  {
+   "t": 6,
+   "loc": [
+    -1700,
+    150,
+    2600
+   ],
+   "lookAt": [
+    1160,
+    0,
+    40000
+   ]
+  }
+ ]
+}

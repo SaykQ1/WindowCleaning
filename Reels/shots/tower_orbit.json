@@ -1,0 +1,19 @@
+{
+ "name": "tower_orbit",
+ "map": "/Game/WindowCleaning/Maps/L_P0_Facade",
+ "seconds": 8,
+ "focal": 24,
+ "orbit": {
+  "center": [
+   1160,
+   0,
+   120000
+  ],
+  "radius": 9000,
+  "height": 105000,
+  "toHeight": 135000,
+  "fromYaw": 160,
+  "toYaw": 230,
+  "steps": 4
+ }
+}

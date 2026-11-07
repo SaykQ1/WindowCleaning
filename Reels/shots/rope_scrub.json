@@ -1,0 +1,137 @@
+{
+ "name": "rope_scrub",
+ "map": "/Game/WindowCleaning/Maps/L_P0_Facade",
+ "seconds": 4,
+ "focal": 22,
+ "interp": "smart",
+ "warmup": 120,
+ "keys": [
+  {
+   "t": 0,
+   "loc": [
+    -120,
+    -330,
+    960
+   ],
+   "lookAt": [
+    -60,
+    40,
+    880
+   ]
+  },
+  {
+   "t": 4,
+   "loc": [
+    -170,
+    -230,
+    905
+   ],
+   "lookAt": [
+    -50,
+    50,
+    885
+   ]
+  }
+ ],
+ "actors": [
+  {
+   "static": "/Game/WindowCleaning/Environment/City/SM_BosunChair",
+   "loc": [
+    -105,
+    -230,
+    1080
+   ]
+  },
+  {
+   "static": "/Engine/BasicShapes/Cylinder",
+   "loc": [
+    -105,
+    -230,
+    3080
+   ],
+   "scale": [
+    0.03,
+    0.03,
+    40
+   ]
+  },
+  {
+   "mesh": "SK_Cleaner_2",
+   "anim": "Sit_Scrub",
+   "loc": [
+    -100,
+    -230,
+    945
+   ],
+   "yaw": -90,
+   "tool": "LargeSqueegee",
+   "animOffset": 0.0
+  },
+  {
+   "static": "/Game/WindowCleaning/Environment/City/SM_BosunChair",
+   "loc": [
+    -105,
+    30,
+    880
+   ]
+  },
+  {
+   "static": "/Engine/BasicShapes/Cylinder",
+   "loc": [
+    -105,
+    30,
+    2880
+   ],
+   "scale": [
+    0.03,
+    0.03,
+    40
+   ]
+  },
+  {
+   "mesh": "SK_Cleaner_1",
+   "anim": "Sit_Scrub",
+   "loc": [
+    -100,
+    30,
+    745
+   ],
+   "yaw": -90,
+   "tool": "Sponge",
+   "animOffset": 0.35
+  },
+  {
+   "static": "/Game/WindowCleaning/Environment/City/SM_BosunChair",
+   "loc": [
+    -105,
+    300,
+    1140
+   ]
+  },
+  {
+   "static": "/Engine/BasicShapes/Cylinder",
+   "loc": [
+    -105,
+    300,
+    3140
+   ],
+   "scale": [
+    0.03,
+    0.03,
+    40
+   ]
+  },
+  {
+   "mesh": "SK_Cleaner_3",
+   "anim": "Sit_Scrub",
+   "loc": [
+    -100,
+    300,
+    1005
+   ],
+   "yaw": -90,
+   "tool": "RotaryBrush",
+   "animOffset": 0.7
+  }
+ ]
+}

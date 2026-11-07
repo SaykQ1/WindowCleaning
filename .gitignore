@@ -23,5 +23,9 @@ Tools/city/out/rooms/
 
 __pycache__/
 
+# reels: rendered frames/videos and generated sequences (rebuild with Reels/film.py)
+Reels/out/
+Content/Reels/
+
 # generated characters (rebuild with Blender: Tools/character/build_cleaners.py)
 Tools/character/out/

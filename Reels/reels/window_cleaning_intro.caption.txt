@@ -1,0 +1,21 @@
+Who cleans the windows 1,900 m up? You and your crew. Grab a squeegee, hop on the rope and scrub every single one. 🧽🏙️
+Send this to the friend you'd clean this tower with 👇
+
+Window Cleaning Co-op: a cozy co-op game about hanging off a skyscraper above the clouds. Made in Unreal Engine 5.
+Follow for devlogs!
+
+#indiedev #gamedev #unrealengine #ue5 #coopgame #indiegame #cozygames #devlog #windowcleaning #gamedevelopment
+
+--- MUSIC --- (Instagram trend listeleri, 2-8 Kasım 2026: SocialBee, Buffer, Postdom, CreatorDB)
+1. "Windows in Brazil (Sped Up)"  <- ÖNERİLEN
+   Şu an "loading screen" formatında trend (0% -> 100%). Adında "Windows" geçiyor = cam temizleme kelime oyunu.
+   Bu format için ek fikir: hook'ta yükseklik etiketi yerine "CLEANING... 0%" yazıp bitiş kartında "100%" yapılabilir.
+2. "Easy" - Commodores
+   Şu an ironik / kuru mizahla kullanılıyor: 1,900 m'de ipte asılı temizlikçi + "Easy" = ironi.
+3. "Housewife" - Tate McRae
+   Haftanın en çok kullanılan (sezonluk olmayan) sesi; en geniş erişim ama oyunla bağı yok.
+Notlar:
+  - Video 120 BPM'e göre kesildi. Trend sesin temposu farklıysa Instagram'da sesin başlangıç noktasını kaydırarak
+    hook'taki kamera devrilmesini (0.1-0.7 sn) bir vuruşa denk getir; istersen seçtiğin sesin BPM'ine göre yeniden keserim.
+  - İşletme (business) hesaplarında trend şarkıların çoğu kilitli; creator / kişisel hesapla paylaş.
+  - Trendler günlük değişir: paylaşmadan önce Instagram'da sesin yanında "trending" oku var mı bak.

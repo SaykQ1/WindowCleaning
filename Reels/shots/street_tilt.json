@@ -1,0 +1,34 @@
+{
+ "name": "street_tilt",
+ "map": "/Game/WindowCleaning/Maps/L_P0_Facade",
+ "seconds": 5,
+ "focal": 14,
+ "keys": [
+  {
+   "t": 0,
+   "loc": [
+    -2500,
+    -1500,
+    170
+   ],
+   "rot": [
+    5,
+    30,
+    0
+   ]
+  },
+  {
+   "t": 5,
+   "loc": [
+    -2300,
+    -1300,
+    170
+   ],
+   "rot": [
+    75,
+    35,
+    0
+   ]
+  }
+ ]
+}

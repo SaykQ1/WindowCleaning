@@ -1,0 +1,58 @@
+{
+ "name": "window_cleaning_vo",
+ "engine": "chatterbox",
+ "exaggeration": 0.6,
+ "cfg": 0.5,
+ "title": {
+  "text": "1,900 M UP",
+  "seconds": 3.0
+ },
+ "captionY": 0.76,
+ "loop": false,
+ "lines": [
+  {
+   "text": "Somebody has to clean the windows up here.",
+   "clip": "out/roof_drop.mp4",
+   "from": 0.0,
+   "pad": 0.25
+  },
+  {
+   "text": "All nineteen hundred meters of them.",
+   "clip": "out/street_tilt.mp4",
+   "from": 0.5
+  },
+  {
+   "text": "Grab a sponge, hop on a rope, and scrub.",
+   "clip": "out/rope_scrub.mp4",
+   "from": 0.0
+  },
+  {
+   "text": "Bring your friends. Up to eight of you.",
+   "clip": "out/crew_gondola.mp4",
+   "from": 0.0
+  },
+  {
+   "text": "Ride the gondola up, floor by floor.",
+   "clip": "out/gondola_reveal.mp4",
+   "from": 0.5
+  },
+  {
+   "text": "All the way above the clouds. Just don't look down.",
+   "clip": "out/tower_orbit.mp4",
+   "from": 1.0
+  }
+ ],
+ "endCard": {
+  "title": "Window Cleaning Co-op",
+  "lines": [
+   "Send this to the friend you'd clean this tower with",
+   "Follow for devlogs"
+  ],
+  "say": "Send this to the friend you'd clean it with.",
+  "clip": "out/tower_orbit.mp4",
+  "from": 5.0,
+  "seconds": 3.0,
+  "titleSize": 120,
+  "titleY": 0.4
+ }
+}

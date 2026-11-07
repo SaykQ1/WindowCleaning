@@ -1,0 +1,27 @@
+{
+ "name": "skyline_tour",
+ "versions": [
+  {
+   "suffix": "",
+   "bpm": 120
+  }
+ ],
+ "headline": "POV: your office is the outside of a skyscraper",
+ "cuts": [
+  {
+   "clip": "out/street_tilt.mp4",
+   "from": 0.0,
+   "beats": 4
+  },
+  {
+   "clip": "out/gondola_reveal.mp4",
+   "from": 0.0,
+   "beats": 6
+  },
+  {
+   "clip": "out/tower_orbit.mp4",
+   "from": 1.0,
+   "beats": 8
+  }
+ ]
+}

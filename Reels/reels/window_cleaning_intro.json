@@ -1,0 +1,62 @@
+{
+ "name": "window_cleaning_intro",
+ "versions": [
+  {
+   "suffix": "_silent",
+   "bpm": 120
+  }
+ ],
+ "cuts": [
+  {
+   "clip": "out/roof_drop.mp4",
+   "from": 0.0,
+   "beats": 6,
+   "tag": "1,900 m",
+   "text": "who cleans the windows up here?"
+  },
+  {
+   "clip": "out/street_tilt.mp4",
+   "from": 0.5,
+   "beats": 4,
+   "text": "every single window"
+  },
+  {
+   "clip": "out/rope_scrub.mp4",
+   "from": 0.0,
+   "beats": 7,
+   "tag": "on a rope",
+   "text": "hang on. scrub. don't look down"
+  },
+  {
+   "clip": "out/crew_gondola.mp4",
+   "from": 0.0,
+   "beats": 7,
+   "tag": "1-8 players",
+   "text": "bring the whole crew"
+  },
+  {
+   "clip": "out/gondola_reveal.mp4",
+   "from": 0.5,
+   "beats": 8,
+   "text": "ride the gondola up"
+  },
+  {
+   "clip": "out/tower_orbit.mp4",
+   "from": 1.0,
+   "beats": 8,
+   "text": "all the way above the clouds"
+  }
+ ],
+ "endCard": {
+  "clip": "out/tower_orbit.mp4",
+  "from": 0.0,
+  "beats": 8,
+  "title": "Window Cleaning Co-op",
+  "lines": [
+   "send this to the friend you'd clean this tower with",
+   "follow for devlogs"
+  ],
+  "titleSize": 118,
+  "titleY": 0.115
+ }
+}

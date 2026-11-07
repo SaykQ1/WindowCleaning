@@ -1,0 +1,107 @@
+{
+ "name": "crew_gondola",
+ "map": "/Game/WindowCleaning/Maps/L_P0_Facade",
+ "seconds": 4,
+ "focal": 22,
+ "interp": "linear",
+ "warmup": 90,
+ "keys": [
+  {
+   "t": 0,
+   "loc": {
+    "actor": "Gondola",
+    "offset": [
+     -400,
+     -150,
+     370
+    ]
+   },
+   "lookAt": {
+    "actor": "Gondola",
+    "offset": [
+     -20,
+     -110,
+     110
+    ]
+   }
+  },
+  {
+   "t": 4,
+   "loc": {
+    "actor": "Gondola",
+    "offset": [
+     -400,
+     230,
+     370
+    ]
+   },
+   "lookAt": {
+    "actor": "Gondola",
+    "offset": [
+     -20,
+     190,
+     110
+    ]
+   }
+  }
+ ],
+ "actors": [
+  {
+   "mesh": "SK_Cleaner_0",
+   "anim": "Idle_H",
+   "loc": {
+    "actor": "Gondola",
+    "offset": [
+     40,
+     -120,
+     15
+    ]
+   },
+   "yaw": 90,
+   "tool": "SmallSqueegee"
+  },
+  {
+   "mesh": "SK_Cleaner_1",
+   "anim": "Idle_H",
+   "loc": {
+    "actor": "Gondola",
+    "offset": [
+     -50,
+     -10,
+     15
+    ]
+   },
+   "yaw": 75,
+   "tool": "Sponge",
+   "animOffset": 0.8
+  },
+  {
+   "mesh": "SK_Cleaner_3",
+   "anim": "Idle_H",
+   "loc": {
+    "actor": "Gondola",
+    "offset": [
+     -40,
+     70,
+     15
+    ]
+   },
+   "yaw": 110,
+   "tool": "RotaryBrush",
+   "animOffset": 1.6
+  },
+  {
+   "mesh": "SK_Cleaner_2",
+   "anim": "Idle_Look",
+   "loc": {
+    "actor": "Gondola",
+    "offset": [
+     -20,
+     190,
+     15
+    ]
+   },
+   "yaw": 60
+  }
+ ]
+}
