@@ -17,8 +17,11 @@
   replicated RepToolLoc moves faster than `AvatarScrubMin` 20 cm/s; walk above `AvatarWalkMin` 30 cm/s, both DA_Tuning).
   Other players' `Tool` holder is attached to the avatar's RightHand (palm frame measured from A_Cleaner_Idle_H) and
   each tool mesh is shifted by its new DT_Tools `Grip` column (glove centre on SM_Tool_*), so the tool sits in the hand.
-- Not done / known: no AnimBP (clips switch without blending); the tool meshes keep their built-in orange glove, so
-  remote players show glove + avatar hand; chair seat offset (`MESH_SIT`) is a first guess from the chair geometry.
+- Follow-up (developer): faces are `Face_Usual` (open eyes, small smile; Face_Happy had closed crescent eyes). The tool
+  gloves are split off (`build_tools.py` -> `SM_Tool_*_Glove`, `Tool_N_Glove` components with OnlyOwnerSee): your own
+  first-person view keeps the glove as your hand, other players see only the avatar's hand on the tool.
+- Not done / known: no AnimBP (clips switch without blending); chair seat offset (`MESH_SIT`) is a first guess from
+  the chair geometry; 02c_city parked the replaced tool meshes in `Environment/City/_old` (06_level cleans it).
 
 ## 2026-11-03 — Where we stopped (agents stopped at the usage limit)
 **Developer tested OK:** gondola (lift / controls).

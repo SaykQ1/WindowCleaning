@@ -27,6 +27,16 @@ for _i, (_c, _m, _nom) in enumerate(TOOL_MESHES + [("ToolDisc", "SM_Tool_BrushDi
     BS.set_component_property(bp, _c, "bVisible", "True" if _i == 0 else "False")   # disc: shown with Tool_4 (propagated)
     BS.set_collision_settings(bp, _c, "NoCollision", "", "NoCollision", {})
     BS.set_component_property(bp, _c, "CastShadow", "False")
+# the glove on each tool is its own mesh (SM_Tool_*_Glove) shown to the owner only: in first person it is your hand;
+# everyone else sees the avatar's hand holding the tool instead
+for _c, _m, _nom in TOOL_MESHES:
+    _gc = _c + "_Glove"
+    if not BS.component_exists(bp, _gc):
+        assert BS.add_component(bp, "StaticMeshComponent", _gc, _c), _gc
+    assert BS.set_component_property(bp, _gc, "StaticMesh", f"/Game/WindowCleaning/Environment/City/{_m}_Glove.{_m}_Glove"), f"{_m}_Glove (run 02c_city)"
+    BS.set_component_property(bp, _gc, "bOnlyOwnerSee", "True")
+    BS.set_collision_settings(bp, _gc, "NoCollision", "", "NoCollision", {})
+    BS.set_component_property(bp, _gc, "CastShadow", "False")
 BS.set_component_property(bp, "Tool", "RelativeLocation", "(X=60,Y=0,Z=40)")
 BS.set_collision_settings(bp, "Tool", "NoCollision", "", "NoCollision", {})
 # the body other players see is the Character's own Mesh (SK_Cleaner_*, Tools/character + 02f_characters, set up on

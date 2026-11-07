@@ -14,7 +14,8 @@ Authored at the DT_Tools sizes at scale 1 (NOMINAL below): the BP scales by Radi
                   glove, red trigger, blue hose stub. Nothing in x > -10.5 so the disc can spin in front of it.
   BrushDisc       60 cm bristle disc (Radius 30), origin on its axis, bristle face at x = 0, 16 radial stripes in two
                   colours, orange backing plate and dark hub (x -10..0). The BP rotates it about X.
-Gloves: orange rubber mitt made of four finger rings around the grip (hammer grip), a thumb along the top, a knuckle
+Gloves (exported apart as SM_Tool_<name>_Glove, same frame; the BP shows them to the owner only, other players see
+the avatar's own hand holding the tool): orange rubber mitt made of four finger rings around the grip (hammer grip), a thumb along the top, a knuckle
 block and a cuff, so the hand reads from the first-person camera (looking +X at the back of the hand).
 """
 import json
@@ -48,7 +49,11 @@ def rounded_rect(cu, cv, hu, hv, c):
 class Builder:
     def __init__(self):
         self.m = mk.Mesh()
+        self.gm = mk.Mesh()   # the glove, exported on its own (SM_Tool_*_Glove): only the owner sees it
         self.parts = []
+
+    def _mesh(self, mat):
+        return self.gm if mat == GLOVE else self.m
 
     def rec(self, label, pts):
         xs, ys, zs = zip(*pts)
@@ -60,7 +65,7 @@ class Builder:
         n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
         if sum(n[i] * hint[i] for i in range(3)) < 0:
             b, c = c, b
-        self.m.tri(mat, a, b, c)
+        self._mesh(mat).tri(mat, a, b, c)
 
     def quad_out(self, mat, a, b, c, d, hint):
         self.tri_out(mat, a, b, c, hint)
@@ -70,7 +75,7 @@ class Builder:
         x0, x1 = sorted((x0, x1))
         y0, y1 = sorted((y0, y1))
         z0, z1 = sorted((z0, z1))
-        self.m.box(x0, y0, z0, x1, y1, z1, mat, bottom=True)
+        self._mesh(mat).box(x0, y0, z0, x1, y1, z1, mat, bottom=True)
         self.rec(label or mat, [(x0, y0, z0), (x1, y1, z1)])
 
     def extrude(self, mat, prof, axis, a0, a1, label=None):
@@ -128,14 +133,14 @@ class Builder:
         self.rec(label or mat, list(c.values()))
 
     def sphere(self, mat, cx, cy, cz, r, label=None):
-        self.m.sphere(cx, cy, cz, r, r, mat)
+        self._mesh(mat).sphere(cx, cy, cz, r, r, mat)
         self.rec(label or mat, [(cx - r, cy - r, cz - r), (cx + r, cy + r, cz + r)])
 
     def bounds(self):
         return tuple(min(p[1][k] for p in self.parts) for k in range(3)) + tuple(max(p[1][k + 3] for p in self.parts) for k in range(3))
 
     def tris(self):
-        return self.m.tri_count()
+        return self.m.tri_count() + self.gm.tri_count()
 
 
 # ================================================================================================ shared pieces
@@ -285,9 +290,12 @@ assert not bad, "\n".join(bad)
 
 mf = os.path.join(OUT, "manifest.json")
 d = json.load(open(mf)) if os.path.exists(mf) else {"tiles": []}
+GLOVES = [n + "_Glove" for n, b in MESHES.items() if b.gm.tri_count()]
 for name, b in MESHES.items():
     b.m.write_glb(os.path.join(OUT, name + ".glb"))
-d["props"] = sorted(set(d.get("props", [])) | set(MESHES))
+    if b.gm.tri_count():
+        b.gm.write_glb(os.path.join(OUT, name + "_Glove.glb"))
+d["props"] = sorted(set(d.get("props", [])) | set(MESHES) | set(GLOVES))
 json.dump(d, open(mf, "w"), indent=1)
 print("tools ok", ", ".join(f"{n} {b.tris()}" for n, b in MESHES.items()))
 for name, b in MESHES.items():

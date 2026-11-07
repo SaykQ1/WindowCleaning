@@ -206,7 +206,8 @@ def build_look(index, look, atlas_path, report):
     gender, outfit, body, hair, extras = look
     reset()
     atlas = Atlas(atlas_path)
-    parts = [body, "Face_Happy", hair] + extras + OUTFITS[outfit][gender]
+    # Face_Usual: open eyes, small smile (developer: no closed crescent eyes)
+    parts = [body, "Face_Usual", hair] + extras + OUTFITS[outfit][gender]
     arm, meshes = None, []
     for part in parts:
         path = part_path(gender, part)
