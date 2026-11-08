@@ -1,6 +1,11 @@
 # Progress
 
-## 2026-11-08 — O1: EOS login (device id) — BUILT + AI-tested (EOS login ok in PIE)
+> **STOPPED HERE (2026-11-08, session end):** O1 + O2 done and committed (30e5e8b). Resume with **O3: Blueprint main
+> menu** (spec in the "Next (O3)" line below). Open items after O3: two-PC join test (developer + a friend), Steam
+> session-ticket login for release, Dev sandbox in the portal, client credentials in packaged builds (UserEngine.ini
+> is git-ignored and must be recreated on a fresh clone).
+
+## 2026-11-08 — O1 + O2: EOS login (device id) + sessions with join codes — BUILT + AI-tested (login, host, find)
 - Online = Epic Online Services only, game ships on Steam (docs/decisions.md). UE Online Services v2 +
   OnlineServicesEOSGS (EOS Connect, no Epic account); plugins OnlineServicesEOSGS, SocketSubsystemEOS, EOSShared,
   OnlineSubsystemUtils.
