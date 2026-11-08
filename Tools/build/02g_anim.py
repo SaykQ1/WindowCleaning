@@ -1,7 +1,7 @@
 """ABP_Cleaner: the cleaner avatar's Animation Blueprint (skeleton SKEL_Cleaner, 02f_characters).
 
 AnimGraph:  11 Sequence Players (CLIPS order, looping)  ->  Blend Poses by Int (ActiveChildIndex = ClipId, 0.15 s)
-            -> Local To Component -> Two Bone IK on RightHand (effector = HandLoc, world space, Alpha = IKAlpha)
+            -> Local To Component -> Modify Bone Spine1 (additive world yaw = SpineDelta, seated twist) -> Two Bone IK on RightHand (effector = HandLoc, world space, Alpha = IKAlpha)
             -> Modify Bone RightHand (rotation replace, world space = HandRot, Alpha = IKAlpha)
             -> Component To Local -> Output Pose
 BP_CleanerCharacter.UpdateAvatar writes ClipId / HandLoc / HandRot / IKAlpha every frame: on the owner the right
@@ -28,7 +28,7 @@ if not EAL.does_asset_exist(PATH):
     print("created", PATH)
 
 for n, t, d in [("ClipId", "int", "0"), ("IKAlpha", "float", "0.0"), ("HandLoc", "FVector", ""), ("HandRot", "FRotator", ""),
-                ("HeadDelta", "FRotator", "")]:
+                ("HeadDelta", "FRotator", ""), ("SpineDelta", "FRotator", "")]:
     var(PATH, n, t, d)
 print("vars", compile_bp(PATH)[0])
 
@@ -39,14 +39,19 @@ for nd in BS.get_nodes_in_graph(PATH, G_, 0, "", False):
         BS.delete_node(PATH, G_, nd.node_id)
 
 
-def node_obj(cls_name):
-    """The newest graph node object of a class (VibeUE returns GUIDs; struct settings live on the node object)."""
-    best = None
-    for i in range(0, 64):
-        o = unreal.find_object(None, f"{PATH}.{NAME}:{G_}.{cls_name}_{i}")
-        if o:
-            best = o
-    return best
+def _objs(cls_name):
+    return {i: o for i in range(0, 256)
+            for o in [unreal.find_object(None, f"{PATH}.{NAME}:{G_}.{cls_name}_{i}")] if o}
+
+
+def made(cls_name, create):
+    """Runs create() (a VibeUE add-node call returning a GUID) and returns (guid, the new node object): struct settings
+    live on the node object. Deleted nodes linger as objects under the graph, so the new one is the one not there before."""
+    before = _objs(cls_name)
+    guid = create()
+    new = [o for i, o in _objs(cls_name).items() if i not in before]
+    assert guid and len(new) == 1, (cls_name, guid, len(new))
+    return guid, new[0]
 
 
 def getter(v, x, y):
@@ -56,10 +61,8 @@ def getter(v, x, y):
 
 players = [AG.add_sequence_player(PATH, G_, f"{CHAR}/A_Cleaner_{c}", -1400, -900 + 170 * i) for i, c in enumerate(CLIPS)]
 assert all(players), players
-blend = AG.add_blend_by_int(PATH, G_, len(CLIPS), -1000, 0)
-assert blend, "blend by int"
+blend, bo = made("AnimGraphNode_BlendListByInt", lambda: AG.add_blend_by_int(PATH, G_, len(CLIPS), -1000, 0))
 # add_blend_by_int makes 2 inputs whatever NumPoses says: size the node's arrays as text, then rebuild its pins
-bo = node_obj("AnimGraphNode_BlendListByInt")
 bn = bo.get_editor_property("node")
 txt = bn.export_text()
 txt = txt.replace("BlendPose=((),())", "BlendPose=(" + ",".join(["()"] * len(CLIPS)) + ")")
@@ -78,8 +81,19 @@ L2C = "SPAWN AnimGraphNode_LocalToComponentSpace|Local To Component"
 C2L = "SPAWN AnimGraphNode_ComponentToLocalSpace|Component To Local"
 l2c = BS.create_node_by_key(PATH, G_, L2C, -700, 0)
 assert AG.connect_anim_nodes(PATH, G_, blend, "Pose", l2c, "LocalPose"), "l2c"
-ik = AG.add_two_bone_ik_node(PATH, G_, -400, 0)
-io = node_obj("AnimGraphNode_TwoBoneIK")
+# seated upper-body twist towards the look (SpineDelta, world-space yaw added to Spine1) before the hand IK, so the
+# arm reaches from where the shoulder really is
+sb, so = made("AnimGraphNode_ModifyBone", lambda: AG.add_modify_bone_node(PATH, G_, "Spine1", -550, -250))
+sn = so.get_editor_property("node")
+sn.set_editor_property("rotation_mode", unreal.BoneModificationMode.BMM_ADDITIVE)
+sn.set_editor_property("rotation_space", unreal.BoneControlSpace.BCS_WORLD_SPACE)
+sn.set_editor_property("translation_mode", unreal.BoneModificationMode.BMM_IGNORE)
+sn.set_editor_property("scale_mode", unreal.BoneModificationMode.BMM_IGNORE)
+so.set_editor_property("node", sn)
+BS.refresh_node(PATH, G_, sb)
+assert AG.connect_anim_nodes(PATH, G_, l2c, "ComponentPose", sb, "ComponentPose"), "spine in"
+assert BS.connect_nodes(PATH, G_, getter("SpineDelta", -700, -100), "SpineDelta", sb, "Rotation"), "SpineDelta"
+ik, io = made("AnimGraphNode_TwoBoneIK", lambda: AG.add_two_bone_ik_node(PATH, G_, -400, 0))
 inode = io.get_editor_property("node")
 txt = inode.export_text()
 for a, b in [('IKBone=(BoneName="")', 'IKBone=(BoneName="RightHand")'),
@@ -92,12 +106,11 @@ for a, b in [('IKBone=(BoneName="")', 'IKBone=(BoneName="RightHand")'),
     txt = txt.replace(a, b)
 inode.import_text(txt)
 io.set_editor_property("node", inode)
-assert AG.connect_anim_nodes(PATH, G_, l2c, "ComponentPose", ik, "ComponentPose"), "ik in"
+assert AG.connect_anim_nodes(PATH, G_, sb, "Pose", ik, "ComponentPose"), "ik in"
 assert BS.connect_nodes(PATH, G_, getter("HandLoc", -650, 250), "HandLoc", ik, "EffectorLocation"), "HandLoc"
 assert BS.connect_nodes(PATH, G_, getter("IKAlpha", -650, 400), "IKAlpha", ik, "Alpha"), "IKAlpha ik"
 
-mb = AG.add_modify_bone_node(PATH, G_, "RightHand", -100, 0)
-mo = node_obj("AnimGraphNode_ModifyBone")
+mb, mo = made("AnimGraphNode_ModifyBone", lambda: AG.add_modify_bone_node(PATH, G_, "RightHand", -100, 0))
 mn = mo.get_editor_property("node")
 mn.set_editor_property("rotation_mode", unreal.BoneModificationMode.BMM_REPLACE)
 mn.set_editor_property("rotation_space", unreal.BoneControlSpace.BCS_WORLD_SPACE)
@@ -111,8 +124,7 @@ assert BS.connect_nodes(PATH, G_, getter("IKAlpha", -350, 400), "IKAlpha", mb, "
 
 # where the player looks: HeadDelta (world-space rotation, built by the character from its replicated look) added to
 # the Head bone, so everyone can see who looks where
-hb = AG.add_modify_bone_node(PATH, G_, "Head", 150, 0)
-ho = node_obj("AnimGraphNode_ModifyBone")
+hb, ho = made("AnimGraphNode_ModifyBone", lambda: AG.add_modify_bone_node(PATH, G_, "Head", 150, 0))
 hn = ho.get_editor_property("node")
 hn.set_editor_property("rotation_mode", unreal.BoneModificationMode.BMM_ADDITIVE)
 hn.set_editor_property("rotation_space", unreal.BoneControlSpace.BCS_WORLD_SPACE)

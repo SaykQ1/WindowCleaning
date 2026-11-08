@@ -138,6 +138,11 @@ for n, t, d, e in [
     ("AvatarHandMin", "float", "30.0", True), ("AvatarHandFwd", "float", "15.0", True),
     ("AvatarHeadPitchMax", "float", "50.0", True), ("AvatarHeadYawMax", "float", "70.0", True),
     ("S_PrevLoc", "FVector", "", False), ("S_AvVel", "FVector", "", False),
+    ("AvatarTwistK", "float", "0.5", True), ("AvatarTwistMax", "float", "35.0", True),
+    ("S_TorsoYaw", "float", "0.0", False),                                    # world yaw of the chest (body + seated twist)
+    ("ToolRestYawMin", "float", "-30.0", True), ("ToolRestYawMax", "float", "70.0", True),
+    ("ToolRestPitchMin", "float", "-60.0", True), ("ToolRestPitchMax", "float", "35.0", True),
+    ("ToolRestReachMin", "float", "32.0", True), ("ToolRestReachMax", "float", "45.0", True),
 ]:
     var(bp, n, t, d, editable=e)
 print("vars", compile_bp(bp)[0])
@@ -714,14 +719,24 @@ sLookSm = g.set("S_LookSm", R(g.call(KML, "RInterpTo", Current=R(g.get("S_LookSm
                                       Target=R(g.get("RepLook"), "RepLook"), DeltaTime=dtp, InterpSpeed=12.0)))
 look = lambda: R(g.call(KML, "SelectRotator", bPickA=local_c(), B=R(g.get("S_LookSm"), "S_LookSm"),
                         A=R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=R(g.get("LookPitch"), "LookPitch"), Yaw=R(g.get("LookYaw"), "LookYaw")))))
-look_p = lambda: R(g.call(KML, "BreakRotator", InRot=look()), "Pitch")
-look_y = lambda: R(g.call(KML, "BreakRotator", InRot=look()), "Yaw")
+# replicated rotators arrive as 0..360 (a -14 deg look down reads 346 once the smoothing settles): normalise before
+# any clamp, or the head snaps to its upper / right limit
+look_p = lambda: R(g.call(KML, "NormalizeAxis", Angle=R(g.call(KML, "BreakRotator", InRot=look()), "Pitch")))
+look_y = lambda: R(g.call(KML, "NormalizeAxis", Angle=R(g.call(KML, "BreakRotator", InRot=look()), "Yaw")))
 # body yaw: on the gondola / street the body turns with the look (the camera turns with it); on the rope it faces the glass
 body_rel_yaw = lambda: R(g.call(KML, "SelectFloat", A=look_y(), B=0.0, bPickA=walking()))
 body_yaw = lambda: R(g.call(KML, "Add_DoubleDouble", B=body_rel_yaw(),
                             A=R(g.call(KML, "BreakRotator", InRot=R(g.call("Actor", "K2_GetActorRotation"))), "Yaw")))
 body_rot = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=body_yaw()))
 body_fwd = lambda: R(g.call(KML, "GetForwardVector", InRot=body_rot()))
+# seated on the rope the hips face the glass, but the upper body twists part of the way towards the look (spine)
+twist = lambda: R(g.call(KML, "SelectFloat", A=0.0, bPickA=walking(),
+                         B=R(g.call(KML, "FClamp", Value=R(g.call(KML, "Multiply_DoubleDouble", A=look_y(), B=R(g.get("AvatarTwistK"), "AvatarTwistK"))),
+                                    Min=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("AvatarTwistMax"), "AvatarTwistMax"), B=-1.0)),
+                                    Max=R(g.get("AvatarTwistMax"), "AvatarTwistMax")))))
+sTorso = g.set("S_TorsoYaw", R(g.call(KML, "Add_DoubleDouble", A=body_yaw(), B=twist())))
+torso_rot = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=R(g.get("S_TorsoYaw"), "S_TorsoYaw")))
+torso_fwd = lambda: R(g.call(KML, "GetForwardVector", InRot=torso_rot()))
 # horizontal velocity from the position change (GetVelocity is 0 on the server for a client-authoritative pawn, and
 # the gondola's lift must not read as walking); clamped against teleports, smoothed against 5 Hz / jittery updates
 loc = lambda: R(g.call("Actor", "K2_GetActorLocation"))
@@ -766,11 +781,14 @@ sRate = g.node("member_set", {"member": "GlobalAnimRateScale", "class": "Skeleta
 pitch_c = R(g.call(KML, "FClamp", Value=look_p(), Min=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("AvatarHeadPitchMax"), "AvatarHeadPitchMax"), B=-1.0)),
                    Max=R(g.get("AvatarHeadPitchMax"), "AvatarHeadPitchMax")))
 yaw_c = R(g.call(KML, "SelectFloat", A=0.0, bPickA=walking(),
-                 B=R(g.call(KML, "FClamp", Value=look_y(), Min=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("AvatarHeadYawMax"), "AvatarHeadYawMax"), B=-1.0)),
+                 B=R(g.call(KML, "FClamp", Value=R(g.call(KML, "Subtract_DoubleDouble", A=look_y(), B=twist())),
+                            Min=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("AvatarHeadYawMax"), "AvatarHeadYawMax"), B=-1.0)),
                             Max=R(g.get("AvatarHeadYawMax"), "AvatarHeadYawMax")))))
-unyaw = R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=R(g.call(KML, "Multiply_DoubleDouble", A=body_yaw(), B=-1.0))))
+unyaw = R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("S_TorsoYaw"), "S_TorsoYaw"), B=-1.0))))
 nod = R(g.call(KML, "ComposeRotators", A=R(g.call(KML, "ComposeRotators", A=unyaw, B=R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=pitch_c, Yaw=0.0)))),
-               B=body_rot()))
+               B=torso_rot()))
+aSpine = g.node("member_set", {"member": "SpineDelta", "class": "ABP_Cleaner_C"},
+                {"self": aio(), "SpineDelta": R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=twist()))}, "ms")
 aHead = g.node("member_set", {"member": "HeadDelta", "class": "ABP_Cleaner_C"},
                {"self": aio(), "HeadDelta": R(g.call(KML, "ComposeRotators", A=nod, B=R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=yaw_c))))}, "ms")
 # owner: own head hidden, camera at the eyes (turning with the body on the gondola)
@@ -808,14 +826,14 @@ shoulder = lambda: R(g.call("SceneComponent", "GetSocketLocation", target=meshc(
 d = lambda: R(g.call(KML, "Subtract_VectorVector", A=(hand_w, "Location"), B=shoulder()))
 t1 = g.call(KML, "Add_VectorVector", A=shoulder(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call(KML, "Normal", A=d(), Tolerance=0.0001)),
             B=R(g.call(KML, "FMax", A=R(g.call(KML, "VSize", A=d())), B=R(g.get("AvatarHandMin"), "AvatarHandMin"))))))
-ahead = g.call(KML, "Dot_VectorVector", A=R(g.call(KML, "Subtract_VectorVector", A=R(t1), B=shoulder())), B=body_fwd())
-t2 = g.call(KML, "Add_VectorVector", A=R(t1), B=R(g.call(KML, "Multiply_VectorFloat", A=body_fwd(),
+ahead = g.call(KML, "Dot_VectorVector", A=R(g.call(KML, "Subtract_VectorVector", A=R(t1), B=shoulder())), B=torso_fwd())
+t2 = g.call(KML, "Add_VectorVector", A=R(t1), B=R(g.call(KML, "Multiply_VectorFloat", A=torso_fwd(),
             B=R(g.call(KML, "FMax", A=0.0, B=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("AvatarHandFwd"), "AvatarHandFwd"), B=R(ahead))))))))
 aLoc = g.node("member_set", {"member": "HandLoc", "class": "ABP_Cleaner_C"}, {"self": aio(), "HandLoc": R(t2)}, "ms")
 aRot = g.node("member_set", {"member": "HandRot", "class": "ABP_Cleaner_C"}, {"self": aio(), "HandRot": (hand_w, "Rotation")}, "ms")
 aOn = g.node("member_set", {"member": "IKAlpha", "class": "ABP_Cleaner_C"}, {"self": aio(), "IKAlpha": 1.0}, "ms")
-g.exec_(sSpd, sPrev, sLookSm, sVel, sPL, sClip, sLoc, sRate, (abp, "execute"))
-g.exec_((abp, "then"), aClip, aHead, (local, "execute"))
+g.exec_(sSpd, sPrev, sLookSm, sVel, sPL, sClip, sTorso, sLoc, sRate, (abp, "execute"))
+g.exec_((abp, "then"), aClip, aSpine, aHead, (local, "execute"))
 g.exec_((local, "then"), (needhide, "execute"))
 g.exec_((needhide, "then"), hide, camloc)
 g.exec_((needhide, "else"), camloc)
@@ -1372,8 +1390,30 @@ rest = g.call(KML, "Add_VectorVector",
                                     B=R(g.get("ToolRestRight"), "ToolRestRight"))),
                          B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("SceneComponent", "GetUpVector", target=R(g.get("Camera"), "Camera"))),
                                     B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("ToolRestDown"), "ToolRestDown"), B=-1.0)))))))
+# ... kept inside the right arm's comfortable reach (chest frame S_TorsoYaw, set by UpdateAvatar earlier this tick):
+# direction from the shoulder clamped to ToolRestYaw/Pitch Min..Max, distance to ToolRestReachMin..Max. Looking far
+# left / up / down the tool stays where the hand can hold it instead of folding or over-stretching the arm.
+tget = lambda n: R(g.get(n), n)
+torso = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=tget("S_TorsoYaw")))
+shoulder = lambda: R(g.call("SceneComponent", "GetSocketLocation", target=tget("Mesh"), InSocketName="RightArm"))
+lv = g.call(KML, "LessLess_VectorRotator", A=R(g.call(KML, "Subtract_VectorVector", A=R(rest), B=shoulder())), B=torso())
+lr = g.call(KML, "BreakRotator", InRot=R(g.call(KML, "MakeRotFromX", X=R(lv))))
+cdir = g.call(KML, "GetForwardVector", InRot=R(g.call(KML, "MakeRotator", Roll=0.0,
+              Pitch=R(g.call(KML, "FClamp", Value=(lr, "Pitch"), Min=tget("ToolRestPitchMin"), Max=tget("ToolRestPitchMax"))),
+              Yaw=R(g.call(KML, "FClamp", Value=(lr, "Yaw"), Min=tget("ToolRestYawMin"), Max=tget("ToolRestYawMax"))))))
+rest = g.call(KML, "Add_VectorVector", A=shoulder(), B=R(g.call(KML, "GreaterGreater_VectorRotator", B=torso(),
+              A=R(g.call(KML, "Multiply_VectorFloat", A=R(cdir),
+                         B=R(g.call(KML, "FClamp", Value=R(g.call(KML, "VSize", A=R(lv))), Min=tget("ToolRestReachMin"), Max=tget("ToolRestReachMax"))))))))
 sOn = g.set("S_ToolLoc", R(g.call(KML, "SelectVector", A=R(onloc), B=R(rest), bPickA=R(g.get("bCleaning"), "bCleaning"))))
-camrot = lambda: R(g.call("SceneComponent", "K2_GetComponentRotation", target=R(g.get("Camera"), "Camera")))
+# rest rotation: the view direction, clamped to the same cone relative to the chest (no wrist twisted backwards)
+_cr = lambda: R(g.call("SceneComponent", "K2_GetComponentRotation", target=R(g.get("Camera"), "Camera")))
+camrot = lambda: R(g.call(KML, "MakeRotator", Roll=0.0,
+                          Pitch=R(g.call(KML, "FClamp", Value=R(g.call(KML, "NormalizeAxis", Angle=R(g.call(KML, "BreakRotator", InRot=_cr()), "Pitch"))),
+                                         Min=tget("ToolRestPitchMin"), Max=tget("ToolRestPitchMax"))),
+                          Yaw=R(g.call(KML, "Add_DoubleDouble", A=tget("S_TorsoYaw"),
+                                       B=R(g.call(KML, "FClamp", Min=tget("ToolRestYawMin"), Max=tget("ToolRestYawMax"),
+                                                  Value=R(g.call(KML, "NormalizeAxis", Angle=R(g.call(KML, "Subtract_DoubleDouble",
+                                                        A=R(g.call(KML, "BreakRotator", InRot=_cr()), "Yaw"), B=tget("S_TorsoYaw")))))))))))
 sOnR = g.set("S_ToolRot", R(g.call(KML, "SelectRotator", B=camrot(), bPickA=R(g.get("bCleaning"), "bCleaning"),
                                    A=R(g.call(KML, "MakeRotFromXZ", X=R(g.call(KML, "Multiply_VectorFloat", A=(hit, "Normal"), B=-1.0)),
                                               Z=R(g.get("S_StrokeDir"), "S_StrokeDir"))))))

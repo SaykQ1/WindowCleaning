@@ -24,6 +24,20 @@
      seated; `AvatarHeadPitchMax` / `AvatarHeadYawMax`), bodies turn with RepLook, and ServerPose also sends the tool
      rotation (`RepToolRot`): other players' tools follow RepToolLoc/Rot and their hand IK holds them (no more
      attaching the tool to the hand).
+- Developer test feedback round 2, fixed (2026-11-08, compiles; to re-test):
+  1. Heads snapped up / to the side ~1 s after the mouse stopped: replicated RepLook arrives as 0..360 (pitch -14 ->
+     346) and the smoothing settles onto that value, which the head clamps turned into +50 / +70. Look pitch / yaw are
+     NormalizeAxis'd before every clamp (UpdateAvatar).
+  2. Hand broke when turning the head: the rest tool followed the camera only (looking right pulled it 31 cm from
+     the shoulder into the face, looking up pushed it 75 cm away, looking left crossed the arm over the chest).
+     UpdateTool now keeps the rest tool in the right arm's reach cone from the shoulder in the chest frame
+     (`ToolRestYawMin/Max` -30/70, `ToolRestPitchMin/Max` -60/35, `ToolRestReachMin/Max` 32/45 cm, DA_Tuning) and
+     clamps its rotation to the same cone. Scrubbing on the glass is unchanged (tool = crosshair hit, ArmReach).
+  3. Seated upper body twists towards the look on the rope: ABP_Cleaner `SpineDelta` (Spine1, world yaw, before the
+     hand IK) = look yaw x `AvatarTwistK` 0.5, max `AvatarTwistMax` 35; head yaw is the rest. `S_TorsoYaw` (chest
+     frame) is shared by the head nod, the IK forward clamp and the tool reach cone.
+  - 02g_anim: node objects are found by diffing before/after each add (deleted nodes linger under the graph and
+    the old "newest index" lookup picked a stale BlendListByInt).
 
 ## 2026-11-07 — C4: cleaner characters (ithappy City Characters) — BUILT (compiles; developer to test with 2+ players)
 - Source: the ithappy City Characters pack from the Tidy Pills repo (developer's call: same team licence), sparse clone at
