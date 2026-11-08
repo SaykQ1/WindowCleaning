@@ -128,7 +128,10 @@ for name in ("BoardPoint",):
         BS.add_component(gd, "SceneComponent", name, "Root")
 BS.set_component_property(gd, "BoardPoint", "RelativeLocation", "(X=20,Y=0,Z=100)")   # capsule centre when standing
 BS.set_property(gd, "bReplicates", "True")
-BS.set_property(gd, "NetUpdateFrequency", "20.0")
+BS.set_property(gd, "NetUpdateFrequency", "30.0")
+# the city's replicated traffic starved the lift (priority 1): LiftZ reached clients ~once a second
+BS.set_property(gd, "MinNetUpdateFrequency", "15.0")
+BS.set_property(gd, "NetPriority", "4.0")
 if BS.variable_exists(gd, "MinOffset"):                    # old layout: lift hung from the roof (0 = top)
     BS.remove_member_variable(gd, "MinOffset", False)
 for n, t, d, e in [("LiftZ", "float", "0.0", False),        # height above StartZ (0 = street level), server-written, replicated
@@ -137,10 +140,12 @@ for n, t, d, e in [("LiftZ", "float", "0.0", False),        # height above Start
                    ("StartZ", "float", "0.0", False),
                    ("UpHolds", "int", "0", False), ("DownHolds", "int", "0", False),
                    ("LiftSpeed", "float", "200.0", False), ("LiftAccel", "float", "150.0", False),
-                   ("Base_LiftSpeed", "float", "200.0", False)]:
+                   ("Base_LiftSpeed", "float", "200.0", False),
+                   ("LiftStamp", "float", "0.0", False)]:     # server world time of the replicated LiftZ / LiftVel
     var(gd, n, t, d, editable=e)
 compile_bp(gd)
-unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gd), "LiftZ", unreal.BlueprintVariableReplication.REPLICATED)
+for _n in ("LiftZ", "LiftVel", "LiftStamp"):
+    unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gd), _n, unreal.BlueprintVariableReplication.REPLICATED)
 exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/tuning.py", encoding="utf-8").read())
 build_load_tuning(gd, "gondola")
 
@@ -184,10 +189,19 @@ clamped = g.call(KML, "FClamp", Value=R(raw), Min=0.0, Max=R(g.get("MaxOffset"),
 hit = g.branch(R(g.call(KML, "NotEqual_DoubleDouble", A=R(raw), B=R(clamped))))
 stop = g.set("LiftVel", 0.0)
 sZ = g.set("LiftZ", R(clamped))
-# client: ease towards the replicated offset
+gsb = lambda: R(g.call("GameplayStatics", "GetGameState"))
+now = lambda: R(g.call("GameStateBase", "GetServerWorldTimeSeconds", target=gsb()))
+sStamp = g.set("LiftStamp", now())
+# client: predict. Moves at the replicated LiftVel every frame and eases towards where the server is NOW (last LiftZ
+# + LiftVel x its age on the synced server clock), so sparse / uneven updates no longer make the cradle stop and jump
 cur = g.call(KML, "Subtract_DoubleDouble", A=R(g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation"))), "Z"),
              B=R(g.get("StartZ"), "StartZ"))
-cZ = g.call(KML, "FInterpTo", Current=R(cur), Target=R(g.get("LiftZ"), "LiftZ"), DeltaTime=dt, InterpSpeed=8.0)
+age = g.call(KML, "FClamp", Min=0.0, Max=1.0, Value=R(g.call(KML, "Subtract_DoubleDouble", A=now(), B=R(g.get("LiftStamp"), "LiftStamp"))))
+target = g.call(KML, "FClamp", Min=0.0, Max=R(g.get("MaxOffset"), "MaxOffset"),
+                Value=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("LiftZ"), "LiftZ"),
+                               B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("LiftVel"), "LiftVel"), B=R(age))))))
+pred = g.call(KML, "Add_DoubleDouble", A=R(cur), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("LiftVel"), "LiftVel"), B=dt)))
+cZ = g.call(KML, "FInterpTo", Current=R(pred), Target=R(target), DeltaTime=dt, InterpSpeed=4.0)
 srvOff = R(g.get("LiftZ"), "LiftZ")
 off = g.call(KML, "SelectFloat", A=srvOff, B=R(cZ), bPickA=R(g.call("Actor", "HasAuthority")))
 lv = g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation")))
@@ -197,7 +211,7 @@ g.exec_((tick, "then"), (auth, "execute"))
 g.exec_((auth, "then"), sV, (hit, "execute"))
 g.exec_((hit, "then"), stop, sZ)
 g.exec_((hit, "else"), sZ)
-g.exec_(sZ, mv)
+g.exec_(sZ, sStamp, mv)
 g.exec_((auth, "else"), mv)
 g.flush()
 print("gondola", compile_bp(gd)); EAL.save_asset(gd)

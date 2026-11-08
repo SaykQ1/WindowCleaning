@@ -67,8 +67,9 @@ LOOKS = [
 ]
 # recolour per part: "family" = saturated cool hues -> teal, warm -> orange; "teal"/"orange" = force every mid tone
 RECOLOUR = {
-    "Male:Cleaner_Shirt": "teal", "Male:Repairman_Hat": "orange", "Male:Garbageman_Gloves": "orange",
-    "Female:Cleaner_Gloves": "orange",
+    "Male:Cleaner_Shirt": "teal", "Male:Repairman_Hat": "orange",
+    # gloves one flat colour (developer 2026-11-08: no white finger tips)
+    "Male:Garbageman_Gloves": "orange_solid", "Female:Cleaner_Gloves": "orange_solid",
     "Shirt": "family", "Pants": "family", "Overall": "family", "Outwear": "family", "Builder_Hat_02": "family",
 }
 
@@ -134,7 +135,10 @@ class Atlas:
 
 def recolour(obj, mode, atlas):
     """Faces of one source hue move together by one UV offset (keeps the pack's shading, no seams inside a region).
-    family: saturated faces, clustered by hue; cool -> teal, warm -> orange. teal / orange: every face but near-black."""
+    family: saturated faces, clustered by hue; cool -> teal, warm -> orange. teal / orange: every face but near-black.
+    orange_solid: every face of the part onto the one atlas texel of its orange (no differently painted tips / seams)."""
+    solid = mode.endswith("_solid")
+    mode = mode.replace("_solid", "")
     me = obj.data
     uvl = me.uv_layers.active.data
     clusters = {}
@@ -148,7 +152,7 @@ def recolour(obj, mode, atlas):
                 continue
             key = int(round(h / 0.08)) % 13
         else:
-            if v < 0.1:
+            if v < 0.1 and not solid:
                 continue
             key = 0
         clusters.setdefault(key, []).append((loops, cu, cv, h, s, v))
@@ -165,7 +169,7 @@ def recolour(obj, mode, atlas):
         du, dv = tu - ref[1], tv - ref[2]
         for loops, *_ in faces:
             for i in loops:
-                uvl[i].uv = (uvl[i].uv[0] + du, uvl[i].uv[1] + dv)
+                uvl[i].uv = (tu, tv) if solid else (uvl[i].uv[0] + du, uvl[i].uv[1] + dv)
         moved += len(faces)
     return moved
 

@@ -16,7 +16,7 @@ Authored at the DT_Tools sizes at scale 1 (NOMINAL below): the BP scales by Radi
                   colours, orange backing plate and dark hub (x -10..0). The BP rotates it about X.
 Gloves (exported apart as SM_Tool_<name>_Glove, same frame; the BP shows them to the owner only, other players see
 the avatar's own hand holding the tool): orange rubber mitt made of four finger rings around the grip (hammer grip), a thumb along the top, a knuckle
-block and a cuff, so the hand reads from the first-person camera (looking +X at the back of the hand).
+block (no cuff band: the gloves are unused now and their cream wrist ring floated by the avatar's hand), so the hand reads from the first-person camera (looking +X at the back of the hand).
 """
 import json
 import math
@@ -155,7 +155,6 @@ def glove(b, x_tip, x_wrist, gr, z=0.0):
     b.cyl(GLOVE, "x", 0.6, z + gr + 1.4, 1.9, x_tip - 4, x_wrist - pitch, 8, "glove")                   # thumb along the top
     b.sphere(GLOVE, x_tip - 4, 0.6, z + gr + 1.4, 1.9, "glove")
     b.cyl(GLOVE, "x", 0, z, gr + 2.4, x_wrist - 0.5, x_wrist + 8, 10, "glove")                            # wrist
-    b.ring(CREAM, "x", 0, z, gr + 2.4, gr + 3.2, x_wrist + 8, x_wrist + 10, 10, "cuff")                 # cuff band
 
 
 def handle(b, x_head, grip_len=12.0, stub_to=None):
@@ -199,7 +198,6 @@ def sponge():
     b.cyl(GLOVE, "y", -11, -2, 1.9, 8, 15.5, 8, "glove")                 # thumb along the side
     b.sphere(GLOVE, -11, 15.5, -2, 1.9, "glove")
     b.cyl(GLOVE, "x", 0, -3, 5.4, -24, -13.5, 10, "glove")               # wrist
-    b.ring(CREAM, "x", 0, -3, 5.4, 6.2, -26, -24, 10, "cuff")
     return b
 
 

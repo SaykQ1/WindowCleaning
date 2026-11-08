@@ -57,6 +57,16 @@
      tool followed the view up to 35 deg above the shoulder, and on this big-headed rig shoulder height is chin
      height. `ToolRestPitchMax` 35 -> 0: looking up keeps the level-view carry, only the head tilts (checked from the
      client's view at +30 / +60 deg). In first person the tool leaves the view when looking up.
+  5. Client gondola stuttered (AI-measured): LiftZ reached the client only ~once a second (priority 1, starved by the
+     replicated city traffic), the cradle stood still ~50 frames then jumped up to 60 cm. BP_Gondola: NetPriority 4,
+     NetUpdateFrequency 30, MinNetUpdateFrequency 15; LiftVel + LiftStamp (server world time) replicated, the client
+     predicts (moves at LiftVel, eases to LiftZ + LiftVel x age). Measured: client follows the server step for step,
+     ~2.5 cm behind (was 100-300 cm).
+  6. Tool cuff rings removed (cream wrist band of the unused glove meshes, left floating by the hand): build_tools.py
+     -> 02c_city re-import -> 05_character (re-points the Tool_* meshes). Sponge is now 8 cm deep (bounds were the cuff).
+  7. Gloves one flat red-orange: build_cleaners.py `orange_solid` recolour (every glove face on one atlas texel, no
+     white finger tips) -> Blender -> 02f_characters (slow: ~11 s per old clip deleted) -> 02g_anim rebuilt against the
+     re-imported clips. Checked by screenshot, owner and remote.
   - Test kit (scratchpad, not in the repo): Python slate-tick recorder + AddMovementInput / IA_Look injection /
     DoBoard / ServerLift / DoUnboard / HighResShot. PIE in the background needs the editor's
     bThrottleCPUWhenNotForeground off (restored afterwards).
