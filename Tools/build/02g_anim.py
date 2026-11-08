@@ -1,8 +1,9 @@
 """ABP_Cleaner: the cleaner avatar's Animation Blueprint (skeleton SKEL_Cleaner, 02f_characters).
 
 AnimGraph:  11 Sequence Players (CLIPS order, looping)  ->  Blend Poses by Int (ActiveChildIndex = ClipId, 0.15 s)
-            -> Local To Component -> Modify Bone Spine1 (additive world yaw = SpineDelta, seated twist) -> Two Bone IK on RightHand (effector = HandLoc, world space, Alpha = IKAlpha)
-            -> Modify Bone RightHand (rotation replace, world space = HandRot, Alpha = IKAlpha)
+            -> Layered Blend per Bone (right fingers -> Local Space Ref Pose, weight HandOpen: open hand on the sponge)
+            -> Local To Component -> Modify Bone Spine1 (additive world yaw = SpineDelta, seated twist) -> Two Bone IK on RightHand (effector = HandLoc, component space, Alpha = IKAlpha)
+            -> Modify Bone RightHand (rotation replace, component space = HandRot, Alpha = IKAlpha)
             -> Component To Local -> Output Pose
 BP_CleanerCharacter.UpdateAvatar writes ClipId / HandLoc / HandRot / IKAlpha every frame: on the owner the right
 hand reaches its tool (wherever the mouse put it on the glass); other players keep IKAlpha 0 (their tool is attached
@@ -28,7 +29,8 @@ if not EAL.does_asset_exist(PATH):
     print("created", PATH)
 
 for n, t, d in [("ClipId", "int", "0"), ("IKAlpha", "float", "0.0"), ("HandLoc", "FVector", ""), ("HandRot", "FRotator", ""),
-                ("HeadDelta", "FRotator", ""), ("SpineDelta", "FRotator", "")]:
+                ("HeadDelta", "FRotator", ""), ("SpineDelta", "FRotator", ""), ("HandOpen", "float", "0.0"),
+                ("HandToolLoc", "FVector", ""), ("HandToolRot", "FRotator", ""), ("ToolComp", "SceneComponent", "")]:
     var(PATH, n, t, d)
 print("vars", compile_bp(PATH)[0])
 
@@ -76,11 +78,27 @@ for i, p in enumerate(players):
     assert AG.connect_anim_nodes(PATH, G_, p, "Pose", blend, f"BlendPose_{i}"), f"player {i}"
 assert BS.connect_nodes(PATH, G_, getter("ClipId", -1250, 300), "ClipId", blend, "ActiveChildIndex"), "ClipId"
 
-# component space: IK the right hand to HandLoc, then turn it to HandRot
+# open hand (HandOpen, from the tool's DT_Tools row): right fingers blended to the reference pose (straight)
+lb, lo = made("AnimGraphNode_LayeredBoneBlend", lambda: AG.add_layered_blend(PATH, G_, -850, 0))
+ln = lo.get_editor_property("node")
+txt = ln.export_text()
+fingers = ",".join(f'(BoneName="RightHand{x}1",BlendDepth=0)' for x in ("Index", "Middle", "Ring", "Pinky", "Thumb"))
+assert "LayerSetup=(())" in txt, txt
+ln.import_text(txt.replace("LayerSetup=(())", f"LayerSetup=((BranchFilters=({fingers})))"))
+lo.set_editor_property("node", ln)
+BS.refresh_node(PATH, G_, lb)
+assert "RightHandThumb1" in lo.get_editor_property("node").export_text(), "finger filters"
+ref = BS.create_node_by_key(PATH, G_, "SPAWN AnimGraphNode_LocalRefPose|Local Space Ref Pose", -1000, 250)
+assert AG.connect_anim_nodes(PATH, G_, blend, "Pose", lb, "BasePose"), "open base"
+assert AG.connect_anim_nodes(PATH, G_, ref, "Pose", lb, "BlendPoses_0"), "open ref"
+assert BS.connect_nodes(PATH, G_, getter("HandOpen", -1000, 400), "HandOpen", lb, "BlendWeights_0"), "HandOpen"
+
+# component space: IK the right hand to HandLoc, then turn it to HandRot (both in the mesh's component space, so a
+# body moved by its movement / gondola after the character's tick carries the hand along instead of leaving it a frame behind)
 L2C = "SPAWN AnimGraphNode_LocalToComponentSpace|Local To Component"
 C2L = "SPAWN AnimGraphNode_ComponentToLocalSpace|Component To Local"
 l2c = BS.create_node_by_key(PATH, G_, L2C, -700, 0)
-assert AG.connect_anim_nodes(PATH, G_, blend, "Pose", l2c, "LocalPose"), "l2c"
+assert AG.connect_anim_nodes(PATH, G_, lb, "Pose", l2c, "LocalPose"), "l2c"
 # seated upper-body twist towards the look (SpineDelta, world-space yaw added to Spine1) before the hand IK, so the
 # arm reaches from where the shoulder really is
 sb, so = made("AnimGraphNode_ModifyBone", lambda: AG.add_modify_bone_node(PATH, G_, "Spine1", -550, -250))
@@ -97,7 +115,6 @@ ik, io = made("AnimGraphNode_TwoBoneIK", lambda: AG.add_two_bone_ik_node(PATH, G
 inode = io.get_editor_property("node")
 txt = inode.export_text()
 for a, b in [('IKBone=(BoneName="")', 'IKBone=(BoneName="RightHand")'),
-             ("EffectorLocationSpace=BCS_ComponentSpace", "EffectorLocationSpace=BCS_WorldSpace"),
              # pole = the animated elbow, so the arm keeps the clip's bend plane
              ('JointTarget=(bUseSocket=False,BoneReference=(BoneName="")', 'JointTarget=(bUseSocket=False,BoneReference=(BoneName="RightForeArm")'),
              ("JointTargetLocationSpace=BCS_ComponentSpace", "JointTargetLocationSpace=BCS_BoneSpace"),
@@ -113,7 +130,7 @@ assert BS.connect_nodes(PATH, G_, getter("IKAlpha", -650, 400), "IKAlpha", ik, "
 mb, mo = made("AnimGraphNode_ModifyBone", lambda: AG.add_modify_bone_node(PATH, G_, "RightHand", -100, 0))
 mn = mo.get_editor_property("node")
 mn.set_editor_property("rotation_mode", unreal.BoneModificationMode.BMM_REPLACE)
-mn.set_editor_property("rotation_space", unreal.BoneControlSpace.BCS_WORLD_SPACE)
+mn.set_editor_property("rotation_space", unreal.BoneControlSpace.BCS_COMPONENT_SPACE)
 mn.set_editor_property("translation_mode", unreal.BoneModificationMode.BMM_IGNORE)
 mn.set_editor_property("scale_mode", unreal.BoneModificationMode.BMM_IGNORE)
 mo.set_editor_property("node", mn)
@@ -138,6 +155,27 @@ assert BS.connect_nodes(PATH, G_, getter("HeadDelta", -50, 250), "HeadDelta", hb
 c2l = BS.create_node_by_key(PATH, G_, C2L, 450, 0)
 assert AG.connect_anim_nodes(PATH, G_, hb, "Pose", c2l, "ComponentPose"), "c2l"
 assert AG.connect_to_output_pose(PATH, G_, c2l, "Pose"), "output"
+# EventGraph: the character hands over the hand pose in the held tool's own space (HandToolLoc / HandToolRot, ToolComp);
+# here, during the mesh tick - after the movement, the gondola base and the network smoothing have moved body and
+# tool for this frame - it becomes the component-space HandLoc / HandRot. Hand and tool can no longer drift apart.
+compile_bp(PATH)
+eg = G(PATH, "EventGraph")
+for nd in BS.get_nodes_in_graph(PATH, "EventGraph", 0, "", False):
+    BS.delete_node(PATH, "EventGraph", nd.node_id)
+eg = G(PATH, "EventGraph")
+upd = eg.event("BlueprintUpdateAnimation")
+tc = lambda: R(eg.get("ToolComp"), "ToolComp")
+valid = eg.branch(R(eg.call("KismetSystemLibrary", "IsValid", Object=tc())))
+toolT = lambda: R(eg.call("SceneComponent", "K2_GetComponentToWorld", target=tc()))
+meshT = lambda: R(eg.call("SceneComponent", "K2_GetComponentToWorld", target=R(eg.call("AnimInstance", "GetOwningComponent"))))
+KM = "KismetMathLibrary"
+sL = eg.set("HandLoc", R(eg.call(KM, "InverseTransformLocation", T=meshT(),
+            Location=R(eg.call(KM, "TransformLocation", T=toolT(), Location=R(eg.get("HandToolLoc"), "HandToolLoc"))))))
+sR = eg.set("HandRot", R(eg.call(KM, "InverseTransformRotation", T=meshT(),
+            Rotation=R(eg.call(KM, "TransformRotation", T=toolT(), Rotation=R(eg.get("HandToolRot"), "HandToolRot"))))))
+eg.exec_((upd, "then"), (valid, "execute"))
+eg.exec_((valid, "then"), sL, sR)
+eg.flush()
 ok, errs, warns = compile_bp(PATH)
 print("anim compiled", ok, errs, [w for w in warns][:5])
 assert ok and not errs

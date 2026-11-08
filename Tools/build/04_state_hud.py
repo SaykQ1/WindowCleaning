@@ -308,7 +308,7 @@ ensure_bp(lib, unreal.BlueprintFunctionLibrary)
 # ToolInfo(Index) -> row of DT_Tools by order (index clamped), plus the tool count
 func(lib, "ToolInfo", inputs=[("Index", "int")],
      outputs=[("DisplayName", "FString"), ("Price", "float"), ("Radius", "float"), ("Power", "float"), ("Thickness", "float"),
-              ("Grip", "FVector"), ("GripRot", "FRotator"), ("Count", "int")])
+              ("Grip", "FVector"), ("GripRot", "FRotator"), ("HandOpen", "float"), ("Count", "int")])
 entry, result = entry_result(lib, "ToolInfo")
 g = G(lib, "ToolInfo")
 names = g.call("DataTableFunctionLibrary", "GetDataTableRowNames", Table=DT_TOOLS)
@@ -321,7 +321,7 @@ g.exec_((entry, "then"), names, (row, "execute"))
 g.exec_((row, "then"), (result, "execute"))
 g.exec_((row, "RowNotFound"), (result, "execute"))
 for out, fld in [("DisplayName", "DisplayName"), ("Price", "Price"), ("Radius", "Radius"), ("Power", "Power"), ("Thickness", "Thickness"),
-                 ("Grip", "Grip"), ("GripRot", "GripRot")]:
+                 ("Grip", "Grip"), ("GripRot", "GripRot"), ("HandOpen", "HandOpen")]:
     g.link((row, f[fld]), (result, out))
 g.link(R(cnt), (result, "Count"))
 g.flush()

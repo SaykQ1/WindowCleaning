@@ -58,6 +58,14 @@ CHAIR_LOC = "(X=-45,Y=0,Z=30)"
 # first-person eyes (A_Cleaner_* Head bone + 10 forward / 10 up, through the mesh offsets above)
 CAM_WALK = "(X=8,Y=0,Z=70)"
 CAM_SIT = "(X=-39,Y=0,Z=56)"
+# the eye turns about the Neck bone (A_Cleaner_Sit_Rope / Idle_H, AnimPose): looking down carries it ~20 cm forward over
+# the chest like a real head, instead of staring into the shirt collar from inside
+NECK_SIT, NECK_WALK = "(X=-49.6,Y=0,Z=36.5)", "(X=-6.5,Y=0,Z=51.5)"
+EYE_SIT, EYE_WALK = "(X=10.6,Y=0,Z=19.5)", "(X=14.5,Y=0,Z=18.5)"   # CAM_* - NECK_*
+# RightArm (shoulder) in the clips' rest pose, actor space (same AnimPose measure): the tool's rest reach cone hangs
+# from this fixed point, not from the animated socket, so running / breathing never shakes the held tool. Seated, it
+# turns with the spine twist about Spine1 (SPINE_SIT).
+SH_SIT, SH_WALK, SPINE_SIT = "(X=-48.0,Y=15.8,Z=29.8)", "(X=-3.7,Y=13.1,Z=45.7)", "(X=-43.8,Y=0,Z=7.2)"
 # Tool holder in the avatar's RightHand for other players: palm centre, +X along the fingers (RightHand ->
 # RightHandMiddle1), +Z along the knuckles from pinky to index (thumb-up fist = up while carrying). Bone-relative,
 # measured with AnimPose on A_Cleaner_Idle_H. Each tool's DT_Tools Grip point is moved onto it.
@@ -135,14 +143,14 @@ for n, t, d, e in [
     ("S_GripRot", "FRotator", "", False),                                     # and its rotation in the palm frame
     ("S_LookSm", "FRotator", "", False),                                      # smoothed RepLook (other players)
     ("RepToolRot", "FRotator", "", False),                                    # owner's tool rotation for other players
-    ("AvatarHandMin", "float", "30.0", True), ("AvatarHandFwd", "float", "15.0", True),
+    ("AvatarHandMin", "float", "20.0", True), ("AvatarHandFwd", "float", "15.0", True),
     ("AvatarHeadPitchMax", "float", "50.0", True), ("AvatarHeadYawMax", "float", "70.0", True),
     ("S_PrevLoc", "FVector", "", False), ("S_AvVel", "FVector", "", False),
     ("AvatarTwistK", "float", "0.5", True), ("AvatarTwistMax", "float", "35.0", True),
-    ("S_TorsoYaw", "float", "0.0", False),                                    # world yaw of the chest (body + seated twist)
+    ("S_TorsoYaw", "float", "0.0", False), ("S_HandOpen", "float", "0.0", False),                                    # world yaw of the chest (body + seated twist)
     ("ToolRestYawMin", "float", "-30.0", True), ("ToolRestYawMax", "float", "70.0", True),
     ("ToolRestPitchMin", "float", "-60.0", True), ("ToolRestPitchMax", "float", "35.0", True),
-    ("ToolRestReachMin", "float", "32.0", True), ("ToolRestReachMax", "float", "45.0", True),
+    ("ToolRestReachMin", "float", "42.0", True), ("ToolRestReachMax", "float", "52.0", True),
 ]:
     var(bp, n, t, d, editable=e)
 print("vars", compile_bp(bp)[0])
@@ -549,9 +557,10 @@ for _i in range(len(TOOL_MESHES) - 2, -1, -1):
     _nomsel = R(g.call(KML, "SelectFloat", A=TOOL_MESHES[_i][2], B=_nomsel, bPickA=R(g.call(KML, "EqualEqual_IntInt", A=clamped, B=_i))))
 sGrip = g.set("S_Grip", (ti, "Grip"))
 sGripR = g.set("S_GripRot", (ti, "GripRot"))
+sHOpen = g.set("S_HandOpen", (ti, "HandOpen"))
 sK = g.set("S_ToolK", R(g.call(KML, "Divide_DoubleDouble", A=(ti, "Radius"), B=_nomsel)))
 chain = [cr, (ok, "execute")]
-after_ok = [ti, sR, sP, sT, sSR, sSH, sGrip, sGripR, sK] + meshset
+after_ok = [ti, sR, sP, sT, sSR, sSH, sGrip, sGripR, sHOpen, sK] + meshset
 for row, lvlv, stat in [("Trolley", "TrolleyLvl", "TrolleySpeed"), ("Winch", "WinchLvl", "WinchSpeed"), ("Push", "PushLvl", "PushOut")]:
     ui = g.call(LIB, "UpgradeInfo", RowName=row, Level=psg(g, lvlv))
     st = g.set(stat, R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Base_" + stat), "Base_" + stat), B=(ui, "Mult"))))
@@ -762,10 +771,15 @@ rope_id = g.call(KML, "SelectInt", A=6, B=5, bPickA=R(g.call(KML, "Greater_Doubl
                                                                    B=R(g.get("AvatarScrubMin"), "AvatarScrubMin"))))
 sClip = g.set("S_ClipId", R(g.call(KML, "SelectInt", A=R(walk_id), B=R(rope_id), bPickA=walking())))
 _v = lambda s: R(g.call(KML, "MakeVector", **dict(zip("XYZ", (float(p.split("=")[1]) for p in s.strip("()").split(","))))))
+mesh_loc = lambda: R(g.call(KML, "SelectVector", A=_v(MESH_WALK), B=_v(MESH_SIT), bPickA=walking()))
+mesh_rot = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=R(g.call(KML, "Add_DoubleDouble", A=-90.0, B=body_rel_yaw()))))
+# the body's mesh offset: cached as the Character's base offset, which the movement's network smoothing builds on for
+# other players (writing the mesh directly every frame threw their smoothing away -> body and hand popped on every
+# update); only the owner, who has no smoothing, writes it straight
+sCache = g.call("Character", "CacheInitialMeshOffset", MeshRelativeLocation=mesh_loc(), MeshRelativeRotation=mesh_rot())
+ownmesh = g.branch(local_c())
 sLoc = g.call("SceneComponent", "K2_SetRelativeLocationAndRotation", target=meshc(), bSweep="false", bTeleport="true",
-              NewLocation=R(g.call(KML, "SelectVector", A=_v(MESH_WALK), B=_v(MESH_SIT), bPickA=walking())),
-              NewRotation=R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0,
-                                   Yaw=R(g.call(KML, "Add_DoubleDouble", A=-90.0, B=body_rel_yaw())))))
+              NewLocation=mesh_loc(), NewRotation=mesh_rot())
 # ABP_Cleaner (02g_anim) blends to the clip; the play rate is the mesh's GlobalAnimRateScale:
 # real speed / the speed the clip was authored for (looks.json), so the feet stay planted
 abp = g.node("cast", {"target_class": "ABP_Cleaner"}, {"Object": R(g.call("SkeletalMeshComponent", "GetAnimInstance", target=meshc()))}, "cast")
@@ -795,17 +809,24 @@ aHead = g.node("member_set", {"member": "HeadDelta", "class": "ABP_Cleaner_C"},
 local = g.branch(local_c())
 needhide = g.branch(R(g.call(KML, "Not_PreBool", A=R(g.call("SkinnedMeshComponent", "IsBoneHiddenByName", target=meshc(), BoneName="Head")))))
 hide = g.call("SkinnedMeshComponent", "HideBoneByName", target=meshc(), BoneName="Head", PhysBodyOption="PBO_None")
+_yawr = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=look_y()))
+_eye = lambda e: R(g.call(KML, "GreaterGreater_VectorRotator", A=_v(e), B=R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=look_p(), Yaw=look_y()))))
 camloc = g.call("SceneComponent", "K2_SetRelativeLocation", target=R(g.get("Camera"), "Camera"), bSweep="false", bTeleport="true",
-                NewLocation=R(g.call(KML, "SelectVector", bPickA=walking(), B=_v(CAM_SIT),
-                                     A=R(g.call(KML, "GreaterGreater_VectorRotator", A=_v(CAM_WALK),
-                                                B=R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=look_y())))))))
+                NewLocation=R(g.call(KML, "SelectVector", bPickA=walking(),
+                                     B=R(g.call(KML, "Add_VectorVector", A=_v(NECK_SIT), B=_eye(EYE_SIT))),
+                                     A=R(g.call(KML, "Add_VectorVector", B=_eye(EYE_WALK),
+                                                A=R(g.call(KML, "GreaterGreater_VectorRotator", A=_v(NECK_WALK), B=_yawr())))))))
 # everyone else: their tool follows the replicated tool transform (5 Hz, smoothed); the hand IK below holds it
 toolc = lambda: R(g.get("Tool"), "Tool")
+# (RepToolLoc / RepToolRot are in the actor's space: the body's own motion never makes the tool trail behind)
+actT = lambda: R(g.call("Actor", "GetTransform"))
 tplace = g.call("SceneComponent", "K2_SetWorldLocationAndRotation", target=toolc(), bSweep="false", bTeleport="true",
-                NewLocation=R(g.call(KML, "VInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())),
-                                     Target=R(g.get("RepToolLoc"), "RepToolLoc"), DeltaTime=dtp, InterpSpeed=12.0)),
-                NewRotation=R(g.call(KML, "RInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentRotation", target=toolc())),
-                                     Target=R(g.get("RepToolRot"), "RepToolRot"), DeltaTime=dtp, InterpSpeed=12.0)))
+                NewLocation=R(g.call(KML, "TransformLocation", T=actT(), Location=R(g.call(KML, "VInterpTo",
+                    Current=R(g.call(KML, "InverseTransformLocation", T=actT(), Location=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())))),
+                    Target=R(g.get("RepToolLoc"), "RepToolLoc"), DeltaTime=dtp, InterpSpeed=12.0)))),
+                NewRotation=R(g.call(KML, "TransformRotation", T=actT(), Rotation=R(g.call(KML, "RInterpTo",
+                    Current=R(g.call(KML, "InverseTransformRotation", T=actT(), Rotation=R(g.call("SceneComponent", "K2_GetComponentRotation", target=toolc())))),
+                    Target=R(g.get("RepToolRot"), "RepToolRot"), DeltaTime=dtp, InterpSpeed=12.0)))))
 # right hand onto the tool (everyone): palm = the tool's Grip point, turned by the tool rotation less its GripRot;
 # hand bone = palm frame undone (HAND_LOC / HAND_ROT); target kept AvatarHandMin from the shoulder and
 # AvatarHandFwd in front of the body, so a tool pulled against the chest cannot fold the arm through it
@@ -822,24 +843,44 @@ _hr = dict(zip(("Pitch", "Yaw", "Roll"), (float(p.split("=")[1]) for p in HAND_R
 hand_in_palm = g.call(KML, "InvertTransform", T=R(g.call(KML, "MakeTransform", Location=R(g.call(KML, "MakeVector", **_hv)),
                       Rotation=R(g.call(KML, "MakeRotator", **_hr)), Scale=one())))
 hand_w = g.call(KML, "BreakTransform", InTransform=R(g.call(KML, "ComposeTransforms", A=R(hand_in_palm), B=R(palm))))
-shoulder = lambda: R(g.call("SceneComponent", "GetSocketLocation", target=meshc(), InSocketName="RightArm"))
+# shoulder = the fixed rest-pose point (SH_*, turning with the chest), not the animated socket: a running / bobbing
+# shoulder must not push the target around (the arm's bend absorbs the bob, the hand stays on the tool)
+_vv = lambda s: R(g.call(KML, "MakeVector", **dict(zip("XYZ", (float(p.split("=")[1]) for p in s.strip("()").split(","))))))
+_rel = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=R(g.call(KML, "NormalizeAxis", Angle=R(g.call(KML, "Subtract_DoubleDouble",
+                A=R(g.get("S_TorsoYaw"), "S_TorsoYaw"), B=R(g.call(KML, "BreakRotator", InRot=R(g.call("Actor", "K2_GetActorRotation"))), "Yaw")))))))
+_sh_local = lambda: R(g.call(KML, "SelectVector", bPickA=walking(),
+                             A=R(g.call(KML, "GreaterGreater_VectorRotator", A=_vv(SH_WALK), B=_rel())),
+                             B=R(g.call(KML, "Add_VectorVector", A=_vv(SPINE_SIT),
+                                        B=R(g.call(KML, "GreaterGreater_VectorRotator", B=_rel(),
+                                                   A=R(g.call(KML, "Subtract_VectorVector", A=_vv(SH_SIT), B=_vv(SPINE_SIT)))))))))
+shoulder = lambda: R(g.call(KML, "TransformLocation", T=R(g.call("Actor", "GetTransform")), Location=_sh_local()))
 d = lambda: R(g.call(KML, "Subtract_VectorVector", A=(hand_w, "Location"), B=shoulder()))
 t1 = g.call(KML, "Add_VectorVector", A=shoulder(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call(KML, "Normal", A=d(), Tolerance=0.0001)),
             B=R(g.call(KML, "FMax", A=R(g.call(KML, "VSize", A=d())), B=R(g.get("AvatarHandMin"), "AvatarHandMin"))))))
 ahead = g.call(KML, "Dot_VectorVector", A=R(g.call(KML, "Subtract_VectorVector", A=R(t1), B=shoulder())), B=torso_fwd())
 t2 = g.call(KML, "Add_VectorVector", A=R(t1), B=R(g.call(KML, "Multiply_VectorFloat", A=torso_fwd(),
             B=R(g.call(KML, "FMax", A=0.0, B=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("AvatarHandFwd"), "AvatarHandFwd"), B=R(ahead))))))))
-aLoc = g.node("member_set", {"member": "HandLoc", "class": "ABP_Cleaner_C"}, {"self": aio(), "HandLoc": R(t2)}, "ms")
-aRot = g.node("member_set", {"member": "HandRot", "class": "ABP_Cleaner_C"}, {"self": aio(), "HandRot": (hand_w, "Rotation")}, "ms")
+meshT = lambda: R(g.call("SceneComponent", "K2_GetComponentToWorld", target=meshc()))
+# handed over in the tool's own space: ABP_Cleaner turns it into component space during the mesh tick, after this
+# frame's movement / gondola ride / network smoothing, so the hand sits on the tool wherever both end up
+aLoc = g.node("member_set", {"member": "HandToolLoc", "class": "ABP_Cleaner_C"},
+              {"self": aio(), "HandToolLoc": R(g.call(KML, "InverseTransformLocation", T=toolT(), Location=R(t2)))}, "ms")
+aRot = g.node("member_set", {"member": "HandToolRot", "class": "ABP_Cleaner_C"},
+              {"self": aio(), "HandToolRot": R(g.call(KML, "InverseTransformRotation", T=toolT(), Rotation=(hand_w, "Rotation")))}, "ms")
+aTool = g.node("member_set", {"member": "ToolComp", "class": "ABP_Cleaner_C"}, {"self": aio(), "ToolComp": toolc()}, "ms")
+aOpen = g.node("member_set", {"member": "HandOpen", "class": "ABP_Cleaner_C"}, {"self": aio(), "HandOpen": R(g.get("S_HandOpen"), "S_HandOpen")}, "ms")
 aOn = g.node("member_set", {"member": "IKAlpha", "class": "ABP_Cleaner_C"}, {"self": aio(), "IKAlpha": 1.0}, "ms")
-g.exec_(sSpd, sPrev, sLookSm, sVel, sPL, sClip, sTorso, sLoc, sRate, (abp, "execute"))
+g.exec_(sSpd, sPrev, sLookSm, sVel, sPL, sClip, sTorso, sCache, (ownmesh, "execute"))
+g.exec_((ownmesh, "then"), sLoc, sRate)
+g.exec_((ownmesh, "else"), sRate)
+g.exec_(sRate, (abp, "execute"))
 g.exec_((abp, "then"), aClip, aSpine, aHead, (local, "execute"))
 g.exec_((local, "then"), (needhide, "execute"))
 g.exec_((needhide, "then"), hide, camloc)
 g.exec_((needhide, "else"), camloc)
 g.exec_(camloc, aLoc)
 g.exec_((local, "else"), tplace, aLoc)
-g.exec_(aLoc, aRot, aOn)
+g.exec_(aLoc, aRot, aTool, aOpen, aOn)
 g.flush()
 compile_bp(bp)
 
@@ -1292,8 +1333,10 @@ g = G(bp, eg)
 g.exec_((ev_pose, "then"), g.set("RepToolLoc", (ev_pose, "ToolLoc")), g.set("RepLook", (ev_pose, "Look")),
         g.set("RepToolRot", (ev_pose, "ToolRot")))
 send = g.call("BP_CleanerCharacter_C", "ServerPose",
-              ToolLoc=R(g.call("SceneComponent", "K2_GetComponentLocation", target=R(g.get("Tool"), "Tool"))),
-              ToolRot=R(g.call("SceneComponent", "K2_GetComponentRotation", target=R(g.get("Tool"), "Tool"))),
+              ToolLoc=R(g.call(KML, "InverseTransformLocation", T=R(g.call("Actor", "GetTransform")),
+                               Location=R(g.call("SceneComponent", "K2_GetComponentLocation", target=R(g.get("Tool"), "Tool"))))),
+              ToolRot=R(g.call(KML, "InverseTransformRotation", T=R(g.call("Actor", "GetTransform")),
+                               Rotation=R(g.call("SceneComponent", "K2_GetComponentRotation", target=R(g.get("Tool"), "Tool"))))),
               Look=R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=R(g.get("LookPitch"), "LookPitch"), Yaw=R(g.get("LookYaw"), "LookYaw"))))
 g.exec_((HUD_TAIL, "then"), send)
 g.flush()
@@ -1395,7 +1438,16 @@ rest = g.call(KML, "Add_VectorVector",
 # left / up / down the tool stays where the hand can hold it instead of folding or over-stretching the arm.
 tget = lambda n: R(g.get(n), n)
 torso = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=tget("S_TorsoYaw")))
-shoulder = lambda: R(g.call("SceneComponent", "GetSocketLocation", target=tget("Mesh"), InSocketName="RightArm"))
+_vv = lambda s: R(g.call(KML, "MakeVector", **dict(zip("XYZ", (float(p.split("=")[1]) for p in s.strip("()").split(","))))))
+_rel = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=R(g.call(KML, "NormalizeAxis", Angle=R(g.call(KML, "Subtract_DoubleDouble",
+                A=tget("S_TorsoYaw"), B=R(g.call(KML, "BreakRotator", InRot=R(g.call("Actor", "K2_GetActorRotation"))), "Yaw")))))))
+_walk = lambda: R(g.call(KML, "BooleanOR", A=tget("bOnGondola"), B=tget("bOnFoot")))
+_sh_local = lambda: R(g.call(KML, "SelectVector", bPickA=_walk(),
+                             A=R(g.call(KML, "GreaterGreater_VectorRotator", A=_vv(SH_WALK), B=_rel())),
+                             B=R(g.call(KML, "Add_VectorVector", A=_vv(SPINE_SIT),
+                                        B=R(g.call(KML, "GreaterGreater_VectorRotator", B=_rel(),
+                                                   A=R(g.call(KML, "Subtract_VectorVector", A=_vv(SH_SIT), B=_vv(SPINE_SIT)))))))))
+shoulder = lambda: R(g.call(KML, "TransformLocation", T=R(g.call("Actor", "GetTransform")), Location=_sh_local()))
 lv = g.call(KML, "LessLess_VectorRotator", A=R(g.call(KML, "Subtract_VectorVector", A=R(rest), B=shoulder())), B=torso())
 lr = g.call(KML, "BreakRotator", InRot=R(g.call(KML, "MakeRotFromX", X=R(lv))))
 cdir = g.call(KML, "GetForwardVector", InRot=R(g.call(KML, "MakeRotator", Roll=0.0,
@@ -1452,9 +1504,13 @@ sLast = g.set("LastToolLoc", (hit, "Location"))
 sOff = g.set("S_ToolLoc", R(rest))
 glassF = g.set("bToolOnGlass", "false")
 toolc = lambda: R(g.get("Tool"), "Tool")
+# smoothed in the actor's space: walking / riding the gondola / swinging moves the tool with the body at once
+actT = lambda: R(g.call("Actor", "GetTransform"))
 place = g.call("SceneComponent", "K2_SetWorldLocation", target=toolc(), bSweep="false", bTeleport="true",
-               NewLocation=R(g.call(KML, "VInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())),
-                                    Target=R(g.get("S_ToolLoc"), "S_ToolLoc"), DeltaTime=(entry, "DeltaTime"), InterpSpeed=28.0)))
+               NewLocation=R(g.call(KML, "TransformLocation", T=actT(), Location=R(g.call(KML, "VInterpTo",
+                   Current=R(g.call(KML, "InverseTransformLocation", T=actT(), Location=R(g.call("SceneComponent", "K2_GetComponentLocation", target=toolc())))),
+                   Target=R(g.call(KML, "InverseTransformLocation", T=actT(), Location=R(g.get("S_ToolLoc"), "S_ToolLoc"))),
+                   DeltaTime=(entry, "DeltaTime"), InterpSpeed=28.0)))))
 g.exec_((entry, "then"), trace, (cast, "execute"))
 g.exec_((cast, "then"), sOn, sDir, sOnR, (stroke, "execute"))
 g.exec_((stroke, "then"), (auth, "execute"))

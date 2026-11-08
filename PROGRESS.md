@@ -36,6 +36,26 @@
   3. Seated upper body twists towards the look on the rope: ABP_Cleaner `SpineDelta` (Spine1, world yaw, before the
      hand IK) = look yaw x `AvatarTwistK` 0.5, max `AvatarTwistMax` 35; head yaw is the rest. `S_TorsoYaw` (chest
      frame) is shared by the head nod, the IK forward clamp and the tool reach cone.
+- Developer test feedback round 3, fixed and AI-tested in 2-player PIE (2026-11-08; developer handed PIE over):
+  1. Looking down showed the inside of the shirt collar: the first-person eye now turns about the Neck bone like a
+     real head (`NECK_*` + `EYE_*` rotated by the look, measured with AnimPose); looking down carries it ~20 cm
+     forward over the chest. Checked: -80 deg shows legs / belly / feet on the glass.
+  2. Sponge held like a claw: new DT_Tools `HandOpen` column (sponge 1, others 0) -> ABP_Cleaner Layered Blend per
+     Bone blends the right fingers to the Local Space Ref Pose (straight). Sponge `Grip` moved to (-11.8,-0.7,0.6) so
+     the palm is centred on the sponge back (measured in PIE). Checked by screenshot: flat open hand on the sponge.
+  3. Hand IK stuttering while walking / riding the gondola: (a) the hand target was world space, computed in the
+     actor tick before movement / gondola base / network smoothing moved the body; now the character hands the pose
+     over in the tool's own space (`HandToolLoc/Rot`, `ToolComp`) and ABP_Cleaner's BlueprintUpdateAnimation turns it
+     into component space during the mesh tick; (b) the rest tool and the IK reach clamp hung from the animated
+     shoulder socket, so the run bob shook them; both now use a fixed rest-pose shoulder (`SH_SIT`/`SH_WALK`, turned
+     with the chest); (c) owner tool smoothing and the ServerPose tool transform are in actor space; (d) the mesh offset
+     goes through `CacheInitialMeshOffset` (only the owner writes the mesh directly), so other players' network
+     smoothing works. Tuning: `AvatarHandMin` 30 -> 20, `ToolRestReachMin/Max` 42 / 52 (sponge grip sits 12 cm behind
+     the tool origin). Measured per frame (hand bone in tool space), 4 views (owner + remote, server + client):
+     running 0.00 cm jitter (was up to 6.7 owner / 16 remote), gondola lift 7 m 0.00 cm.
+  - Test kit (scratchpad, not in the repo): Python slate-tick recorder + AddMovementInput / IA_Look injection /
+    DoBoard / ServerLift / DoUnboard / HighResShot. PIE in the background needs the editor's
+    bThrottleCPUWhenNotForeground off (restored afterwards).
   - 02g_anim: node objects are found by diffing before/after each add (deleted nodes linger under the graph and
     the old "newest index" lookup picked a stale BlendListByInt).
 

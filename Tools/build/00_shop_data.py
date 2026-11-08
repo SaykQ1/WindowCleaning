@@ -12,7 +12,8 @@ STRUCTS = {
     "FToolRow": [("DisplayName", "FString", ""), ("Price", "float", "0.0"), ("Radius", "float", "12.0"), ("Power", "float", "0.6"),
                  ("Thickness", "float", "0.0"),    # >0: squeegee blade, Radius = half blade length
                  ("Grip", "FVector", "(X=0,Y=0,Z=0)"),    # hand position on the tool mesh (cm, nominal size)
-                 ("GripRot", "FRotator", "(Pitch=0,Yaw=0,Roll=0)")],   # tool rotation in the palm frame (see below)
+                 ("GripRot", "FRotator", "(Pitch=0,Yaw=0,Roll=0)"),   # tool rotation in the palm frame (see below)
+                 ("HandOpen", "float", "0.0")],   # 0 = fist round a handle, 1 = flat open hand (fingers to the ref pose)
     "FUpgradeRow": [("DisplayName", "FString", ""), ("bTeamWide", "bool", "false"),
                      ("Price1", "float", "0.0"), ("Price2", "float", "0.0"), ("Price3", "float", "0.0"),
                      ("Mult1", "float", "1.25"), ("Mult2", "float", "1.5"), ("Mult3", "float", "1.75")],
@@ -61,7 +62,8 @@ if not any(_thk):
     print("migrated DT_Tools Thickness")
 # one-time migration: Grip = centre of the glove on each SM_Tool_* mesh (Tools/city/build_tools.py), where the
 # cleaner's hand holds it; other players see the tool in the avatar's RightHand with this point in the palm
-GRIPS = {"Sponge": (-11.8, 2.3, 6.6), "SmallSqueegee": (-29.7, 0.0, 0.6), "LargeSqueegee": (-29.7, 0.0, 0.6),
+GRIPS = {"Sponge": (-11.8, -0.7, 0.6),   # palm centred on the sponge back (was the glove centre -11.8, 2.3, 6.6)
+         "SmallSqueegee": (-29.7, 0.0, 0.6), "LargeSqueegee": (-29.7, 0.0, 0.6),
          "DoubleSqueegee": (-37.2, 0.0, 0.6), "RotaryBrush": (-37.2, 0.0, 24.6)}
 _gcol = next(c for c in unreal.DataTableFunctionLibrary.get_data_table_column_names(dt_tools) if str(c).startswith("Grip"))
 if all("X=0.0" in g and "Y=0.0" in g and "Z=0.0" in g
@@ -93,6 +95,17 @@ if all(all(f"{k}=0.0" in r for k in ("Pitch", "Yaw", "Roll"))
     assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(rows))
     EAL.save_asset(f"{D}/DT_Tools", False)
     print("migrated DT_Tools GripRot")
+# one-time migration: HandOpen = the sponge is held with a flat open hand on its back, handles in a fist
+_hcol = next(c for c in unreal.DataTableFunctionLibrary.get_data_table_column_names(dt_tools) if str(c).startswith("HandOpen"))
+if not any(float(x) for x in unreal.DataTableFunctionLibrary.get_data_table_column_as_string(dt_tools, _hcol)):
+    rows = json.loads(dt_tools.export_to_json_string() if hasattr(dt_tools, "export_to_json_string")
+                      else unreal.DataTableFunctionLibrary.export_data_table_to_json_string(dt_tools))
+    for r in rows:
+        hk = next(k for k in r if k.startswith("HandOpen"))
+        r[hk] = 1.0 if r["Name"] == "Sponge" else 0.0
+    assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(rows))
+    EAL.save_asset(f"{D}/DT_Tools", False)
+    print("migrated DT_Tools HandOpen")
 dt_up = table("DT_Upgrades", "FUpgradeRow",
               [{"Name": k, "DisplayName": n, "bTeamWide": t, "Price1": a, "Price2": b, "Price3": c, "Mult1": 1.25, "Mult2": 1.5, "Mult3": 1.75}
                for k, n, t, a, b, c in UPGRADES])
