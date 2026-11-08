@@ -8,6 +8,9 @@ public class WindowCleaning : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });
 
-		// Online (EOS) code is the only C++ in this project; dependencies are added when the online subsystem is written.
+		// Online (EOS) code is the only C++ in this project (WCOnlineSubsystem): Online Services v2 + EOS Game Services.
+		PrivateDependencyModuleNames.AddRange(new string[] {
+			"CoreOnline", "OnlineServicesInterface", "OnlineServicesCommon", "OnlineServicesEpicCommon", "EOSShared", "EOSSDK"
+		});
 	}
 }

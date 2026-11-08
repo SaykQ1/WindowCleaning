@@ -29,3 +29,6 @@ Content/Reels/
 
 # generated characters (rebuild with Blender: Tools/character/build_cleaners.py)
 Tools/character/out/
+
+# EOS client id / secret (never commit)
+Config/UserEngine.ini

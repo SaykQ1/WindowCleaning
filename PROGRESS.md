@@ -1,5 +1,19 @@
 # Progress
 
+## 2026-11-08 — O1: EOS login (device id) — BUILT + AI-tested (EOS login ok in PIE)
+- Online = Epic Online Services only, game ships on Steam (docs/decisions.md). UE Online Services v2 +
+  OnlineServicesEOSGS (EOS Connect, no Epic account); plugins OnlineServicesEOSGS, SocketSubsystemEOS, EOSShared,
+  OnlineSubsystemUtils.
+- Config/DefaultEngine.ini: OnlineServicesEngine, DefaultServices=Epic, [EOSSDK.Platform.WindowCleaning] Product /
+  Sandbox (Live) / Deployment ids, GameNetDriver = NetDriverEOS (P2P) with IpNetDriver fallback. Client ID + Secret in
+  Config/UserEngine.ini (git-ignored; a fresh clone needs it recreated; packaging will need them in the build).
+- C++ `UWCOnlineSubsystem` (GameInstanceSubsystem, Source/WindowCleaning): Login() = EOS_Connect_CreateDeviceId
+  (DuplicateNotAllowed = exists) -> IAuth::Login ExternalAuth DeviceIdAccessToken; BP: Login, GetLoginState,
+  GetLocalUserId, OnLoginComplete. Tested: PIE -> logged in, product user id 00029d48..., Stomp messaging connected.
+- Known: device id is per machine, so two windows on one PC are the same EOS user -> join tests need a second PC.
+  Only the Live sandbox exists in the portal (Dev sandbox advisable before release testing).
+- Next (O2): host / find / join a session with a short join code over EOS P2P; then (O3) the Blueprint main menu.
+
 ## 2026-11-08 — C6: first-person body + tool in hand — BUILT (compiles; developer to test)
 - `ABP_Cleaner` (`Tools/build/02g_anim.py`): 11 clip players -> Blend Poses by Int (ClipId, 0.15 s blends, replaces
   the old PlayAnimation switching) -> Two Bone IK RightHand (world effector HandLoc, stretch up to 1.25, pole = the
