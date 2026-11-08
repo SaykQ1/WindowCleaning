@@ -42,7 +42,7 @@ TUNING = {
         ("ToolRestYawMin", -30.0, "Tool|rest pose reach cone: deg left of the chest the right hand may hold the tool"),
         ("ToolRestYawMax", 70.0, "Tool|rest pose reach cone: deg right of the chest"),
         ("ToolRestPitchMin", -60.0, "Tool|rest pose reach cone: deg below the shoulder"),
-        ("ToolRestPitchMax", 35.0, "Tool|rest pose reach cone: deg above the shoulder"),
+        ("ToolRestPitchMax", 0.0, "Tool|rest pose reach cone: deg above the shoulder (0: looking up keeps the tool at shoulder height, no arm folded to the chin)"),
         ("ToolRestReachMin", 42.0, "Tool|rest pose: tool at least this far from the shoulder, cm (no arm folded into the face)"),
         ("ToolRestReachMax", 52.0, "Tool|rest pose: tool at most this far from the shoulder, cm (no over-stretched arm)"),
         ("AvatarRunMin", 215.0, "Avatar|cm/s: walk clips below, run clips above (play rate follows the real speed)"),

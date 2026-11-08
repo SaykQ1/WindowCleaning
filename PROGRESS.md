@@ -53,6 +53,10 @@
      smoothing works. Tuning: `AvatarHandMin` 30 -> 20, `ToolRestReachMin/Max` 42 / 52 (sponge grip sits 12 cm behind
      the tool origin). Measured per frame (hand bone in tool space), 4 views (owner + remote, server + client):
      running 0.00 cm jitter (was up to 6.7 owner / 16 remote), gondola lift 7 m 0.00 cm.
+  4. Client saw the host with the sponge at the chin and the arm folded (host looking up on the gondola): the rest
+     tool followed the view up to 35 deg above the shoulder, and on this big-headed rig shoulder height is chin
+     height. `ToolRestPitchMax` 35 -> 0: looking up keeps the level-view carry, only the head tilts (checked from the
+     client's view at +30 / +60 deg). In first person the tool leaves the view when looking up.
   - Test kit (scratchpad, not in the repo): Python slate-tick recorder + AddMovementInput / IA_Look injection /
     DoBoard / ServerLift / DoUnboard / HighResShot. PIE in the background needs the editor's
     bThrottleCPUWhenNotForeground off (restored afterwards).

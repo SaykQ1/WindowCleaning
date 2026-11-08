@@ -149,7 +149,7 @@ for n, t, d, e in [
     ("AvatarTwistK", "float", "0.5", True), ("AvatarTwistMax", "float", "35.0", True),
     ("S_TorsoYaw", "float", "0.0", False), ("S_HandOpen", "float", "0.0", False),                                    # world yaw of the chest (body + seated twist)
     ("ToolRestYawMin", "float", "-30.0", True), ("ToolRestYawMax", "float", "70.0", True),
-    ("ToolRestPitchMin", "float", "-60.0", True), ("ToolRestPitchMax", "float", "35.0", True),
+    ("ToolRestPitchMin", "float", "-60.0", True), ("ToolRestPitchMax", "float", "0.0", True),
     ("ToolRestReachMin", "float", "42.0", True), ("ToolRestReachMax", "float", "52.0", True),
 ]:
     var(bp, n, t, d, editable=e)
