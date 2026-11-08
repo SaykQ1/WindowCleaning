@@ -12,7 +12,19 @@
   GetLocalUserId, OnLoginComplete. Tested: PIE -> logged in, product user id 00029d48..., Stomp messaging connected.
 - Known: device id is per machine, so two windows on one PC are the same EOS user -> join tests need a second PC.
   Only the Live sandbox exists in the portal (Dev sandbox advisable before release testing).
-- Next (O2): host / find / join a session with a short join code over EOS P2P; then (O3) the Blueprint main menu.
+- O2 sessions (BUILT, partly AI-tested): HostSession(MapPath, MaxPlayers) = public EOS session with a 6-character
+  JOINCODE attribute (no 0/O/1/I/L), then OpenLevel ?listen on NetDriverEOS; FindSessions(Code) (empty = list, up to
+  20) -> FWCSessionResult rows (code, players incl. host, max); JoinFoundSession(Index) / JoinByCode(Code) -> JoinSession
+  -> GetResolvedConnectString ("EOS:<host product user id>") -> ClientTravel; LeaveSession(). Delegates OnHostComplete /
+  OnFindComplete / OnJoinComplete. Test console commands (log in first if needed): wc.Login, wc.Host, wc.Find [CODE],
+  wc.Join CODE, e.g. `UnrealEditor.exe WindowCleaning.uproject -game -log -ExecCmds="wc.Host"`.
+  [OnlineServices] bUseBuildIdOverride / BuildIdOverride=1 (sessions only match the same build id; bump on net breaks).
+  Tested (standalone -game): host logged in, session CS7MDZ created, map opened ?listen, EOS P2P listener bound; a
+  second process (-nullrhi) found it by code. NOT tested: the actual join + travel (needs a second PC: same machine =
+  same device id = same EOS user). Two full-render game processes on this PC crashed the renderer once (memory);
+  use -nullrhi for the second one.
+- Next (O3): Blueprint main menu (login on start, Host shows the code, Join box, session list), back-to-menu calls
+  LeaveSession; then a two-PC join test.
 
 ## 2026-11-08 — C6: first-person body + tool in hand — BUILT (compiles; developer to test)
 - `ABP_Cleaner` (`Tools/build/02g_anim.py`): 11 clip players -> Blend Poses by Int (ClipId, 0.15 s blends, replaces

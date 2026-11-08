@@ -2,10 +2,14 @@
 
 #include "Online/OnlineServices.h"
 #include "Online/Auth.h"
+#include "Online/Sessions.h"
 #include "Online/OnlineServicesEpicCommon.h"
 #include "IEOSSDKManager.h"
 #include "eos_sdk.h"
 #include "eos_connect.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWCOnline, Log, All);
 
@@ -13,6 +17,9 @@ using namespace UE::Online;
 
 namespace
 {
+	const FName SessionName(TEXT("GameSession"));
+	const FSchemaAttributeId JoinCodeKey(TEXT("JOINCODE"));
+
 	TSharedPtr<IOnlineServices> EpicServices()
 	{
 		return GetServices(EOnlineServices::Epic);
@@ -36,10 +43,16 @@ namespace
 	}
 }
 
+// ====================================================================== login (O1)
+
 void UWCOnlineSubsystem::Login()
 {
 	if (LoginState == EWCLoginState::LoggingIn || LoginState == EWCLoginState::LoggedIn)
 	{
+		if (LoginState == EWCLoginState::LoggedIn)
+		{
+			OnLoginComplete.Broadcast(true, FString());
+		}
 		return;
 	}
 	LoginState = EWCLoginState::LoggingIn;
@@ -106,7 +119,8 @@ void UWCOnlineSubsystem::LoginWithDeviceId()
 		}
 		if (Result.IsOk())
 		{
-			Self->LocalUserId = ToLogString(Result.GetOkValue().AccountInfo->AccountId);
+			Self->LocalAccountId = Result.GetOkValue().AccountInfo->AccountId;
+			Self->LocalUserId = ToLogString(Self->LocalAccountId);
 			Self->FinishLogin(true, FString());
 		}
 		else
@@ -128,4 +142,318 @@ void UWCOnlineSubsystem::FinishLogin(bool bSuccess, const FString& Error)
 		UE_LOG(LogWCOnline, Warning, TEXT("EOS login failed: %s"), *Error);
 	}
 	OnLoginComplete.Broadcast(bSuccess, Error);
+	TArray<TFunction<void()>> Pending = MoveTemp(AfterLogin);
+	AfterLogin.Reset();
+	if (bSuccess)
+	{
+		for (TFunction<void()>& Fn : Pending)
+		{
+			Fn();
+		}
+	}
+}
+
+void UWCOnlineSubsystem::RunLoggedIn(TFunction<void()> Then)
+{
+	if (LoginState == EWCLoginState::LoggedIn)
+	{
+		Then();
+		return;
+	}
+	AfterLogin.Add(MoveTemp(Then));
+	Login();
+}
+
+// ====================================================================== sessions (O2)
+
+FString UWCOnlineSubsystem::MakeJoinCode()
+{
+	// no 0/O, 1/I/L: easy to read out loud and type
+	static const TCHAR Alphabet[] = TEXT("ABCDEFGHJKMNPQRSTUVWXYZ23456789");
+	const int32 N = UE_ARRAY_COUNT(Alphabet) - 1;
+	FString Code;
+	for (int32 i = 0; i < 6; ++i)
+	{
+		Code.AppendChar(Alphabet[FMath::RandRange(0, N - 1)]);
+	}
+	return Code;
+}
+
+void UWCOnlineSubsystem::HostSession(const FString& MapPath, int32 MaxPlayers)
+{
+	TSharedPtr<IOnlineServices> Services = EpicServices();
+	if (LoginState != EWCLoginState::LoggedIn || !Services)
+	{
+		OnHostComplete.Broadcast(false, FString(), TEXT("Not logged in"));
+		return;
+	}
+	const FString Code = MakeJoinCode();
+
+	FCreateSession::Params Params;
+	Params.LocalAccountId = LocalAccountId;
+	Params.SessionName = SessionName;
+	Params.bPresenceEnabled = true;
+	Params.SessionSettings.SchemaName = FName(TEXT("GameSession"));
+	Params.SessionSettings.NumMaxConnections = FMath::Clamp(MaxPlayers, 1, 8);
+	Params.SessionSettings.JoinPolicy = ESessionJoinPolicy::Public;
+	Params.SessionSettings.bAllowNewMembers = true;
+	FCustomSessionSetting CodeSetting;
+	CodeSetting.Data = FSchemaVariant(Code);
+	CodeSetting.Visibility = ESchemaAttributeVisibility::Public;
+	Params.SessionSettings.CustomSettings.Add(JoinCodeKey, CodeSetting);
+
+	TWeakObjectPtr<UWCOnlineSubsystem> WeakThis(this);
+	Services->GetSessionsInterface()->CreateSession(MoveTemp(Params)).OnComplete([WeakThis, Code, MapPath](const TOnlineResult<FCreateSession>& Result)
+	{
+		UWCOnlineSubsystem* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+		if (Result.IsError())
+		{
+			const FString Error = Result.GetErrorValue().GetLogString();
+			UE_LOG(LogWCOnline, Warning, TEXT("CreateSession failed: %s"), *Error);
+			Self->OnHostComplete.Broadcast(false, FString(), Error);
+			return;
+		}
+		Self->bInSession = true;
+		Self->CurrentJoinCode = Code;
+		UE_LOG(LogWCOnline, Log, TEXT("Session hosted, join code %s, opening %s as listen server"), *Code, *MapPath);
+		Self->OnHostComplete.Broadcast(true, Code, FString());
+		// listen server on the GameNetDriver = NetDriverEOS (P2P): clients reach us by our EOS product user id
+		UGameplayStatics::OpenLevel(Self->GetGameInstance(), FName(*MapPath), true, TEXT("listen"));
+	});
+}
+
+void UWCOnlineSubsystem::RunFind(const FString& JoinCode, TFunction<void(bool, const FString&)> Then)
+{
+	TSharedPtr<IOnlineServices> Services = EpicServices();
+	if (LoginState != EWCLoginState::LoggedIn || !Services)
+	{
+		Then(false, TEXT("Not logged in"));
+		return;
+	}
+	FFindSessions::Params Params;
+	Params.LocalAccountId = LocalAccountId;
+	Params.MaxResults = 20;
+	const FString Code = JoinCode.TrimStartAndEnd().ToUpper();
+	if (!Code.IsEmpty())
+	{
+		FFindSessionsSearchFilter Filter;
+		Filter.Key = JoinCodeKey;
+		Filter.ComparisonOp = ESchemaAttributeComparisonOp::Equals;
+		Filter.Value = FSchemaVariant(Code);
+		Params.Filters.Add(Filter);
+	}
+
+	TWeakObjectPtr<UWCOnlineSubsystem> WeakThis(this);
+	Services->GetSessionsInterface()->FindSessions(MoveTemp(Params)).OnComplete([WeakThis, Then](const TOnlineResult<FFindSessions>& Result)
+	{
+		UWCOnlineSubsystem* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+		Self->FoundSessionIds.Reset();
+		Self->FoundResults.Reset();
+		if (Result.IsError())
+		{
+			Then(false, Result.GetErrorValue().GetLogString());
+			return;
+		}
+		TSharedPtr<IOnlineServices> Svc = EpicServices();
+		for (const FOnlineSessionId& Id : Result.GetOkValue().FoundSessionIds)
+		{
+			TOnlineResult<FGetSessionById> Got = Svc ? Svc->GetSessionsInterface()->GetSessionById({ Id }) : TOnlineResult<FGetSessionById>(Errors::NotFound());
+			if (Got.IsError())
+			{
+				continue;
+			}
+			const TSharedRef<const ISession> Session = Got.GetOkValue().Session;
+			const FSessionSettings& Settings = Session->GetSessionSettings();
+			FWCSessionResult Row;
+			Row.Index = Self->FoundResults.Num();
+			if (const FCustomSessionSetting* CodeSetting = Settings.CustomSettings.Find(JoinCodeKey))
+			{
+				Row.JoinCode = CodeSetting->Data.GetString();
+			}
+			Row.MaxPlayers = Settings.NumMaxConnections;
+			// the host owns the session but is not one of its registered members
+			Row.Players = FMath::Min<int32>(Settings.NumMaxConnections, Settings.NumMaxConnections - Session->GetNumOpenConnections() + 1);
+			Self->FoundSessionIds.Add(Id);
+			Self->FoundResults.Add(Row);
+		}
+		UE_LOG(LogWCOnline, Log, TEXT("FindSessions: %d found"), Self->FoundResults.Num());
+		for (const FWCSessionResult& Row : Self->FoundResults)
+		{
+			UE_LOG(LogWCOnline, Log, TEXT("  [%d] code %s  %d / %d players"), Row.Index, *Row.JoinCode, Row.Players, Row.MaxPlayers);
+		}
+		Then(true, FString());
+	});
+}
+
+void UWCOnlineSubsystem::FindSessions(const FString& JoinCode)
+{
+	TWeakObjectPtr<UWCOnlineSubsystem> WeakThis(this);
+	RunFind(JoinCode, [WeakThis](bool bOk, const FString& Error)
+	{
+		if (UWCOnlineSubsystem* Self = WeakThis.Get())
+		{
+			Self->OnFindComplete.Broadcast(bOk, Self->FoundResults, Error);
+		}
+	});
+}
+
+void UWCOnlineSubsystem::JoinByCode(const FString& JoinCode)
+{
+	if (JoinCode.TrimStartAndEnd().IsEmpty())
+	{
+		FinishJoin(false, TEXT("Enter a join code"));
+		return;
+	}
+	TWeakObjectPtr<UWCOnlineSubsystem> WeakThis(this);
+	RunFind(JoinCode, [WeakThis](bool bOk, const FString& Error)
+	{
+		UWCOnlineSubsystem* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+		if (!bOk)
+		{
+			Self->FinishJoin(false, Error);
+		}
+		else if (Self->FoundSessionIds.Num() == 0)
+		{
+			Self->FinishJoin(false, TEXT("No game with that code"));
+		}
+		else
+		{
+			Self->JoinFoundSession(0);
+		}
+	});
+}
+
+void UWCOnlineSubsystem::JoinFoundSession(int32 Index)
+{
+	TSharedPtr<IOnlineServices> Services = EpicServices();
+	if (LoginState != EWCLoginState::LoggedIn || !Services)
+	{
+		FinishJoin(false, TEXT("Not logged in"));
+		return;
+	}
+	if (!FoundSessionIds.IsValidIndex(Index))
+	{
+		FinishJoin(false, TEXT("No such session (search again)"));
+		return;
+	}
+	const FOnlineSessionId SessionId = FoundSessionIds[Index];
+	const FString Code = FoundResults[Index].JoinCode;
+
+	FJoinSession::Params Params;
+	Params.LocalAccountId = LocalAccountId;
+	Params.SessionName = SessionName;
+	Params.SessionId = SessionId;
+	Params.bPresenceEnabled = true;
+
+	TWeakObjectPtr<UWCOnlineSubsystem> WeakThis(this);
+	Services->GetSessionsInterface()->JoinSession(MoveTemp(Params)).OnComplete([WeakThis, SessionId, Code](const TOnlineResult<FJoinSession>& Result)
+	{
+		UWCOnlineSubsystem* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+		if (Result.IsError())
+		{
+			Self->FinishJoin(false, Result.GetErrorValue().GetLogString());
+			return;
+		}
+		Self->bInSession = true;
+		Self->CurrentJoinCode = Code;
+		TSharedPtr<IOnlineServices> Svc = EpicServices();
+		FGetResolvedConnectString::Params CParams;
+		CParams.LocalAccountId = Self->LocalAccountId;
+		CParams.SessionId = SessionId;
+		TOnlineResult<FGetResolvedConnectString> Connect = Svc ? Svc->GetResolvedConnectString(MoveTemp(CParams))
+		                                                       : TOnlineResult<FGetResolvedConnectString>(Errors::NotFound());
+		if (Connect.IsError())
+		{
+			Self->FinishJoin(false, FString::Printf(TEXT("No host address: %s"), *Connect.GetErrorValue().GetLogString()));
+			return;
+		}
+		const FString Url = Connect.GetOkValue().ResolvedConnectString;
+		APlayerController* PC = Self->GetGameInstance()->GetFirstLocalPlayerController();
+		if (!PC)
+		{
+			Self->FinishJoin(false, TEXT("No local player controller to travel with"));
+			return;
+		}
+		UE_LOG(LogWCOnline, Log, TEXT("Joined session %s, travelling to %s"), *Code, *Url);
+		Self->FinishJoin(true, FString());
+		PC->ClientTravel(Url, ETravelType::TRAVEL_Absolute);
+	});
+}
+
+void UWCOnlineSubsystem::FinishJoin(bool bSuccess, const FString& Error)
+{
+	if (!bSuccess)
+	{
+		UE_LOG(LogWCOnline, Warning, TEXT("Join failed: %s"), *Error);
+	}
+	OnJoinComplete.Broadcast(bSuccess, Error);
+}
+
+void UWCOnlineSubsystem::LeaveSession()
+{
+	TSharedPtr<IOnlineServices> Services = EpicServices();
+	if (!bInSession || !Services)
+	{
+		return;
+	}
+	FLeaveSession::Params Params;
+	Params.LocalAccountId = LocalAccountId;
+	Params.SessionName = SessionName;
+	Params.bDestroySession = true;    // only takes effect for the owner
+	Services->GetSessionsInterface()->LeaveSession(MoveTemp(Params));
+	bInSession = false;
+	CurrentJoinCode.Empty();
+}
+
+// ====================================================================== console commands (testing without a menu)
+// e.g.  UnrealEditor.exe WindowCleaning.uproject -game -log -ExecCmds="wc.Login"   then  wc.Host / wc.Find / wc.Join CODE
+namespace
+{
+	UWCOnlineSubsystem* WCOnline(UWorld* World)
+	{
+		UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+		return GI ? GI->GetSubsystem<UWCOnlineSubsystem>() : nullptr;
+	}
+
+	FAutoConsoleCommandWithWorld CmdLogin(TEXT("wc.Login"), TEXT("EOS device-id login"),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World) { if (auto* S = WCOnline(World)) S->Login(); }));
+
+	FAutoConsoleCommandWithWorld CmdHost(TEXT("wc.Host"), TEXT("Host an EOS session (prints the join code) and open the game map as listen server"),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World) { if (auto* S = WCOnline(World)) S->RunLoggedIn([S] { S->HostSession(); }); }));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdFind(TEXT("wc.Find"), TEXT("wc.Find [CODE] - list open EOS sessions"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (auto* S = WCOnline(World))
+			{
+				const FString Code = Args.Num() ? Args[0] : FString();
+				S->RunLoggedIn([S, Code] { S->FindSessions(Code); });
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdJoin(TEXT("wc.Join"), TEXT("wc.Join CODE - join a session by its join code"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (auto* S = WCOnline(World))
+			{
+				const FString Code = Args.Num() ? Args[0] : FString();
+				S->RunLoggedIn([S, Code] { S->JoinByCode(Code); });
+			}
+		}));
 }
