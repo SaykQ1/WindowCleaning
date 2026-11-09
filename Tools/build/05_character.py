@@ -73,6 +73,7 @@ HAND_LOC, HAND_ROT = "(X=0.76,Y=-5.94,Z=0.30)", "(Pitch=2.86,Yaw=-82.71,Roll=-1.
 BS.set_component_property(bp, "Rope", "RelativeLocation", CHAIR_LOC)   # = bosun chair hang point
 # bosun chair (Tools/city/build_rig.py): hangs from the rope point, seat under the hips; shown only while on the rope
 comp("Chair", "StaticMeshComponent")
+comp("FallPoint", "SceneComponent")   # F1: end of the backup line while fallen (absolute location, set every tick)
 assert BS.set_component_property(bp, "Chair", "StaticMesh", "/Game/WindowCleaning/Environment/City/SM_BosunChair.SM_BosunChair"), "chair mesh"
 BS.set_component_property(bp, "Chair", "RelativeLocation", CHAIR_LOC)
 BS.set_collision_settings(bp, "Chair", "NoCollision", "", "NoCollision", {})
@@ -108,6 +109,8 @@ for n, t, d, e in [
     ("Gravity", "float", "980.0", True),
     ("Damping", "float", "0.25", True),            # fraction of velocity lost per second
     ("RopeStiffness", "float", "400.0", True), ("RopeStretchDamping", "float", "30.0", True),   # soft rope (R1)
+    ("bFallen", "bool", "false", False), ("FallZ", "float", "0.0", False),   # F1: hanging on the backup line (RepNotify) / its fixed height
+    ("FallDrop", "float", "2400.0", True), ("RescueReach", "float", "600.0", True), ("FallSideMult", "float", "0.5", True),
     ("RopeMaxStretch", "float", "40.0", True), ("RopeSubstepHz", "float", "120.0", True),
     ("S_RopeN", "int", "1", False), ("S_RopeH", "float", "0.0", False), ("S_RopeP", "FVector", "", False), ("S_RopeV", "FVector", "", False),
     ("WallAccel", "float", "900.0", True),         # A/D while feet on glass
@@ -188,6 +191,35 @@ _mesh.set_collision_profile_name("NoCollision")
 def vec_get(g):
     return R(g.call("Actor", "K2_GetActorLocation"))
 
+# ------------------------------------------------------------------ RopeAnchor (pure): where the rope hangs from
+# the trolley hook; while fallen (F1) the backup line hangs at the fixed height FallZ under the hook's x/y
+compile_bp(bp)
+func(bp, "RopeAnchor", outputs=[("Location", "FVector")], pure=True)
+entry, result = entry_result(bp, "RopeAnchor")
+g = G(bp, "RopeAnchor")
+_a = g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))
+_b = g.call(KML, "BreakVector", InVec=R(_a))
+_f = g.call(KML, "MakeVector", X=(_b, "X"), Y=(_b, "Y"), Z=R(g.get("FallZ"), "FallZ"))
+g.exec_((entry, "then"), (result, "execute"))
+g.link(R(g.call(KML, "SelectVector", A=R(_f), B=R(_a), bPickA=R(g.get("bFallen"), "bFallen"))), (result, "Location"))
+g.flush()
+compile_bp(bp)
+RA = "FUNC BP_CleanerCharacter_C::RopeAnchor"
+unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(bp), "bFallen", unreal.BlueprintVariableReplication.REP_NOTIFY)
+unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(bp), "FallZ", unreal.BlueprintVariableReplication.REPLICATED)
+compile_bp(bp)
+# UpdateFallPoint (every machine, every tick): the backup line's end follows the hook's x/y at FallZ
+func(bp, "UpdateFallPoint")
+entry, _ = entry_result(bp, "UpdateFallPoint")
+g = G(bp, "UpdateFallPoint")
+br = g.branch(R(g.call(KML, "BooleanAND", A=R(g.get("bFallen"), "bFallen"), B=R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))))))
+setw = g.call("SceneComponent", "K2_SetWorldLocation", target=R(g.get("FallPoint"), "FallPoint"), NewLocation=(g.key(RA), "Location"),
+              bSweep="false", bTeleport="true")
+g.exec_((entry, "then"), (br, "execute"))
+g.exec_((br, "then"), setw)
+g.flush()
+compile_bp(bp)
+
 # ------------------------------------------------------------------ UpdateRope(DeltaTime)
 func(bp, "UpdateRope", inputs=[("DeltaTime", "float")])
 entry, _ = entry_result(bp, "UpdateRope")
@@ -201,7 +233,8 @@ trace = g.call(KSL, "LineTraceSingle", Start=me, End=R(end), TraceChannel="Trace
                DrawDebugType="None", bIgnoreSelf="true")
 sWall = g.set("bOnWall", (trace, "ReturnValue"))
 mi = g.call(KML, "BreakVector2D", InVec=R(g.get("MoveInput"), "MoveInput"))
-winch = g.call(KML, "Multiply_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=(mi, "Y"), B=R(g.get("WinchSpeed"), "WinchSpeed"))), B=dt)
+winch = g.call(KML, "Multiply_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=(mi, "Y"), B=R(g.get("WinchSpeed"), "WinchSpeed"))),
+              B=R(g.call(KML, "SelectFloat", A=0.0, B=dt, bPickA=R(g.get("bFallen"), "bFallen"))))   # no winch on the backup line
 newlen = g.call(KML, "FClamp", Value=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("RopeLength"), "RopeLength"), B=R(winch))),
                 Min=R(g.get("MinRope"), "MinRope"), Max=R(g.get("MaxRope"), "MaxRope"))
 sLen = g.set("RopeLength", R(newlen))
@@ -211,7 +244,7 @@ sLen = g.set("RopeLength", R(newlen))
 # The movement component then moves the capsule (sweeping into the glass) with the frame's average velocity.
 cm = R(g.get("CharacterMovement"), "CharacterMovement")
 vel = g.node("member_get", {"member": "Velocity", "class": "MovementComponent"}, {"self": cm}, "mg")
-anc = lambda: R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor")))
+anc = lambda: (g.key(RA), "Location")
 steps = g.call(KML, "Clamp", Value=R(g.call(KML, "FCeil", A=R(g.call(KML, "Multiply_DoubleDouble", A=dt, B=R(g.get("RopeSubstepHz"), "RopeSubstepHz"))))), Min=1, Max=8)
 sN = g.set("S_RopeN", R(steps))
 sH = g.set("S_RopeH", R(g.call(KML, "Divide_DoubleDouble", A=dt, B=R(g.call(KML, "Conv_IntToDouble", InInt=R(g.get("S_RopeN"), "S_RopeN"))))))
@@ -1020,10 +1053,11 @@ sDisp = g.set("DispRailS", R(g.call(KML, "Subtract_DoubleDouble", A=R(_ns), B=R(
 pfr = g.key(RF, S=R(g.get("DispRailS"), "DispRailS"))
 pplace = g.call("Actor", "K2_SetActorLocationAndRotation", target=R(g.get("Anchor"), "Anchor"), NewLocation=(pfr, "Location"),
                NewRotation=R(g.call(KML, "MakeRotFromX", X=(pfr, "Inward"))), bSweep="false", bTeleport="true")   # trolley faces the facade
-pdist = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))))
+pdist = g.call(KML, "Vector_Distance", V1=vec_get(g), V2=(g.key(RA), "Location"))
 pcable = g.node("member_set", {"member": "CableLength", "class": "CableComponent"}, {"self": R(g.get("Rope"), "Rope"), "CableLength": R(pdist)}, "ms")
 uav = g.key("FUNC BP_CleanerCharacter_C::UpdateAvatar", DeltaTime=(tick, "DeltaSeconds"))
-g.exec_((tick, "then"), uav, (ltick, "execute"))
+ufp = g.key("FUNC BP_CleanerCharacter_C::UpdateFallPoint")
+g.exec_((tick, "then"), uav, ufp, (ltick, "execute"))
 gb = g.branch(R(g.call(KML, "BooleanOR", A=R(g.get("bOnGondola"), "bOnGondola"), B=R(g.get("bOnFoot"), "bOnFoot"))))
 wm = g.key("FUNC BP_CleanerCharacter_C::WalkMove", DeltaTime=(tick, "DeltaSeconds"))
 g.exec_((ltick, "then"), (gb, "execute"))
@@ -1071,7 +1105,7 @@ g.exec_((ial, "Triggered"), ly, lp)
 
 # Input: scrub (hold LMB)
 iac = g.input_action(f"{IN}/IA_Clean.IA_Clean")
-c1, c0 = g.set("bCleaning", "true"), g.set("bCleaning", "false")
+c1, c0 = g.set("bCleaning", R(g.call(KML, "Not_PreBool", A=R(g.get("bFallen"), "bFallen")))), g.set("bCleaning", "false")
 g.exec_((iac, "Started"), c1)
 g.exec_((iac, "Completed"), c0)
 
@@ -1164,6 +1198,8 @@ sign = g.call(KML, "SelectFloat", A=1.0, B=-1.0, bPickA=R(g.call(KML, "GreaterEq
               A=R(g.call(KML, "Dot_VectorVector", A=(fr0, "Tangent"), B=R(g.call("Actor", "GetActorRightVector")))), B=0.0)))
 mi = g.call(KML, "BreakVector2D", InVec=R(g.get("MoveInput"), "MoveInput"))
 target = g.call(KML, "Multiply_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=(mi, "X"), B=R(g.get("TrolleySpeed"), "TrolleySpeed"))), B=R(sign))
+target = g.call(KML, "Multiply_DoubleDouble", A=R(target), B=R(g.call(KML, "SelectFloat", A=R(g.get("FallSideMult"), "FallSideMult"), B=1.0,
+                                                                         bPickA=R(g.get("bFallen"), "bFallen"))))
 sV = g.set("RailVel", R(g.call(KML, "FInterpTo_Constant", Current=R(g.get("RailVel"), "RailVel"), Target=R(target), DeltaTime=dt,
                                 InterpSpeed=R(g.get("TrolleyAccel"), "TrolleyAccel"))))
 L = g.call("SplineComponent", "GetSplineLength", target=rail_spline(g))
@@ -1210,7 +1246,7 @@ g = G(bp, eg)
 # ServerBoard
 bgc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
 mstart = g.node("member_set", {"member": "bWorkStarted", "class": GSC}, {"self": (bgc, "AsBP Cleaning Game State"), "bWorkStarted": "true"}, "ms")
-g.exec_((ev_b, "then"), g.set("bOnGondola", "true"), g.set("bOnFoot", "false"), (bgc, "execute"))
+g.exec_((ev_b, "then"), g.set("bOnGondola", "true"), g.set("bOnFoot", "false"), g.set("bFallen", "false"), (bgc, "execute"))
 g.exec_((bgc, "then"), mstart)
 # ServerOnFoot: gondola -> street, release any held lift button
 first, _ = change_hold(g, 0)
@@ -1239,7 +1275,7 @@ tp = g.call("Actor", "K2_SetActorLocation", NewLocation=R(g.call("SceneComponent
             bSweep="false", bTeleport="true")
 rpc = g.call("BP_CleanerCharacter_C", "ServerBoard")
 g.exec_((entry, "then"), ens, (ok, "execute"))
-g.exec_((ok, "then"), s1, g.set("bOnFoot", "false"), s2, s3, tp, rpc)
+g.exec_((ok, "then"), s1, g.set("bOnFoot", "false"), g.set("bFallen", "false"), g.key("FUNC BP_CleanerCharacter_C::OnRep_bFallen"), s2, s3, tp, rpc)
 g.flush()
 
 # DoUnboard (owner): back on the rope, trolley moved next to the gondola, hanging below the platform
@@ -1312,7 +1348,8 @@ bOn = g.branch(R(g.get("bOnGondola"), "bOnGondola"))
 leave = g.key("FUNC BP_CleanerCharacter_C::DoUnboard")
 bpnt = g.node("member_get", {"member": "BoardPoint", "class": GDC}, {"self": R(g.get("Gondola"), "Gondola")}, "mg")
 near = g.branch(R(g.call(KML, "Less_DoubleDouble", A=R(g.call(KML, "Vector_Distance", V1=vec_get(g),
-                     V2=R(g.call("SceneComponent", "K2_GetComponentLocation", target=(bpnt, "BoardPoint"))))), B=R(g.get("BoardDistance"), "BoardDistance"))))
+                     V2=R(g.call("SceneComponent", "K2_GetComponentLocation", target=(bpnt, "BoardPoint"))))), B=R(g.call(KML, "SelectFloat", A=R(g.get("RescueReach"), "RescueReach"), B=R(g.get("BoardDistance"), "BoardDistance"),
+                                              bPickA=R(g.get("bFallen"), "bFallen"))))))
 board = g.key("FUNC BP_CleanerCharacter_C::DoBoard")
 g.exec_((iai, "Started"), ens, (okg, "execute"))
 g.exec_((okg, "then"), tr, (bScr, "execute"))
@@ -1587,6 +1624,65 @@ for old in ("ToolOffset", "ToolSensitivity", "ToolRangeX", "ToolMinY", "ToolMaxY
     if BS.variable_exists(bp, old):
         print("remove var", old, BS.remove_member_variable(bp, old, False))
 
+# ------------------------------------------------------------------ F1: fall onto the backup line
+# StartFall (owner; wind gusts call it later, `ke * DebugFall` in PIE for now): the main rope slips, the backup line
+# hangs at the hook's current height (FallZ) and catches the body FallDrop lower (the soft rope's catch = the jolt).
+# No winch, no cleaning, slow A/D slide; E within RescueReach of the gondola's boarding spot = rescued (DoBoard).
+# ServerFall(Z) + DebugFall
+g = G(bp, eg)
+ev_fall = g.node("custom_event", {"name": "ServerFall", "replication": "server", "reliable": "true"}, {}, "ce")
+ev_dbg = g.node("custom_event", {"name": "DebugFall"}, {}, "ce")
+g.flush(layout=False)
+ev_fall, ev_dbg = g.ids[ev_fall], g.ids[ev_dbg]
+assert BS.add_custom_event_input(bp, eg, ev_fall, "Z", "float")
+compile_bp(bp)
+F = "StartFall"
+func(bp, F)
+entry, _ = entry_result(bp, F)
+g = G(bp, F)
+can = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))),
+                        B=R(g.call(KML, "Not_PreBool", A=R(g.call(KML, "BooleanOR", A=R(g.get("bFallen"), "bFallen"),
+                            B=R(g.call(KML, "BooleanOR", A=R(g.get("bOnGondola"), "bOnGondola"), B=R(g.get("bOnFoot"), "bOnFoot"))))))))))
+hook = g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor"))
+sZ = g.set("FallZ", R(g.call(KML, "BreakVector", InVec=R(hook)), "Z"))
+sF = g.set("bFallen", "true")
+sL = g.set("RopeLength", R(g.call(KML, "Add_DoubleDouble", A=R(g.call(KML, "Vector_Distance", V1=vec_get(g), V2=R(hook))),
+                                   B=R(g.get("FallDrop"), "FallDrop"))))
+sC = g.set("bCleaning", "false")
+orf = g.key("FUNC BP_CleanerCharacter_C::OnRep_bFallen")
+note = g.key("FUNC BP_CleanerCharacter_C::Notify", Msg="You slipped! The safety line caught you. Lower the gondola to you, then press E.")
+srv = g.call("BP_CleanerCharacter_C", "ServerFall", Z=R(g.get("FallZ"), "FallZ"))
+g.exec_((entry, "then"), (can, "execute"))
+g.exec_((can, "then"), sZ, sF, sL, sC, orf, note, srv)
+g.flush(layout=False)
+
+# OnRep_bFallen (every machine; owner calls it directly): the cable's far end = backup line point or the hook again
+F = "OnRep_bFallen"
+entry, _ = entry_result(bp, F)
+clear_graph(bp, F)
+g = G(bp, F)
+br = g.branch(R(g.get("bFallen"), "bFallen"))
+fp = R(g.get("FallPoint"), "FallPoint")
+absl = g.call("SceneComponent", "SetAbsolute", target=fp, bNewAbsoluteLocation="true", bNewAbsoluteRotation="false", bNewAbsoluteScale="false")
+ufp = g.key("FUNC BP_CleanerCharacter_C::UpdateFallPoint")
+toF = g.call("CableComponent", "SetAttachEndToComponent", target=R(g.get("Rope"), "Rope"), Component=fp)
+okA = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))))
+toA = g.call("CableComponent", "SetAttachEndToComponent", target=R(g.get("Rope"), "Rope"),
+             Component=R(g.call("Actor", "K2_GetRootComponent", target=R(g.get("Anchor"), "Anchor"))))
+g.exec_((entry, "then"), (br, "execute"))
+g.exec_((br, "then"), absl, ufp, toF)
+g.exec_((br, "else"), (okA, "execute"))
+g.exec_((okA, "then"), toA)
+g.flush(layout=False)
+
+g = G(bp, eg)
+g.exec_((ev_fall, "then"), g.set("FallZ", (ev_fall, "Z")), g.set("bFallen", "true"))
+loc = g.branch(R(g.call("Pawn", "IsLocallyControlled")))
+g.exec_((ev_dbg, "then"), (loc, "execute"))
+g.exec_((loc, "then"), g.key("FUNC BP_CleanerCharacter_C::StartFall"))
+g.flush(layout=False)
+print("fall", compile_bp(bp))
+
 # guard: RPC flags come from the locally patched VibeUE build_graph ("replication" param). A stock/unpatched plugin
 # DLL silently creates plain events, which breaks multiplayer without any compile error.
 import re as _re
@@ -1598,7 +1694,7 @@ for _n in BS.get_nodes_in_graph(bp, "EventGraph", 0, "", False):
 for _ev, _tag in [("ServerStroke", "Executes On Server"), ("MC_Stroke", "Executes On All"), ("ServerRail", "Executes On Server"),
                   ("ServerBoard", "Executes On Server"), ("ServerUnboard", "Executes On Server"), ("ServerLift", "Executes On Server"),
                   ("ServerBuyTool", "Executes On Server"), ("ServerBuyUpgrade", "Executes On Server"), ("ServerPose", "Executes On Server"),
-                  ("ClientNotice", "Executes on Owning Client"), ("ServerOnFoot", "Executes On Server")]:
+                  ("ClientNotice", "Executes on Owning Client"), ("ServerOnFoot", "Executes On Server"), ("ServerFall", "Executes On Server")]:
     assert _tag in _rpc.get(_ev, ""), f"{_ev} is not an RPC - VibeUE RPC patch not loaded (rebuild the plugin), title={_rpc.get(_ev)!r}"
 print("rpc flags ok", len(_rpc))
 ok = compile_bp(bp)

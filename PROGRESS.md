@@ -1,10 +1,26 @@
 # Progress
 
-> **STOPPED HERE (2026-11-09):** R1 soft rope BUILT + AI-tested in PIE (developer to feel-test).
+> **STOPPED HERE (2026-11-09):** F1 fall + safety line + gondola rescue BUILT + AI-tested (single player). Next: W1
+> wind gusts (call StartFall), then rope tangling. R1 soft rope: developer to feel-test.
 > **C++ was patched with Live Coding only: run the UBT build the next time the editor is closed**, otherwise the
 > restarted editor loads the old DLL (list search / stale-session fixes gone). Then the falling chain (decisions.md
 > 2026-11-09): wind gusts, rope tangling, backup safety line, gondola rescue. Online: two-PC join test still open. Open items: Steam session-ticket login for release,
 > Dev sandbox in the portal, client credentials in packaged builds (UserEngine.ini is git-ignored).
+
+## 2026-11-09 — F1: fall onto the safety line + gondola rescue — BUILT (AI-tested in PIE, single player)
+- Design: docs/decisions.md 2026-11-09 (24 m catch, dangling player presses E, no money penalty; AI: the line hangs
+  from a fixed height because the hooks ride the gondola).
+- BP_CleanerCharacter: `bFallen` (RepNotify) + `FallZ` (replicated). `StartFall` (owner; wind will call it, test with
+  `ke * DebugFall` in the PIE console): FallZ = hook height, RopeLength = distance + `FallDrop` (2400), Notify, then
+  `ServerFall(Z)`. `RopeAnchor()` (pure) = the hook, or (hook x/y, FallZ) while fallen: UpdateRope and the cable use
+  it; `FallPoint` (absolute scene component, moved every tick by `UpdateFallPoint` on every machine) is the cable's far
+  end while fallen (`OnRep_bFallen` switches the cable end). While fallen: no winch, no cleaning, A/D slides the hook
+  at `FallSideMult` (0.5) so you can get to the gondola's side; E boards within `RescueReach` (600) of the boarding
+  spot instead of BoardDistance; boarding clears bFallen (owner + ServerBoard).
+- AI PIE test: gondola 28 m up, on the rope, DebugFall -> dropped 24 m (z 2589 -> 186) and was caught; gondola lowered
+  to 1.8 m from the player -> E -> on the gondola, bFallen false, cable back on the hook.
+- Known: the descending gondola pushes the dangling player down a little (capsule collision). Not yet tested with 2
+  players (remote rope end / FallPoint replication).
 
 ## 2026-11-09 — R1: smoother rope (soft rope physics, cable look, other players' ropes) — BUILT (compiles; developer to test)
 - Developer: rope swing felt stiff / robotic, the rope and other players looked jumpy.
