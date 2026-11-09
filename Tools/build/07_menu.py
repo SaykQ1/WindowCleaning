@@ -418,6 +418,16 @@ g.exec_((ia, "Started"), (loc, "execute"))
 g.exec_((loc, "then"), (cw, "execute"))
 g.exec_((cw, "then"), view, mode, cur)
 g.flush()
+# BeginPlay: game input + hidden cursor. The input mode lives on the game viewport and survives the travel from the
+# main menu (UI only + cursor there), so without this the game map came up with the mouse stuck in "UI only".
+g = G(cpc, eg)
+bp_ev = g.event("ReceiveBeginPlay")
+loc = g.branch(R(g.call("Controller", "IsLocalController")))
+gmode = g.call("WidgetBlueprintLibrary", "SetInputMode_GameOnly", PlayerController=local_pc(g), bFlushInput="true")
+gcur = g.node("member_set", {"member": "bShowMouseCursor", "class": "PlayerController"}, {"self": local_pc(g), "bShowMouseCursor": "false"}, "ms")
+g.exec_((bp_ev, "then"), (loc, "execute"))
+g.exec_((loc, "then"), gmode, gcur)
+g.flush(layout=False)
 print("cleaner pc", compile_bp(cpc)); EAL.save_asset(cpc)
 
 gm = f"{BPD}/BP_CleanerGameMode"

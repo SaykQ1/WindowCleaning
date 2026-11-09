@@ -1,6 +1,8 @@
 # Progress
 
-> **STOPPED HERE (2026-11-09):** R1 soft rope BUILT (developer to test). Then the falling chain (decisions.md
+> **STOPPED HERE (2026-11-09):** R1 soft rope BUILT + AI-tested in PIE (developer to feel-test).
+> **C++ was patched with Live Coding only: run the UBT build the next time the editor is closed**, otherwise the
+> restarted editor loads the old DLL (list search / stale-session fixes gone). Then the falling chain (decisions.md
 > 2026-11-09): wind gusts, rope tangling, backup safety line, gondola rescue. Online: two-PC join test still open. Open items: Steam session-ticket login for release,
 > Dev sandbox in the portal, client credentials in packaged builds (UserEngine.ini is git-ignored).
 
@@ -16,6 +18,18 @@
 - Other players: rope start + bosun chair follow the mesh's network-smoothing offset (they sat on the raw capsule
   and jumped on every update while the body glided).
 - All four numbers are in DA_Tuning (Rope category) for hands-on tuning.
+- Tension is solved implicitly along the rope (vr' = (vr - hK*stretch) / (1 + hC + h^2K)): the first explicit
+  version gained energy at long substeps (unfocused PIE runs at ~3 fps) and flung the body up on A/D.
+- AI PIE test (menu -> Host -> board -> R up 12 m -> hold E onto the rope): rests at 0.3-3 cm stretch; D for 2 s
+  moves ~6 m, max 20 cm slack, one damped pendulum swing after stopping; Space pushes ~3.4 m out and eases back.
+
+## 2026-11-09 — O3 fixes found while testing in PIE — DONE (AI-tested)
+- Developer could not get into the game after Host: the menu's UI-only input mode + cursor live on the game viewport
+  and survived the travel. `BP_CleanerPC` BeginPlay now sets Game-only input and hides the cursor.
+- Session list search failed (EOS_InvalidParameters: EOS rejects a search with no filter). Hosted sessions now carry
+  GAME = "wc" and the list search filters on it.
+- After a stopped PIE the EOS session stayed open and the next Host failed with invalid_state: HostSession and
+  JoinFoundSession first leave/destroy any session the account still has (LeaveStaleThen).
 
 ## 2026-11-09 — O3: main menu + in-game menu — DONE (developer-tested on one PC; real join still needs a second PC)
 - `Tools/build/07_menu.py` (run after 01_input, 04_state_hud, 06_level). `L_MainMenu` (empty map, World Settings game

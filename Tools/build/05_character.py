@@ -227,15 +227,20 @@ loop = g.macro("ForLoop", FirstIndex=1, LastIndex=R(g.get("S_RopeN"), "S_RopeN")
 acc = g.call(KML, "Add_VectorVector", A=R(g.call(KML, "MakeVector", X=0.0, Y=0.0, Z=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Gravity"), "Gravity"), B=-1.0)))),
              B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("Actor", "GetActorRightVector")), B=R(side_x))))
 sVa = g.set("S_RopeV", R(g.call(KML, "Add_VectorVector", A=V(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(acc), B=h())))))
-# rope tension: T = max(K * stretch + C * radial speed, 0) while stretched; v -= n * T * h
+# rope tension, implicit along the rope (stable at any frame time; the explicit form gained energy and flung the body
+# when a hitch made the substeps long): vr' = (vr - h K stretch) / (1 + h C + h^2 K), only ever pulling (vr' <= vr)
 d = g.call(KML, "Subtract_VectorVector", A=P(), B=anc())
 n = g.call(KML, "Normal", A=R(d), Tolerance=0.0001)
 stretch = g.call(KML, "Subtract_DoubleDouble", A=R(g.call(KML, "VSize", A=R(d))), B=R(g.get("RopeLength"), "RopeLength"))
-tens = g.call(KML, "FMax", B=0.0, A=R(g.call(KML, "Add_DoubleDouble",
-              A=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("RopeStiffness"), "RopeStiffness"), B=R(stretch))),
-              B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("RopeStretchDamping"), "RopeStretchDamping"), B=R(g.call(KML, "Dot_VectorVector", A=V(), B=R(n))))))))
-tens = g.call(KML, "SelectFloat", A=R(tens), B=0.0, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=R(stretch), B=0.0)))
-sVt = g.set("S_RopeV", R(g.call(KML, "Subtract_VectorVector", A=V(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(n), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(tens), B=h())))))))
+K, C = R(g.get("RopeStiffness"), "RopeStiffness"), R(g.get("RopeStretchDamping"), "RopeStretchDamping")
+vr0 = g.call(KML, "Dot_VectorVector", A=V(), B=R(n))
+num = g.call(KML, "Subtract_DoubleDouble", A=R(vr0), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=h(), B=K)), B=R(stretch))))
+den = g.call(KML, "Add_DoubleDouble", A=R(g.call(KML, "Add_DoubleDouble", A=1.0, B=R(g.call(KML, "Multiply_DoubleDouble", A=h(), B=C)))),
+             B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=h(), B=h())), B=K)))
+vr1 = g.call(KML, "FMin", A=R(g.call(KML, "Divide_DoubleDouble", A=R(num), B=R(den))), B=R(vr0))
+dv = g.call(KML, "SelectFloat", A=R(g.call(KML, "Subtract_DoubleDouble", A=R(vr1), B=R(vr0))), B=0.0,
+            bPickA=R(g.call(KML, "Greater_DoubleDouble", A=R(stretch), B=0.0)))
+sVt = g.set("S_RopeV", R(g.call(KML, "Add_VectorVector", A=V(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(n), B=R(dv))))))
 keep = g.call(KML, "FMax", A=R(g.call(KML, "Subtract_DoubleDouble", A=1.0, B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Damping"), "Damping"), B=h())))), B=0.0)
 sVd = g.set("S_RopeV", R(g.call(KML, "Multiply_VectorFloat", A=V(), B=R(keep))))
 sPi = g.set("S_RopeP", R(g.call(KML, "Add_VectorVector", A=P(), B=R(g.call(KML, "Multiply_VectorFloat", A=V(), B=h())))))

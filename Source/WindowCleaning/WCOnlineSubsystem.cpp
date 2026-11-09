@@ -19,6 +19,24 @@ namespace
 {
 	const FName SessionName(TEXT("GameSession"));
 	const FSchemaAttributeId JoinCodeKey(TEXT("JOINCODE"));
+	// every session we host carries GAME = "wc": the "list all" search filters on it (EOS rejects an empty search)
+	const FSchemaAttributeId GameKey(TEXT("GAME"));
+	const FString GameValue(TEXT("wc"));
+
+	/** Leaves (destroys, if we own it) whatever session this account still has under SessionName, then runs Then.
+	 *  A stopped PIE / crashed game leaves the EOS session open, and the next CreateSession / JoinSession then fails
+	 *  with invalid_state. Errors (nothing to leave) are ignored. */
+	void LeaveStaleThen(const TSharedPtr<IOnlineServices>& Services, const FAccountId& AccountId, TFunction<void()> Then)
+	{
+		FLeaveSession::Params Params;
+		Params.LocalAccountId = AccountId;
+		Params.SessionName = SessionName;
+		Params.bDestroySession = true;
+		Services->GetSessionsInterface()->LeaveSession(MoveTemp(Params)).OnComplete([Then](const TOnlineResult<FLeaveSession>&)
+		{
+			Then();
+		});
+	}
 
 	TSharedPtr<IOnlineServices> EpicServices()
 	{
@@ -201,8 +219,14 @@ void UWCOnlineSubsystem::HostSession(const FString& MapPath, int32 MaxPlayers)
 	CodeSetting.Data = FSchemaVariant(Code);
 	CodeSetting.Visibility = ESchemaAttributeVisibility::Public;
 	Params.SessionSettings.CustomSettings.Add(JoinCodeKey, CodeSetting);
+	FCustomSessionSetting GameSetting;
+	GameSetting.Data = FSchemaVariant(GameValue);
+	GameSetting.Visibility = ESchemaAttributeVisibility::Public;
+	Params.SessionSettings.CustomSettings.Add(GameKey, GameSetting);
 
 	TWeakObjectPtr<UWCOnlineSubsystem> WeakThis(this);
+	LeaveStaleThen(Services, LocalAccountId, [Services, Params = MoveTemp(Params), WeakThis, Code, MapPath]() mutable
+	{
 	Services->GetSessionsInterface()->CreateSession(MoveTemp(Params)).OnComplete([WeakThis, Code, MapPath](const TOnlineResult<FCreateSession>& Result)
 	{
 		UWCOnlineSubsystem* Self = WeakThis.Get();
@@ -224,6 +248,7 @@ void UWCOnlineSubsystem::HostSession(const FString& MapPath, int32 MaxPlayers)
 		// listen server on the GameNetDriver = NetDriverEOS (P2P): clients reach us by our EOS product user id
 		UGameplayStatics::OpenLevel(Self->GetGameInstance(), FName(*MapPath), true, TEXT("listen"));
 	});
+	});
 }
 
 void UWCOnlineSubsystem::RunFind(const FString& JoinCode, TFunction<void(bool, const FString&)> Then)
@@ -244,6 +269,14 @@ void UWCOnlineSubsystem::RunFind(const FString& JoinCode, TFunction<void(bool, c
 		Filter.Key = JoinCodeKey;
 		Filter.ComparisonOp = ESchemaAttributeComparisonOp::Equals;
 		Filter.Value = FSchemaVariant(Code);
+		Params.Filters.Add(Filter);
+	}
+	else
+	{
+		FFindSessionsSearchFilter Filter;
+		Filter.Key = GameKey;
+		Filter.ComparisonOp = ESchemaAttributeComparisonOp::Equals;
+		Filter.Value = FSchemaVariant(GameValue);
 		Params.Filters.Add(Filter);
 	}
 
@@ -358,6 +391,8 @@ void UWCOnlineSubsystem::JoinFoundSession(int32 Index)
 	Params.bPresenceEnabled = true;
 
 	TWeakObjectPtr<UWCOnlineSubsystem> WeakThis(this);
+	LeaveStaleThen(Services, LocalAccountId, [Services, Params = MoveTemp(Params), WeakThis, SessionId, Code]() mutable
+	{
 	Services->GetSessionsInterface()->JoinSession(MoveTemp(Params)).OnComplete([WeakThis, SessionId, Code](const TOnlineResult<FJoinSession>& Result)
 	{
 		UWCOnlineSubsystem* Self = WeakThis.Get();
@@ -393,6 +428,7 @@ void UWCOnlineSubsystem::JoinFoundSession(int32 Index)
 		UE_LOG(LogWCOnline, Log, TEXT("Joined session %s, travelling to %s"), *Code, *Url);
 		Self->FinishJoin(true, FString());
 		PC->ClientTravel(Url, ETravelType::TRAVEL_Absolute);
+	});
 	});
 }
 
