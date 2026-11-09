@@ -76,7 +76,9 @@ comp("Chair", "StaticMeshComponent")
 assert BS.set_component_property(bp, "Chair", "StaticMesh", "/Game/WindowCleaning/Environment/City/SM_BosunChair.SM_BosunChair"), "chair mesh"
 BS.set_component_property(bp, "Chair", "RelativeLocation", CHAIR_LOC)
 BS.set_collision_settings(bp, "Chair", "NoCollision", "", "NoCollision", {})
-for k, v in {"CableWidth": "2.5", "NumSegments": "20", "SolverIterations": "4", "bAttachEnd": "true",
+# cable sim: substepped at 120 Hz with more iterations and bending stiffness (R1: it wobbled / kinked at 4 iterations)
+for k, v in {"CableWidth": "2.5", "NumSegments": "24", "SolverIterations": "12", "bAttachEnd": "true", "bUseSubstepping": "true",
+             "SubstepTime": "0.0083", "bEnableStiffness": "true",
              "EndLocation": "(X=0,Y=0,Z=-40)", "CableLength": "800"}.items():
     BS.set_component_property(bp, "Rope", k, v)
 
@@ -105,6 +107,9 @@ for n, t, d, e in [
     ("S_PS", "BP_CleanerPlayerState", "", False), ("S_GS", "BP_CleaningGameState", "", False), ("S_Lvl", "int", "0", False),
     ("Gravity", "float", "980.0", True),
     ("Damping", "float", "0.25", True),            # fraction of velocity lost per second
+    ("RopeStiffness", "float", "400.0", True), ("RopeStretchDamping", "float", "30.0", True),   # soft rope (R1)
+    ("RopeMaxStretch", "float", "40.0", True), ("RopeSubstepHz", "float", "120.0", True),
+    ("S_RopeN", "int", "1", False), ("S_RopeH", "float", "0.0", False), ("S_RopeP", "FVector", "", False), ("S_RopeV", "FVector", "", False),
     ("WallAccel", "float", "900.0", True),         # A/D while feet on glass
     ("AirAccel", "float", "200.0", True),          # A/D while swinging
     ("PushOut", "float", "650.0", True),           # Space impulse away from glass
@@ -200,34 +205,63 @@ winch = g.call(KML, "Multiply_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDou
 newlen = g.call(KML, "FClamp", Value=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("RopeLength"), "RopeLength"), B=R(winch))),
                 Min=R(g.get("MinRope"), "MinRope"), Max=R(g.get("MaxRope"), "MaxRope"))
 sLen = g.set("RopeLength", R(newlen))
+# Soft rope (R1): fixed substeps (RopeSubstepHz) of gravity + A/D + a one-sided spring-damper along the rope that
+# only pulls when the rope is longer than RopeLength (RopeStiffness / RopeStretchDamping), so swings, push-offs, winch
+# and trolley moves ease in instead of snapping onto a rigid sphere. RopeMaxStretch is a hard safety limit.
+# The movement component then moves the capsule (sweeping into the glass) with the frame's average velocity.
 cm = R(g.get("CharacterMovement"), "CharacterMovement")
 vel = g.node("member_get", {"member": "Velocity", "class": "MovementComponent"}, {"self": cm}, "mg")
-grav = g.call(KML, "MakeVector", X=0.0, Y=0.0, Z=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Gravity"), "Gravity"), B=-1.0)))
+anc = lambda: R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor")))
+steps = g.call(KML, "Clamp", Value=R(g.call(KML, "FCeil", A=R(g.call(KML, "Multiply_DoubleDouble", A=dt, B=R(g.get("RopeSubstepHz"), "RopeSubstepHz"))))), Min=1, Max=8)
+sN = g.set("S_RopeN", R(steps))
+sH = g.set("S_RopeH", R(g.call(KML, "Divide_DoubleDouble", A=dt, B=R(g.call(KML, "Conv_IntToDouble", InInt=R(g.get("S_RopeN"), "S_RopeN"))))))
+sP0 = g.set("S_RopeP", vec_get(g))
+sV0 = g.set("S_RopeV", (vel, "Velocity"))
+h = lambda: R(g.get("S_RopeH"), "S_RopeH")
+P = lambda: R(g.get("S_RopeP"), "S_RopeP")
+V = lambda: R(g.get("S_RopeV"), "S_RopeV")
 acc_mag = g.call(KML, "SelectFloat", A=R(g.get("WallAccel"), "WallAccel"), B=R(g.get("AirAccel"), "AirAccel"), bPickA=R(g.get("bOnWall"), "bOnWall"))
-side = g.call(KML, "Multiply_VectorFloat", A=R(g.call("Actor", "GetActorRightVector")),
-              B=R(g.call(KML, "Multiply_DoubleDouble", A=(mi, "X"), B=R(acc_mag))))
-accel = g.call(KML, "Multiply_VectorFloat", A=R(g.call(KML, "Add_VectorVector", A=R(grav), B=R(side))), B=dt)
-v1 = g.call(KML, "Add_VectorVector", A=(vel, "Velocity"), B=R(accel))
-keep = g.call(KML, "FMax", A=R(g.call(KML, "Subtract_DoubleDouble", A=1.0, B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Damping"), "Damping"), B=dt)))), B=0.0)
-sVel = g.set("S_Vel", R(g.call(KML, "Multiply_VectorFloat", A=R(v1), B=R(keep))))
-# rope constraint: if the next position would be farther than RopeLength, steer velocity onto the sphere
-anc = R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Anchor"), "Anchor")))
-me2 = vec_get(g)
-pn = g.call(KML, "Add_VectorVector", A=me2, B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.get("S_Vel"), "S_Vel"), B=dt)))
-d = g.call(KML, "Subtract_VectorVector", A=R(pn), B=anc)
-taut = g.branch(R(g.call(KML, "Greater_DoubleDouble", A=R(g.call(KML, "VSize", A=R(d))), B=R(g.get("RopeLength"), "RopeLength"))))
-onsphere = g.call(KML, "Add_VectorVector", A=anc, B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call(KML, "Normal", A=R(d), Tolerance=0.0001)), B=R(g.get("RopeLength"), "RopeLength"))))
-corr = g.call(KML, "Divide_VectorFloat", A=R(g.call(KML, "Subtract_VectorVector", A=R(onsphere), B=me2)), B=R(g.call(KML, "FMax", A=dt, B=0.001)))
-sCorr = g.set("S_Vel", R(corr))
+side_x = g.call(KML, "Multiply_DoubleDouble", A=(mi, "X"), B=R(acc_mag))
+loop = g.macro("ForLoop", FirstIndex=1, LastIndex=R(g.get("S_RopeN"), "S_RopeN"))
+# v += (gravity + sideways) * h
+acc = g.call(KML, "Add_VectorVector", A=R(g.call(KML, "MakeVector", X=0.0, Y=0.0, Z=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Gravity"), "Gravity"), B=-1.0)))),
+             B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("Actor", "GetActorRightVector")), B=R(side_x))))
+sVa = g.set("S_RopeV", R(g.call(KML, "Add_VectorVector", A=V(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(acc), B=h())))))
+# rope tension: T = max(K * stretch + C * radial speed, 0) while stretched; v -= n * T * h
+d = g.call(KML, "Subtract_VectorVector", A=P(), B=anc())
+n = g.call(KML, "Normal", A=R(d), Tolerance=0.0001)
+stretch = g.call(KML, "Subtract_DoubleDouble", A=R(g.call(KML, "VSize", A=R(d))), B=R(g.get("RopeLength"), "RopeLength"))
+tens = g.call(KML, "FMax", B=0.0, A=R(g.call(KML, "Add_DoubleDouble",
+              A=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("RopeStiffness"), "RopeStiffness"), B=R(stretch))),
+              B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("RopeStretchDamping"), "RopeStretchDamping"), B=R(g.call(KML, "Dot_VectorVector", A=V(), B=R(n))))))))
+tens = g.call(KML, "SelectFloat", A=R(tens), B=0.0, bPickA=R(g.call(KML, "Greater_DoubleDouble", A=R(stretch), B=0.0)))
+sVt = g.set("S_RopeV", R(g.call(KML, "Subtract_VectorVector", A=V(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(n), B=R(g.call(KML, "Multiply_DoubleDouble", A=R(tens), B=h())))))))
+keep = g.call(KML, "FMax", A=R(g.call(KML, "Subtract_DoubleDouble", A=1.0, B=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Damping"), "Damping"), B=h())))), B=0.0)
+sVd = g.set("S_RopeV", R(g.call(KML, "Multiply_VectorFloat", A=V(), B=R(keep))))
+sPi = g.set("S_RopeP", R(g.call(KML, "Add_VectorVector", A=P(), B=R(g.call(KML, "Multiply_VectorFloat", A=V(), B=h())))))
+# after the substeps: hard limit at RopeLength + RopeMaxStretch (drop the outward speed there)
+d2 = g.call(KML, "Subtract_VectorVector", A=P(), B=anc())
+n2 = g.call(KML, "Normal", A=R(d2), Tolerance=0.0001)
+lim = g.call(KML, "Add_DoubleDouble", A=R(g.get("RopeLength"), "RopeLength"), B=R(g.get("RopeMaxStretch"), "RopeMaxStretch"))
+over = g.branch(R(g.call(KML, "Greater_DoubleDouble", A=R(g.call(KML, "VSize", A=R(d2))), B=R(lim))))
+sPc = g.set("S_RopeP", R(g.call(KML, "Add_VectorVector", A=anc(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(n2), B=R(lim))))))
+vr = g.call(KML, "FMax", A=R(g.call(KML, "Dot_VectorVector", A=V(), B=R(n2))), B=0.0)
+sVc = g.set("S_RopeV", R(g.call(KML, "Subtract_VectorVector", A=V(), B=R(g.call(KML, "Multiply_VectorFloat", A=R(n2), B=R(vr))))))
+# movement component velocity = the frame's displacement / dt (it sweeps the capsule; glass contact stops it)
+avg = g.call(KML, "Divide_VectorFloat", A=R(g.call(KML, "Subtract_VectorVector", A=P(), B=vec_get(g))), B=R(g.call(KML, "FMax", A=dt, B=0.001)))
+sVel = g.set("S_Vel", R(avg))
 setV = g.node("member_set", {"member": "Velocity", "class": "MovementComponent"}, {"self": cm, "Velocity": R(g.get("S_Vel"), "S_Vel")}, "ms")
-dist = g.call(KML, "Vector_Distance", V1=me2, V2=anc)
+# visual cable: the real distance when taut, the full rope length (sagging) when slack
+dist = g.call(KML, "FMax", A=R(g.call(KML, "Vector_Distance", V1=vec_get(g), V2=anc())), B=R(g.get("RopeLength"), "RopeLength"))
 setCable = g.node("member_set", {"member": "CableLength", "class": "CableComponent"},
                   {"self": R(g.get("Rope"), "Rope"), "CableLength": R(dist)}, "ms")
 g.exec_((entry, "then"), (valid, "execute"))
-g.exec_((valid, "then"), trace, sWall, sLen, sVel, (taut, "execute"))
-g.exec_((taut, "then"), sCorr, setV)
-g.exec_((taut, "else"), setV)
-g.exec_(setV, setCable)
+g.exec_((valid, "then"), trace, sWall, sLen, sN, sH, sP0, sV0, (loop, "execute"))
+g.exec_((loop, "LoopBody"), sVa, sVt, sVd, sPi)
+g.exec_((loop, "Completed"), (over, "execute"))
+g.exec_((over, "then"), sPc, sVc, sVel)
+g.exec_((over, "else"), sVel)
+g.exec_(sVel, setV, setCable)
 g.flush()
 
 # ------------------------------------------------------------------ UpdateTool(DeltaTime): declared here, body built after
@@ -778,6 +812,19 @@ mesh_rot = lambda: R(g.call(KML, "MakeRotator", Roll=0.0, Pitch=0.0, Yaw=R(g.cal
 # update); only the owner, who has no smoothing, writes it straight
 sCache = g.call("Character", "CacheInitialMeshOffset", MeshRelativeLocation=mesh_loc(), MeshRelativeRotation=mesh_rot())
 ownmesh = g.branch(local_c())
+# rope start + chair ride the mesh's network-smoothing offset (R1: on other players they sat on the raw capsule and
+# jumped on every network update while the body glided). Offset = mesh's actual actor-space location - its base offset.
+def _rig():
+    wofs = g.call(KML, "Subtract_VectorVector", A=R(g.call("SceneComponent", "K2_GetComponentLocation", target=meshc())),
+                  B=R(g.call("Actor", "K2_GetActorLocation")))
+    lofs = g.call(KML, "Subtract_VectorVector", A=R(g.call(KML, "LessLess_VectorRotator", A=R(wofs), B=R(g.call("Actor", "K2_GetActorRotation")))),
+                  B=mesh_loc())
+    at = g.call(KML, "Add_VectorVector", A=_v(CHAIR_LOC), B=R(lofs))
+    return [g.call("SceneComponent", "K2_SetRelativeLocation", target=R(g.get(c), c), NewLocation=R(at), bSweep="false", bTeleport="true")
+            for c in ("Rope", "Chair")]
+
+
+sRig, sRig2 = _rig(), _rig()
 sLoc = g.call("SceneComponent", "K2_SetRelativeLocationAndRotation", target=meshc(), bSweep="false", bTeleport="true",
               NewLocation=mesh_loc(), NewRotation=mesh_rot())
 # ABP_Cleaner (02g_anim) blends to the clip; the play rate is the mesh's GlobalAnimRateScale:
@@ -871,8 +918,8 @@ aTool = g.node("member_set", {"member": "ToolComp", "class": "ABP_Cleaner_C"}, {
 aOpen = g.node("member_set", {"member": "HandOpen", "class": "ABP_Cleaner_C"}, {"self": aio(), "HandOpen": R(g.get("S_HandOpen"), "S_HandOpen")}, "ms")
 aOn = g.node("member_set", {"member": "IKAlpha", "class": "ABP_Cleaner_C"}, {"self": aio(), "IKAlpha": 1.0}, "ms")
 g.exec_(sSpd, sPrev, sLookSm, sVel, sPL, sClip, sTorso, sCache, (ownmesh, "execute"))
-g.exec_((ownmesh, "then"), sLoc, sRate)
-g.exec_((ownmesh, "else"), sRate)
+g.exec_((ownmesh, "then"), sLoc, *sRig, sRate)
+g.exec_((ownmesh, "else"), *sRig2, sRate)
 g.exec_(sRate, (abp, "execute"))
 g.exec_((abp, "then"), aClip, aSpine, aHead, (local, "execute"))
 g.exec_((local, "then"), (needhide, "execute"))

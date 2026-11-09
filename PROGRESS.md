@@ -1,8 +1,21 @@
 # Progress
 
-> **STOPPED HERE (2026-11-09):** O3 main menu DONE (developer-tested: login, host, code on HUD, leave to menu).
-> Next: the two-PC join test. Open items: Steam session-ticket login for release,
+> **STOPPED HERE (2026-11-09):** R1 soft rope BUILT (developer to test). Then the falling chain (decisions.md
+> 2026-11-09): wind gusts, rope tangling, backup safety line, gondola rescue. Online: two-PC join test still open. Open items: Steam session-ticket login for release,
 > Dev sandbox in the portal, client credentials in packaged builds (UserEngine.ini is git-ignored).
+
+## 2026-11-09 — R1: smoother rope (soft rope physics, cable look, other players' ropes) — BUILT (compiles; developer to test)
+- Developer: rope swing felt stiff / robotic, the rope and other players looked jumpy.
+- UpdateRope: the rigid "snap the velocity onto the rope sphere" step is replaced by fixed substeps (`RopeSubstepHz`
+  120, max 8 per frame) of gravity + A/D + a one-sided spring-damper along the rope (pulls only while longer than
+  RopeLength: `RopeStiffness` 400, `RopeStretchDamping` 30 ~ critical, so no bounce), hard cap at
+  `RopeMaxStretch` 40 cm. The movement component gets the frame's average velocity (still sweeps into the glass).
+  Push-offs, landings back on the glass, winch and trolley moves now ease in through the rope's stretch.
+- Cable: 24 segments, 12 iterations, substepped at 120 Hz, bending stiffness; length = max(distance, RopeLength) so a
+  slack rope sags instead of always being a straight bar.
+- Other players: rope start + bosun chair follow the mesh's network-smoothing offset (they sat on the raw capsule
+  and jumped on every update while the body glided).
+- All four numbers are in DA_Tuning (Rope category) for hands-on tuning.
 
 ## 2026-11-09 — O3: main menu + in-game menu — DONE (developer-tested on one PC; real join still needs a second PC)
 - `Tools/build/07_menu.py` (run after 01_input, 04_state_hud, 06_level). `L_MainMenu` (empty map, World Settings game
