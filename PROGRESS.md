@@ -1,9 +1,24 @@
 # Progress
 
-> **STOPPED HERE (2026-11-08, session end):** O1 + O2 done and committed (30e5e8b). Resume with **O3: Blueprint main
-> menu** (spec in the "Next (O3)" line below). Open items after O3: two-PC join test (developer + a friend), Steam
-> session-ticket login for release, Dev sandbox in the portal, client credentials in packaged builds (UserEngine.ini
-> is git-ignored and must be recreated on a fresh clone).
+> **STOPPED HERE (2026-11-09):** O3 main menu BUILT (compiles, developer to test). Next: developer tests the menu
+> (standalone / PIE from L_MainMenu), then the two-PC join test. Open items: Steam session-ticket login for release,
+> Dev sandbox in the portal, client credentials in packaged builds (UserEngine.ini is git-ignored).
+
+## 2026-11-09 — O3: main menu + in-game menu — BUILT (compiles; developer to test)
+- `Tools/build/07_menu.py` (run after 01_input, 04_state_hud, 06_level). `L_MainMenu` (empty map, World Settings game
+  mode `BP_MenuGameMode`: no pawn, `BP_MenuPC` adds `WBP_MainMenu`, UI-only input) is now GameDefaultMap; the editor
+  startup map stays L_P0_Facade.
+- `WBP_MainMenu`: on Construct caches the online subsystem, binds OnLogin/OnHost/OnFind/OnJoin, leaves a stale
+  session (a client kicked back to the menu), logs in (or lists sessions if already logged in). Host (HostSession
+  L_P0_Facade, 8 players), join-code box (trimmed, upper-cased -> JoinByCode), session list of `WBP_SessionRow`
+  ("CODE  n / 8 players" + Join -> JoinFoundSession), Refresh, Quit; a status line shows progress and errors.
+- In game: `BP_CleanerPC` (now BP_CleanerGameMode's controller) opens `WBP_GameMenu` on `IA_Menu` (M; Escape too, but
+  in PIE Esc stops PIE): crew code, Resume, Leave to main menu (LeaveSession + OpenLevel L_MainMenu). WBP_HUD shows
+  "Crew code: XXXXXX" top right while in a session; help line mentions M.
+- C++: OnFindComplete is now (bSuccess, Count, Error) - Blueprint custom events cannot take array params; rows come
+  from the new BlueprintPure GetFoundSessions(); also IsInSession().
+- Test: open L_MainMenu, Play (Standalone is closest to the real game; PIE works too) -> "Online..." -> Host -> lands
+  on the facade with the code top right -> M -> Leave -> back on the menu. Joining still needs a second PC.
 
 ## 2026-11-08 — O1 + O2: EOS login (device id) + sessions with join codes — BUILT + AI-tested (login, host, find)
 - Online = Epic Online Services only, game ships on Steam (docs/decisions.md). UE Online Services v2 +

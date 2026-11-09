@@ -455,7 +455,7 @@ WS.set_property(hud, "Crosshair", "Justification", "Center")
 for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "0.5", "Anchor Max Y": "0.5",
              "Alignment X": "0.5", "Alignment Y": "0.5", "Position X": "0", "Position Y": "0", "Size X": "40", "Size Y": "40"}.items():
     WS.set_property(hud, "Crosshair", k, v)
-WS.set_property(hud, "HelpText", "Text", "W/S: rope up/down   A/D: sideways   Space: push off   Mouse: look   Hold left mouse: scrub   E: gondola (board / hold UP-DOWN / leave)")
+WS.set_property(hud, "HelpText", "Text", "W/S: rope up/down   A/D: sideways   Space: push off   Mouse: look   Hold left mouse: scrub   E: gondola (board / hold UP-DOWN / leave)   M: menu")
 WS.set_property(hud, "HelpText", "Font.Size", "16")
 for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "1", "Anchor Max Y": "1",
              "Alignment X": "0.5", "Alignment Y": "1", "Position X": "0", "Position Y": "-20", "Size X": "1100", "Size Y": "30"}.items():

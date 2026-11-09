@@ -300,7 +300,7 @@ void UWCOnlineSubsystem::FindSessions(const FString& JoinCode)
 	{
 		if (UWCOnlineSubsystem* Self = WeakThis.Get())
 		{
-			Self->OnFindComplete.Broadcast(bOk, Self->FoundResults, Error);
+			Self->OnFindComplete.Broadcast(bOk, Self->FoundResults.Num(), Error);
 		}
 	});
 }

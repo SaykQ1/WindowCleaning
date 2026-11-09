@@ -44,7 +44,8 @@ struct FWCSessionResult
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FWCOnLoginComplete, bool, bSuccess, const FString&, Error);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FWCOnHostComplete, bool, bSuccess, const FString&, JoinCode, const FString&, Error);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FWCOnFindComplete, bool, bSuccess, const TArray<FWCSessionResult>&, Sessions, const FString&, Error);
+// Count only (not the rows): Blueprint custom events cannot take array parameters; read them with GetFoundSessions().
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FWCOnFindComplete, bool, bSuccess, int32, Count, const FString&, Error);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FWCOnJoinComplete, bool, bSuccess, const FString&, Error);
 
 UCLASS()
@@ -92,6 +93,13 @@ public:
 	/** Join code of the session this machine is in (empty when none). */
 	UFUNCTION(BlueprintPure, Category = "Online")
 	FString GetJoinCode() const { return CurrentJoinCode; }
+
+	/** Rows of the last FindSessions (what OnFindComplete reported). */
+	UFUNCTION(BlueprintPure, Category = "Online")
+	TArray<FWCSessionResult> GetFoundSessions() const { return FoundResults; }
+
+	UFUNCTION(BlueprintPure, Category = "Online")
+	bool IsInSession() const { return bInSession; }
 
 	UPROPERTY(BlueprintAssignable, Category = "Online")
 	FWCOnHostComplete OnHostComplete;
