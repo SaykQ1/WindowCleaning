@@ -1,10 +1,10 @@
 # Progress
 
-> **STOPPED HERE (2026-11-09):** O3 main menu BUILT (compiles, developer to test). Next: developer tests the menu
-> (standalone / PIE from L_MainMenu), then the two-PC join test. Open items: Steam session-ticket login for release,
+> **STOPPED HERE (2026-11-09):** O3 main menu DONE (developer-tested: login, host, code on HUD, leave to menu).
+> Next: the two-PC join test. Open items: Steam session-ticket login for release,
 > Dev sandbox in the portal, client credentials in packaged builds (UserEngine.ini is git-ignored).
 
-## 2026-11-09 — O3: main menu + in-game menu — BUILT (compiles; developer to test)
+## 2026-11-09 — O3: main menu + in-game menu — DONE (developer-tested on one PC; real join still needs a second PC)
 - `Tools/build/07_menu.py` (run after 01_input, 04_state_hud, 06_level). `L_MainMenu` (empty map, World Settings game
   mode `BP_MenuGameMode`: no pawn, `BP_MenuPC` adds `WBP_MainMenu`, UI-only input) is now GameDefaultMap; the editor
   startup map stays L_P0_Facade.
