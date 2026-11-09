@@ -234,6 +234,14 @@ var(gs, "TotalCleanedM2", "float", "0.0")      # replicated: HUD facade % over t
 var(gs, "TotalGlassM2", "float", "1.0")        # replicated: set by BP_GlassManager
 var(gs, "SectionDone", "int", "", array=True)   # server: finished panes per section
 var(gs, "PanelsPerSection", "int", "24")       # 8 floors x half a face (3 panes)
+# W1 wind gusts: the server schedules them, everyone reads the replicated server times (warn -> start -> end)
+for _n in ("GustWarnAt", "GustStartAt", "GustEndAt", "GustDir", "S_NextGust"):
+    var(gs, _n, "float", "0.0")
+for _n, _d in (("GustIntervalMin", "40.0"), ("GustIntervalMax", "80.0"), ("GustWarnTime", "3.0"), ("GustDuration", "2.0")):
+    var(gs, _n, "float", _d, editable=True)
+compile_bp(gs)
+for _n in ("GustWarnAt", "GustStartAt", "GustEndAt", "GustDir"):
+    unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)
 compile_bp(gs)
 for _n in ("TotalCleanedM2", "TotalGlassM2"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)   # server: someone boarded the gondola -> later joiners spawn inside it
@@ -245,7 +253,23 @@ exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/tuning.py", encoding="utf-8
 build_load_tuning(gs, "gamestate")
 clear_graph(gs, "EventGraph")
 g = G(gs, "EventGraph")
-g.exec_(g.event("ReceiveBeginPlay"), g.key("FUNC BP_CleaningGameState_C::LoadTuning"))
+_now = lambda: R(g.call("GameStateBase", "GetServerWorldTimeSeconds"))
+_gap = lambda: R(g.call(KML, "RandomFloatInRange", Min=R(g.get("GustIntervalMin"), "GustIntervalMin"), Max=R(g.get("GustIntervalMax"), "GustIntervalMax")))
+_bp = g.event("ReceiveBeginPlay")
+_auth = g.branch(R(g.call("Actor", "HasAuthority")))
+g.exec_(_bp, g.key("FUNC BP_CleaningGameState_C::LoadTuning"), (_auth, "execute"))
+g.exec_((_auth, "then"), g.set("S_NextGust", R(g.call(KML, "Add_DoubleDouble", A=_now(), B=_gap()))))
+# Tick (server): when the next gust is due, publish warn / start / end times and a random side, schedule the next
+_tick = g.event("ReceiveTick")
+_due = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call("Actor", "HasAuthority")),
+                         B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=_now(), B=R(g.get("S_NextGust"), "S_NextGust"))))))
+_s1 = g.set("GustWarnAt", _now())
+_s2 = g.set("GustStartAt", R(g.call(KML, "Add_DoubleDouble", A=R(g.get("GustWarnAt"), "GustWarnAt"), B=R(g.get("GustWarnTime"), "GustWarnTime"))))
+_s3 = g.set("GustEndAt", R(g.call(KML, "Add_DoubleDouble", A=R(g.get("GustStartAt"), "GustStartAt"), B=R(g.get("GustDuration"), "GustDuration"))))
+_s4 = g.set("GustDir", R(g.call(KML, "SelectFloat", A=1.0, B=-1.0, bPickA=R(g.call(KML, "RandomBool")))))
+_s5 = g.set("S_NextGust", R(g.call(KML, "Add_DoubleDouble", A=R(g.get("GustEndAt"), "GustEndAt"), B=_gap())))
+g.exec_((_tick, "then"), (_due, "execute"))
+g.exec_((_due, "then"), _s1, _s2, _s3, _s4, _s5)
 g.flush()
 
 # AddCleanedArea(AreaM2)

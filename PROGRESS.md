@@ -1,11 +1,22 @@
 # Progress
 
-> **STOPPED HERE (2026-11-09):** F1 fall + safety line + gondola rescue BUILT + AI-tested (single player). Next: W1
-> wind gusts (call StartFall), then rope tangling. R1 soft rope: developer to feel-test.
+> **STOPPED HERE (2026-11-09):** W1 wind gusts + F1 fall / safety line / gondola rescue BUILT + AI-tested (single
+> player). Next: rope tangling (T2), then a 2-player test of falls and gusts. R1 soft rope: developer to feel-test.
 > **C++ was patched with Live Coding only: run the UBT build the next time the editor is closed**, otherwise the
 > restarted editor loads the old DLL (list search / stale-session fixes gone). Then the falling chain (decisions.md
 > 2026-11-09): wind gusts, rope tangling, backup safety line, gondola rescue. Online: two-PC join test still open. Open items: Steam session-ticket login for release,
 > Dev sandbox in the portal, client credentials in packaged builds (UserEngine.ini is git-ignored).
+
+## 2026-11-09 — W1: wind gusts — BUILT (AI-tested in PIE, single player)
+- Build order now: 00_tuning, 04_state_hud (gust schedule on the GameState), 05_character, 05b_shop_ui, 07_menu.
+- GameState (server): every `GustIntervalMin`..`Max` s (40-80) publishes replicated GustWarnAt / GustStartAt /
+  GustEndAt (`GustWarnTime` 3 s warning, `GustDuration` 2 s) and GustDir (+-1, random side).
+- Character `CheckWind` (owner, on the rope, above `GustMinHeight` 15 m, not fallen): HUD notice "WIND GUST! Keep
+  your feet on the glass!" once per gust; while it blows `S_GustPush` (+-`GustAccel` 350) is added to the sideways
+  acceleration in the rope substeps; more than `GustGrace` (0.35 s) off the glass during the gust -> StartFall.
+- AI PIE test: feet on the glass -> notice, pushed ~1.3 m sideways, swung back, no fall. Pushed off with Space during
+  a (lengthened) gust -> slipped, caught by the safety line 24 m lower.
+- No wind sound / screen effect yet (no audio in the project); the warning is the HUD notice only.
 
 ## 2026-11-09 — F1: fall onto the safety line + gondola rescue — BUILT (AI-tested in PIE, single player)
 - Design: docs/decisions.md 2026-11-09 (24 m catch, dangling player presses E, no money penalty; AI: the line hangs

@@ -111,6 +111,9 @@ for n, t, d, e in [
     ("RopeStiffness", "float", "400.0", True), ("RopeStretchDamping", "float", "30.0", True),   # soft rope (R1)
     ("bFallen", "bool", "false", False), ("FallZ", "float", "0.0", False),   # F1: hanging on the backup line (RepNotify) / its fixed height
     ("FallDrop", "float", "2400.0", True), ("RescueReach", "float", "600.0", True), ("FallSideMult", "float", "0.5", True),
+    ("GustAccel", "float", "350.0", True), ("GustGrace", "float", "0.35", True), ("GustMinHeight", "float", "1500.0", True),   # W1
+    ("S_GustPush", "float", "0.0", False), ("S_GustOff", "float", "0.0", False), ("SeenGustAt", "float", "0.0", False),
+    ("S_Tmp_OnRope", "bool", "false", False), ("S_Tmp_Gust", "bool", "false", False),
     ("RopeMaxStretch", "float", "40.0", True), ("RopeSubstepHz", "float", "120.0", True),
     ("S_RopeN", "int", "1", False), ("S_RopeH", "float", "0.0", False), ("S_RopeP", "FVector", "", False), ("S_RopeV", "FVector", "", False),
     ("WallAccel", "float", "900.0", True),         # A/D while feet on glass
@@ -220,6 +223,51 @@ g.exec_((br, "then"), setw)
 g.flush()
 compile_bp(bp)
 
+# ------------------------------------------------------------------ CheckWind(DeltaTime) (owner, on the rope; W1)
+# Warn once per gust (HUD notice), push sideways while it blows (S_GustPush, used by UpdateRope), and slip onto the
+# safety line (StartFall) after GustGrace seconds off the glass during the gust. Feet on the glass = safe.
+# StartFall is defined further down: declare it here so this graph can call it.
+func(bp, "StartFall")
+func(bp, "CheckWind", inputs=[("DeltaTime", "float")])
+entry, _ = entry_result(bp, "CheckWind")
+g = G(bp, "CheckWind")
+GSC_ = "BP_CleaningGameState_C"
+gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
+gsr = (gsc, "AsBP Cleaning Game State")
+mg = lambda m: (g.node("member_get", {"member": m, "class": GSC_}, {"self": gsr}, "mg"), m)
+now = lambda: R(g.call("GameStateBase", "GetServerWorldTimeSeconds", target=gsr))
+onrope = R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))),
+              B=R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Not_PreBool", A=R(g.get("bFallen"), "bFallen"))),
+                         B=R(g.call(KML, "Greater_DoubleDouble", A=R(g.call(KML, "BreakVector", InVec=vec_get(g)), "Z"), B=R(g.get("GustMinHeight"), "GustMinHeight")))))))
+sOn = g.set("S_Tmp_OnRope", onrope)
+on = lambda: R(g.get("S_Tmp_OnRope"), "S_Tmp_OnRope")
+warn = g.branch(R(g.call(KML, "BooleanAND", A=on(), B=R(g.call(KML, "BooleanAND",
+           A=R(g.call(KML, "BooleanAND", A=R(g.call(KML, "GreaterEqual_DoubleDouble", A=now(), B=mg("GustWarnAt"))),
+                                         B=R(g.call(KML, "Less_DoubleDouble", A=now(), B=mg("GustStartAt"))))),
+           B=R(g.call(KML, "NotEqual_DoubleDouble", A=mg("GustStartAt"), B=R(g.get("SeenGustAt"), "SeenGustAt"))))))))
+note = g.key("FUNC BP_CleanerCharacter_C::Notify", Msg="WIND GUST! Keep your feet on the glass!")
+seen = g.set("SeenGustAt", mg("GustStartAt"))
+active = g.call(KML, "BooleanAND", A=on(), B=R(g.call(KML, "BooleanAND", A=R(g.call(KML, "GreaterEqual_DoubleDouble", A=now(), B=mg("GustStartAt"))),
+                                                         B=R(g.call(KML, "Less_DoubleDouble", A=now(), B=mg("GustEndAt"))))))
+sAct = g.set("S_Tmp_Gust", R(active))
+act = lambda: R(g.get("S_Tmp_Gust"), "S_Tmp_Gust")
+sPush = g.set("S_GustPush", R(g.call(KML, "SelectFloat", B=0.0, bPickA=act(),
+                                     A=R(g.call(KML, "Multiply_DoubleDouble", A=mg("GustDir"), B=R(g.get("GustAccel"), "GustAccel"))))))
+offg = g.call(KML, "BooleanAND", A=act(), B=R(g.call(KML, "Not_PreBool", A=R(g.get("bOnWall"), "bOnWall"))))
+sOff = g.set("S_GustOff", R(g.call(KML, "SelectFloat", B=0.0, bPickA=R(offg),
+                                    A=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("S_GustOff"), "S_GustOff"), B=(entry, "DeltaTime"))))))
+slip = g.branch(R(g.call(KML, "Greater_DoubleDouble", A=R(g.get("S_GustOff"), "S_GustOff"), B=R(g.get("GustGrace"), "GustGrace"))))
+z0 = g.set("S_GustOff", 0.0)
+fall = g.key("FUNC BP_CleanerCharacter_C::StartFall")
+g.exec_((entry, "then"), (gsc, "execute"))
+g.exec_((gsc, "then"), sOn, (warn, "execute"))
+g.exec_((warn, "then"), note, seen, sAct)
+g.exec_((warn, "else"), sAct)
+g.exec_(sAct, sPush, sOff, (slip, "execute"))
+g.exec_((slip, "then"), z0, fall)
+g.exec_((gsc, "CastFailed"), g.set("S_GustPush", 0.0))
+g.flush()
+
 # ------------------------------------------------------------------ UpdateRope(DeltaTime)
 func(bp, "UpdateRope", inputs=[("DeltaTime", "float")])
 entry, _ = entry_result(bp, "UpdateRope")
@@ -254,7 +302,7 @@ h = lambda: R(g.get("S_RopeH"), "S_RopeH")
 P = lambda: R(g.get("S_RopeP"), "S_RopeP")
 V = lambda: R(g.get("S_RopeV"), "S_RopeV")
 acc_mag = g.call(KML, "SelectFloat", A=R(g.get("WallAccel"), "WallAccel"), B=R(g.get("AirAccel"), "AirAccel"), bPickA=R(g.get("bOnWall"), "bOnWall"))
-side_x = g.call(KML, "Multiply_DoubleDouble", A=(mi, "X"), B=R(acc_mag))
+side_x = g.call(KML, "Add_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=(mi, "X"), B=R(acc_mag))), B=R(g.get("S_GustPush"), "S_GustPush"))
 loop = g.macro("ForLoop", FirstIndex=1, LastIndex=R(g.get("S_RopeN"), "S_RopeN"))
 # v += (gravity + sideways) * h
 acc = g.call(KML, "Add_VectorVector", A=R(g.call(KML, "MakeVector", X=0.0, Y=0.0, Z=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Gravity"), "Gravity"), B=-1.0)))),
@@ -1062,7 +1110,7 @@ gb = g.branch(R(g.call(KML, "BooleanOR", A=R(g.get("bOnGondola"), "bOnGondola"),
 wm = g.key("FUNC BP_CleanerCharacter_C::WalkMove", DeltaTime=(tick, "DeltaSeconds"))
 g.exec_((ltick, "then"), (gb, "execute"))
 g.exec_((gb, "then"), wm, ut, setrot)
-g.exec_((gb, "else"), urail, ur, ut)
+g.exec_((gb, "else"), g.key("FUNC BP_CleanerCharacter_C::CheckWind", DeltaTime=(tick, "DeltaSeconds")), urail, ur, ut)
 # (other players' tools sit in their avatar's hand now, attached at BeginPlay; RepToolLoc still drives UpdateAvatar)
 headc = lambda: R(g.get("Head"), "Head")
 sHR = g.set("S_HeadRot", R(g.call(KML, "RInterpTo", Current=R(g.get("S_HeadRot"), "S_HeadRot"),
@@ -1636,9 +1684,9 @@ g.flush(layout=False)
 ev_fall, ev_dbg = g.ids[ev_fall], g.ids[ev_dbg]
 assert BS.add_custom_event_input(bp, eg, ev_fall, "Z", "float")
 compile_bp(bp)
-F = "StartFall"
-func(bp, F)
+F = "StartFall"   # declared (empty) before CheckWind, which calls it; fill it here without recreating it
 entry, _ = entry_result(bp, F)
+clear_graph(bp, F)
 g = G(bp, F)
 can = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.get("Anchor"), "Anchor"))),
                         B=R(g.call(KML, "Not_PreBool", A=R(g.call(KML, "BooleanOR", A=R(g.get("bFallen"), "bFallen"),

@@ -24,6 +24,9 @@ TUNING = {
         ("FallDrop", 2400.0, "Fall|cm the safety line lets you drop before it catches (6 floors)"),
         ("RescueReach", 600.0, "Fall|cm from the gondola's boarding spot at which a fallen player can grab it with E"),
         ("FallSideMult", 0.5, "Fall|A/D slide speed on the safety line, share of TrolleySpeed"),
+        ("GustAccel", 350.0, "Wind|sideways push during a gust, cm/s2"),
+        ("GustGrace", 0.35, "Wind|seconds off the glass during a gust before you slip (feet on the glass = safe)"),
+        ("GustMinHeight", 1500.0, "Wind|no gusts below this height above the street, cm"),
         ("WallAccel", 900.0, "Movement|A/D accel, feet on glass"),
         ("AirAccel", 200.0, "Movement|A/D accel while swinging"),
         ("PushOut", 650.0, "Movement|Space impulse away from glass"),
@@ -68,6 +71,10 @@ TUNING = {
     "gamestate": [
         ("PricePerM2", 25.0, "Economy|$ per m2 cleaned"),
         ("SectionBonus", 500.0, "Economy|one-time $ per finished section"),
+        ("GustIntervalMin", 40.0, "Wind|seconds between gusts (random between min and max)"),
+        ("GustIntervalMax", 80.0, "Wind|seconds between gusts, max"),
+        ("GustWarnTime", 3.0, "Wind|warning seconds before a gust hits"),
+        ("GustDuration", 2.0, "Wind|seconds a gust blows"),
     ],
 }
 
