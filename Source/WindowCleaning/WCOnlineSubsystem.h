@@ -129,6 +129,8 @@ private:
 
 	FString CurrentJoinCode;
 	bool bInSession = false;
+	/** LAN fallback session (no EOS): hosted / joined by IP, nothing to leave on EOS. */
+	bool bLanSession = false;
 	TArray<UE::Online::FOnlineSessionId> FoundSessionIds;
 	TArray<FWCSessionResult> FoundResults;
 };

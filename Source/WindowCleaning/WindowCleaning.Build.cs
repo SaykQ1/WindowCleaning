@@ -10,7 +10,7 @@ public class WindowCleaning : ModuleRules
 
 		// Online (EOS) code is the only C++ in this project (WCOnlineSubsystem): Online Services v2 + EOS Game Services.
 		PrivateDependencyModuleNames.AddRange(new string[] {
-			"CoreOnline", "OnlineServicesInterface", "OnlineServicesCommon", "OnlineServicesEpicCommon", "EOSShared", "EOSSDK"
+			"CoreOnline", "OnlineServicesInterface", "OnlineServicesCommon", "OnlineServicesEpicCommon", "EOSShared", "EOSSDK", "Sockets"
 		});
 	}
 }

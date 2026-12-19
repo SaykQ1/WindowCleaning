@@ -10,6 +10,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "SocketSubsystem.h"
+#include "IPAddress.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWCOnline, Log, All);
 
@@ -41,6 +43,43 @@ namespace
 	TSharedPtr<IOnlineServices> EpicServices()
 	{
 		return GetServices(EOnlineServices::Epic);
+	}
+
+	/** LAN fallback (no EOS credentials on this machine): this PC's LAN IPv4, shown as the "code" to join with. */
+	FString LocalLanAddress()
+	{
+		if (ISocketSubsystem* Sockets = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM))
+		{
+			bool bCanBind = false;
+			TSharedRef<FInternetAddr> Addr = Sockets->GetLocalHostAddr(*GLog, bCanBind);
+			if (Addr->IsValid())
+			{
+				return Addr->ToString(false);
+			}
+		}
+		return TEXT("127.0.0.1");
+	}
+
+	/** True when the join box holds an IPv4 address (optionally :port) instead of a 6-letter EOS code. */
+	bool LooksLikeIpAddress(const FString& Text)
+	{
+		FString Host = Text;
+		FString Port;
+		Text.Split(TEXT(":"), &Host, &Port);
+		TArray<FString> Parts;
+		Host.ParseIntoArray(Parts, TEXT("."), false);
+		if (Parts.Num() != 4)
+		{
+			return false;
+		}
+		for (const FString& Part : Parts)
+		{
+			if (Part.IsEmpty() || Part.Len() > 3 || !Part.IsNumeric())
+			{
+				return false;
+			}
+		}
+		return Port.IsEmpty() || Port.IsNumeric();
 	}
 
 	/** Context for the EOS C callback of EOS_Connect_CreateDeviceId (weak, the subsystem may be gone by then). */
@@ -84,14 +123,14 @@ void UWCOnlineSubsystem::CreateDeviceIdThenLogin()
 	TSharedPtr<IOnlineServices> Services = EpicServices();
 	if (!Services)
 	{
-		FinishLogin(false, TEXT("Epic online services not available (plugin / [OnlineServices] config)"));
+		FinishLogin(false, TEXT("Epic online unavailable - LAN mode: Host here, friends join with your IP"));
 		return;
 	}
 	TSharedPtr<FOnlineServicesEpicCommon> Epic = StaticCastSharedPtr<FOnlineServicesEpicCommon>(Services);
 	IEOSPlatformHandlePtr Platform = Epic->GetEOSPlatformHandle();
 	if (!Platform)
 	{
-		FinishLogin(false, TEXT("No EOS platform (check [EOSSDK.Platform.WindowCleaning] ids and ClientId / ClientSecret)"));
+		FinishLogin(false, TEXT("No EOS platform (ClientId / ClientSecret missing) - LAN mode: Host here, friends join with your IP"));
 		return;
 	}
 	EOS_HConnect Connect = EOS_Platform_GetConnectInterface(*Platform);
@@ -200,9 +239,22 @@ FString UWCOnlineSubsystem::MakeJoinCode()
 void UWCOnlineSubsystem::HostSession(const FString& MapPath, int32 MaxPlayers)
 {
 	TSharedPtr<IOnlineServices> Services = EpicServices();
+	if (LoginState == EWCLoginState::LoggingIn && Services)
+	{
+		OnHostComplete.Broadcast(false, FString(), TEXT("Still logging in, try again in a moment"));
+		return;
+	}
 	if (LoginState != EWCLoginState::LoggedIn || !Services)
 	{
-		OnHostComplete.Broadcast(false, FString(), TEXT("Not logged in"));
+		// LAN fallback: no EOS (no Client ID / Secret on this machine) -> plain listen server on the IP net driver.
+		// Friends on the same network join by typing this PC's IP address into the join box.
+		const FString Address = LocalLanAddress();
+		bLanSession = true;
+		bInSession = true;
+		CurrentJoinCode = Address;
+		UE_LOG(LogWCOnline, Log, TEXT("EOS unavailable: hosting LAN game on %s, opening %s as listen server"), *Address, *MapPath);
+		OnHostComplete.Broadcast(true, Address, FString());
+		UGameplayStatics::OpenLevel(GetGameInstance(), FName(*MapPath), true, TEXT("listen"));
 		return;
 	}
 	const FString Code = MakeJoinCode();
@@ -340,9 +392,27 @@ void UWCOnlineSubsystem::FindSessions(const FString& JoinCode)
 
 void UWCOnlineSubsystem::JoinByCode(const FString& JoinCode)
 {
-	if (JoinCode.TrimStartAndEnd().IsEmpty())
+	const FString Trimmed = JoinCode.TrimStartAndEnd();
+	if (Trimmed.IsEmpty())
 	{
-		FinishJoin(false, TEXT("Enter a join code"));
+		FinishJoin(false, TEXT("Enter a join code or the host's IP address"));
+		return;
+	}
+	if (LooksLikeIpAddress(Trimmed))
+	{
+		// LAN join: travel straight to the host's IP (IP net driver), no EOS needed.
+		APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+		if (!PC)
+		{
+			FinishJoin(false, TEXT("No local player controller to travel with"));
+			return;
+		}
+		bLanSession = true;
+		bInSession = true;
+		CurrentJoinCode = Trimmed;
+		UE_LOG(LogWCOnline, Log, TEXT("LAN join, travelling to %s"), *Trimmed);
+		FinishJoin(true, FString());
+		PC->ClientTravel(Trimmed, ETravelType::TRAVEL_Absolute);
 		return;
 	}
 	TWeakObjectPtr<UWCOnlineSubsystem> WeakThis(this);
@@ -443,6 +513,13 @@ void UWCOnlineSubsystem::FinishJoin(bool bSuccess, const FString& Error)
 
 void UWCOnlineSubsystem::LeaveSession()
 {
+	if (bLanSession)
+	{
+		bLanSession = false;
+		bInSession = false;
+		CurrentJoinCode.Empty();
+		return;
+	}
 	TSharedPtr<IOnlineServices> Services = EpicServices();
 	if (!bInSession || !Services)
 	{
