@@ -311,9 +311,28 @@ if HAS_AUDIO:
     g.flush()
     compile_bp(hud)
 
+# ================================================================== wind streaks (10_wind_fx.py): one local
+# BP_WindStreaks per player screen, spawned when the HUD is built if there is none yet
+WIND = "/Game/WindowCleaning/Blueprints/BP_WindStreaks"
+if EAL.does_asset_exist(WIND):
+    wcls = f"{WIND}.BP_WindStreaks_C"
+    func(hud, "EnsureWind")
+    entry, _ = entry_result(hud, "EnsureWind")
+    g = G(hud, "EnsureWind")
+    gac = g.call("GameplayStatics", "GetActorOfClass", ActorClass=wcls)     # not pure in 5.8: needs the exec wire
+    have = g.branch(R(g.call(KSL, "IsValid", Object=R(gac))))
+    sp = g.spawn("SPAWN K2Node_SpawnActorFromClass|Spawn Actor from Class")
+    assert BS.set_node_pin_value(hud, "EnsureWind", sp, "Class", wcls), "wind spawn class"
+    g.link(R(g.call(KML, "MakeTransform")), (sp, "SpawnTransform"))      # identity; the actor follows the camera
+    BS.set_node_pin_value(hud, "EnsureWind", sp, "CollisionHandlingOverride", "AlwaysSpawn")
+    g.exec_((entry, "then"), gac, (have, "execute"))
+    g.exec_((have, "else"), (sp, "execute"))
+    g.flush()
+    compile_bp(hud)
+
 for n in BS.get_nodes_in_graph(hud, eg, 0, "", False):
     t = (n.node_title or "").splitlines()[0] if n.node_title else ""
-    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note", "Update Sounds"):
+    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note", "Update Sounds", "Ensure Wind"):
         BS.delete_node(hud, eg, n.node_id)
 g = G(hud, eg)
 con = g.event("Construct")
@@ -323,6 +342,10 @@ g.link((ev, "OutputDelegate"), (tmr, "Delegate"))
 upd0, upd1 = g.key("FUNC WBP_HUD_C::UpdateGoal"), g.key("FUNC WBP_HUD_C::UpdateGoal")
 gd0, gd1 = g.key("FUNC WBP_HUD_C::UpdateGuide"), g.key("FUNC WBP_HUD_C::UpdateGuide")
 nt0, nt1 = g.key("FUNC WBP_HUD_C::UpdateNote"), g.key("FUNC WBP_HUD_C::UpdateNote")
+if EAL.does_asset_exist("/Game/WindowCleaning/Blueprints/BP_WindStreaks"):
+    _ew = g.key("FUNC WBP_HUD_C::EnsureWind")
+    g.exec_(con, _ew)
+    con = _ew                         # Construct -> EnsureWind -> the rest
 if HAS_AUDIO:
     g.exec_(con, upd0, gd0, nt0, tmr)
     g.exec_(ev, upd1, gd1, nt1, g.key("FUNC WBP_HUD_C::UpdateSounds"))

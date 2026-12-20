@@ -7,6 +7,17 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — A2: wind gust streaks (roadmap Phase 4, "Niagara wind") — BUILT + AI-checked in PIE (screenshots)
+- Not Niagara: this project has no engine NiagaraToolsets and VibeUE's Niagara services only tune existing systems,
+  so a system cannot be built from scripts. `10_wind_fx.py` instead: M_WindStreak (unlit translucent; the sliding is
+  World Position Offset on the GPU, per-instance phase from PerInstanceRandom; GustAmount / GustDir / Travel /
+  StreakOpacity parameters) + BP_WindStreaks (local only, 120 thin planes in an instanced mesh in front of the camera;
+  Tick follows the camera and eases GustAmount from the replicated GustStartAt / GustEndAt / GustDir, so everyone
+  sees the same gust). WBP_HUD.EnsureWind spawns one per player screen.
+- Checked with timed HighResShot during gusts: first nothing (3 cm streaks vanish at range), then a single line: a pure
+  MakeRandomStream node is rebuilt on every read, so all "FromStream" randoms were equal and all 120 streaks sat on one
+  spot; plain RandomFloatInRange fixed it. Final shot: streaks across the whole view, sliding to the gust side.
+
 ## 2026-12-20 — A1: sound effects (roadmap Phase 4) — BUILT + AI-checked in PIE (by state, not by ear)
 - Kenney's CC0 packs refuse scripted downloads (download-link answers 403 without a browser session), so the sounds
   are synthesised: `Tools/audio/make_sfx.py` (numpy) -> 8 WAVs in `Tools/audio/out/`, ours, no licence questions.
