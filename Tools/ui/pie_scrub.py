@@ -1,5 +1,6 @@
 # PIE only: scrub a zig-zag patch on the glass in front of the camera through the character's own ServerStroke RPC
 import unreal, traceback
+ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")
 w = unreal.UnrealEditorSubsystem().get_game_world()
 out = []
 try:
@@ -40,4 +41,4 @@ try:
     out.append(f"strokes={n} money?")
 except Exception:
     out.append(traceback.format_exc())
-open("C:/WC/Saved/claude_lift.txt", "w").write("\n".join(out))
+open(ROOT + "/Saved/claude_lift.txt", "w").write("\n".join(out))

@@ -1,7 +1,7 @@
 """Renders 1920x1080 stills for the presentation with Reels/ue_film.py (MRQ), one shot after another.
 Frames -> C:/WC/Saved/PresShots/<name>/00000.png ; progress -> Saved/claude_out.txt"""
 import json, math, os, unreal
-ROOT = "C:/WC"
+ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")
 OUTROOT = ROOT + "/Saved/PresShots"
 FILM = open(ROOT + "/Reels/ue_film.py", encoding="utf-8").read()
 MAP = "/Game/WindowCleaning/Maps/L_P0_Facade"

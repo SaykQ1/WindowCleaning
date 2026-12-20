@@ -1,4 +1,5 @@
 import os, glob, time
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace("\\", "/")
 root = os.path.expandvars(r"%APPDATA%\Unreal Engine\AutomationTool\Logs")
 out = []
 for d in glob.glob(root + r"\*"):
@@ -14,4 +15,4 @@ for mt, f in out[-4:]:
         lines += keep[-40:] + ["-- tail --"] + data[-25:]
     except Exception as e:
         lines.append(str(e))
-open(r"C:/WC/Saved/claude_out.txt", "w", encoding="utf-8").write("\n".join(lines))
+open(ROOT + r"/Saved/claude_out.txt", "w", encoding="utf-8").write("\n".join(lines))

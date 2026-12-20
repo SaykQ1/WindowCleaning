@@ -36,7 +36,11 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-SRC = r"C:\Dev\SourceArt\tidy-pills\Assets\ithappy\City_Characters"
+# the clone lives two folders above the project (C:/Dev/SourceArt next to C:/Dev/Unreal/WindowCleaning); override with
+# the WC_TIDY_PILLS environment variable when it is somewhere else
+_PROJ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SRC = os.path.join(os.environ.get("WC_TIDY_PILLS", os.path.join(_PROJ, "..", "..", "SourceArt", "tidy-pills")),
+                   "Assets", "ithappy", "City_Characters")
 MESHES = os.path.join(SRC, "Meshes", "Adult")
 ATLAS = os.path.join(SRC, "Textures", "Textures_4.png")
 ANIMS = os.path.join(SRC, "Animations", "Animation_Mesh", "Aminset_Basic.fbx")
