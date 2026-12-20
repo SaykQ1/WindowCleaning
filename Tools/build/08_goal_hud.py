@@ -50,6 +50,9 @@ work = cat(cat(cat(cat(cat(cat(cat("Zone ", istr(R(g.call(KML, "Add_IntInt", A=m
 line = g.call(KML, "SelectString", A="", bPickA=R(g.call(KML, "LessEqual_IntInt", A=mg("GoalZones"), B=0)),
               B=R(g.call(KML, "SelectString", A="Tower clean - ride to the roof!", B=work,
                          bPickA=R(g.call(KML, "GreaterEqual_IntInt", A=mg("GoalZone"), B=mg("GoalZones"))))))
+# after the Grand Opening (GameState.OpenedAt != 0, also after a reload) the goal is done: say so
+line = g.call(KML, "SelectString", A="Skyline Tower is open! Free play", B=R(line),
+              bPickA=R(g.call(KML, "NotEqual_DoubleDouble", A=mg("OpenedAt"), B=0.0)))
 st = g.call("TextBlock", "SetText", target=R(g.get("GoalText"), "GoalText"), InText=R(g.call(TL, "Conv_StringToText", InString=R(line))))
 nf = R(g.call("KismetArrayLibrary", "Array_Length", TargetArray=mg("FoundList")))
 finds = g.call(KML, "SelectString", A="", bPickA=R(g.call(KML, "LessEqual_IntInt", A=mg("FoundTotal"), B=0)),
@@ -71,8 +74,8 @@ BODY = ("Ten years ago the tower's opening was cancelled the night before. Now t
 GOAL = ("Clean zone by zone. The gondola only rises once a zone is clean enough, "
         "and every finished zone lights up.")
 STEP_FOOT = "Walk to the gondola and press E to step on"
-STEP_GONDOLA = "Hold R: gondola up (F: down)   -   6 m up or higher: hold E to step onto your rope"
-STEP_ROPE = "A/D: slide sideways   -   W/S: rope up / down   -   hold left mouse on the glass to clean"
+STEP_GONDOLA = "R / F: gondola up / down   -   from 6 m up, hold E to climb onto your rope"
+STEP_ROPE = "A / D: slide sideways   -   W / S: rope up / down   -   hold left mouse on the glass to clean"
 
 # ------------------------------------------------------------------ guide widgets (welcome card + step line)
 def add(kind, name, parent):
@@ -95,8 +98,9 @@ add("Border", "StepBg", "Root")
 add("TextBlock", "StepText", "Root")
 lay("WelcomeBg", 0.5, 0.42, 0, 0, 900, 360)
 lay("WelcomeBox", 0.5, 0.42, 0, 0, 820, 300)
-lay("StepBg", 0.5, 1, 0, -58, 1120, 56)
-lay("StepText", 0.5, 1, 0, -66, 1080, 40)
+# wide enough for the longest step on one line (it wrapped into the key help line below at 1080 px, 2026-12-20)
+lay("StepBg", 0.5, 1, 0, -58, 1360, 56)
+lay("StepText", 0.5, 1, 0, -66, 1320, 40)
 for n, z in (("WelcomeBg", 20), ("WelcomeBox", 21), ("StepBg", 10), ("StepText", 11)):
     WS.set_property(hud, n, "ZOrder", str(z))
 for n, t in (("WelcomeTitle", TITLE), ("WelcomeBody", BODY), ("WelcomeGoal", GOAL), ("WelcomeStart", "Start: " + STEP_FOOT + ".")):
@@ -190,8 +194,12 @@ add("Border", "NoteBg", "Root")
 add("VerticalBox", "NoteBox", "Root")
 for n in ("NoteHead", "NoteBody"):
     add("TextBlock", n, "NoteBox")
-lay("NoteBg", 0.5, 0, 0, 175, 860, 235)   # below the notice line (NoticeText, top centre)
-lay("NoteBox", 0.5, 0, 0, 197, 780, 195)
+# the notice line (04_state_hud: 1000 px, one line) ran off both screen edges with long team notices: wrap it in a
+# column that clears the info panel (x 22..562 of 1920), up to 3 lines, and put the note card below that
+lay("NoticeText", 0.5, 0, 0, 62, 780, 160)
+WS.set_property(hud, "NoticeText", "AutoWrapText", "True")
+lay("NoteBg", 0.5, 0, 0, 232, 860, 235)   # below the notice lines (NoticeText, top centre)
+lay("NoteBox", 0.5, 0, 0, 254, 780, 195)
 for n, z in (("NoteBg", 18), ("NoteBox", 19)):
     WS.set_property(hud, n, "ZOrder", str(z))
 for n in ("NoteHead", "NoteBody"):
@@ -451,10 +459,30 @@ if EAL.does_asset_exist(WIND):
     g.flush()
     compile_bp(hud)
 
+# ================================================================== the Grand Opening on the roof (12_ceremony.py): one
+# local BP_Ceremony per player screen; it reads the replicated GameState.OpenedAt itself
+CER = "/Game/WindowCleaning/Blueprints/BP_Ceremony"
+HAS_CER = EAL.does_asset_exist(CER)
+if HAS_CER:
+    ccls = f"{CER}.BP_Ceremony_C"
+    func(hud, "EnsureCeremony")
+    entry, _ = entry_result(hud, "EnsureCeremony")
+    g = G(hud, "EnsureCeremony")
+    gac = g.call("GameplayStatics", "GetActorOfClass", ActorClass=ccls)
+    have = g.branch(R(g.call(KSL, "IsValid", Object=R(gac))))
+    sp = g.spawn("SPAWN K2Node_SpawnActorFromClass|Spawn Actor from Class")
+    assert BS.set_node_pin_value(hud, "EnsureCeremony", sp, "Class", ccls), "ceremony spawn class"
+    g.link(R(g.call(KML, "MakeTransform")), (sp, "SpawnTransform"))     # BeginPlay parks it at the top of the run
+    BS.set_node_pin_value(hud, "EnsureCeremony", sp, "CollisionHandlingOverride", "AlwaysSpawn")
+    g.exec_((entry, "then"), gac, (have, "execute"))
+    g.exec_((have, "else"), (sp, "execute"))
+    g.flush()
+    compile_bp(hud)
+
 for n in BS.get_nodes_in_graph(hud, eg, 0, "", False):
     t = (n.node_title or "").splitlines()[0] if n.node_title else ""
     if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note", "Update Sounds", "Ensure Wind",
-             "Update Feel"):
+             "Update Feel", "Ensure Ceremony"):
         BS.delete_node(hud, eg, n.node_id)
 g = G(hud, eg)
 con = g.event("Construct")
@@ -468,6 +496,10 @@ if EAL.does_asset_exist("/Game/WindowCleaning/Blueprints/BP_WindStreaks"):
     _ew = g.key("FUNC WBP_HUD_C::EnsureWind")
     g.exec_(con, _ew)
     con = _ew                         # Construct -> EnsureWind -> the rest
+if HAS_CER:
+    _ec = g.key("FUNC WBP_HUD_C::EnsureCeremony")
+    g.exec_(con, _ec)
+    con = _ec
 if HAS_AUDIO:
     g.exec_(con, upd0, gd0, nt0, tmr)
     _snd = [g.key("FUNC WBP_HUD_C::UpdateSounds")] + ([g.key("FUNC WBP_HUD_C::UpdateFeel")] if HAS_FEEL else [])

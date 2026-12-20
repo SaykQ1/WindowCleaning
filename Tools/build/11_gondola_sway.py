@@ -89,6 +89,15 @@ else:
     us = g.key("FUNC BP_Gondola_C::UpdateSway", DeltaTime=(tick.node_id, "DeltaSeconds"))
     g.exec_((last.node_id, "then"), us)
     g.flush()
+# test helper (like BP_GlassManager's DebugFinishZone): `ke * DebugFastLift` makes the lift 50x faster this session,
+# so the roof (1.9 km) is reached in seconds when testing the finale; server only, nothing is saved
+nodes = BS.get_nodes_in_graph(gd, eg, 0, "", False)
+if not any(title(n) == "DebugFastLift" for n in nodes):
+    g = G(gd, eg)
+    dfl = g.node("custom_event", {"name": "DebugFastLift"}, {}, "ce")
+    g.exec_(dfl, g.set("LiftSpeed", R(g.call(KML, "Multiply_DoubleDouble", A=R(g.get("Base_LiftSpeed"), "Base_LiftSpeed"), B=50.0))),
+            g.set("LiftAccel", 5000.0))
+    g.flush()
 ok = compile_bp(gd)
 print("gondola sway", ok)
 if ok[0]:

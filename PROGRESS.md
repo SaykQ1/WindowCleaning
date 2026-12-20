@@ -7,6 +7,22 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — C1: the Grand Opening on the roof (roadmap 1.5 "opening moment") — BUILT + AI-checked in PIE (screenshots)
+- `12_ceremony.py`: BP_Ceremony (local, one per screen, spawned by WBP_HUD.EnsureCeremony) parks at the top of the
+  gondola's run and reads the replicated GameState.OpenedAt (04b_glass: 0 not yet, server time of the opening, -1 opened
+  in an earlier session, set by LoadGame from the saved bOpened). Before: red "GRAND OPENING / SKYLINE TOWER" banner on
+  the facade above the cradle and a blue ribbon with a bow across the glass. Opening: the ribbon halves swing down, 48
+  party lights along the roof edge come on, 320 confetti cards fall for 45 s (M_Confetti: unlit, party palette per
+  instance, GPU fall + flutter), every player's view cuts to an outside shot (ShowCam) for 8 s and blends back.
+- CheckOpening stamps OpenedAt; the team notice is shorter ("SKYLINE TOWER IS OPEN! Your crew cleaned N m2 of glass.").
+  The goal line says "Skyline Tower is open! Free play" once OpenedAt != 0.
+- UI fixes found on the way: the notice line (one 1000 px line) ran off both screen edges -> wraps in a 780 px column
+  that clears the info panel, note card moved below it (y 232); the step line wrapped into the key help line -> bar
+  1360 px wide and shorter step texts.
+- Test helper: `ke * DebugFastLift` on BP_Gondola (lift 50x faster this session; 11_gondola_sway.py). Checked: all
+  zones finished with DebugFinishZone, fast lift to the top -> OpenedAt set, NoteKind 2, M_Opening (music stage 3),
+  ribbon roll -78, lights and confetti visible, outside shot then back to the player's eyes. Save restored afterwards.
+
 ## 2026-12-20 — G4: gondola sway (visual only) — BUILT + AI-checked in 2-player PIE
 - `11_gondola_sway.py`: BP_Gondola.SwayPivot (on the Root, identity) now carries what you see: Body, BtnUp, BtnDown,
   Screen, their labels, NamePlate. The hidden collision (Floor, walls, Console), HoistCable and BoardPoint stay on the

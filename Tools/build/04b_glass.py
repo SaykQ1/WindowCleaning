@@ -42,14 +42,15 @@ for _n, _t, _d in [("GoalZone", "int", "0"),      # zone being worked, 0-based; 
                    ("NoteTitle", "FString", ""), ("NoteText", "FString", ""),   # last story note (owner / finale), HUD card
                    ("NoteSerial", "int", "0"),    # bumped per note: HUDs show the card when it changes
                    ("FoundTotal", "int", "0"),    # mystery windows in DT_Mystery (finds log, roadmap 3.4)
-                   ("NoteKind", "int", "0")]:     # last note card: 0 zone finished, 1 mystery found, 2 the opening (HUD sound)
+                   ("NoteKind", "int", "0"),      # last note card: 0 zone finished, 1 mystery found, 2 the opening (HUD sound)
+                   ("OpenedAt", "float", "0.0")]: # the Grand Opening: 0 not yet, server time it happened, -1 in an earlier session (BP_Ceremony)
     var(gs, _n, _t, _d)
 var(gs, "FoundList", "int", "", array=True)        # found mystery rows (DT_Mystery order), saved + replicated
 for _n, _t, _d in []:
     var(gs, _n, _t, _d)
 compile_bp(gs)
 for _n in ("GoalZone", "GoalZones", "GoalDone", "GoalNeed", "GoalTotal", "LiftCap", "LitZ", "NoteTitle", "NoteText", "NoteSerial",
-           "FoundTotal", "FoundList", "NoteKind"):
+           "FoundTotal", "FoundList", "NoteKind", "OpenedAt"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)
 _ok = compile_bp(gs)
 print("gamestate goal vars", _ok)
@@ -582,8 +583,8 @@ ready = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Not_PreBool", A=gv
                        B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=gdm("LiftZ"), B=R(g.call(KML, "Subtract_DoubleDouble", A=gv("GondolaMax"), B=100.0)))))))))))
 sO = g.set("bOpened", "true")
 m2 = R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Round", A=gsm(g, gsr, "TotalCleanedM2")))))
-text = R(g.call(SL, "Concat_StrStr", A=R(g.call(SL, "Concat_StrStr",
-            A="THE GRAND OPENING!  Skyline Tower is open, thanks to your crew.  ", B=m2)), B=" m2 of glass cleaned."))
+text = R(g.call(SL, "Concat_StrStr", A=R(g.call(SL, "Concat_StrStr", A="SKYLINE TOWER IS OPEN!  Your crew cleaned ", B=m2)),
+            B=" m2 of glass."))
 gset = lambda m, v: g.node("member_set", {"member": m, "class": GSC}, {"self": gsr, m: v}, "ms")
 msg = gset("LastNotice", text)
 bump = gset("NoticeSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoticeSerial"), B=1)))
@@ -595,7 +596,8 @@ g.exec_((entry, "then"), ens, (okg, "execute"))
 g.exec_((okg, "then"), (gsc, "execute"))
 g.exec_((gsc, "then"), (ready, "execute"))
 fK = gset("NoteKind", 2)
-g.exec_((ready, "then"), sO, msg, bump, fT, fX, fK, fS, sv)
+fA = gset("OpenedAt", R(g.call("GameStateBase", "GetServerWorldTimeSeconds", target=gsr)))   # BP_Ceremony: ribbon, lights, confetti
+g.exec_((ready, "then"), sO, msg, bump, fT, fX, fK, fA, fS, sv)
 g.flush()
 compile_bp(bp)
 
@@ -723,7 +725,9 @@ note = g.call(KSL, "PrintString", InString="Saved tower loaded", Duration=4.0)
 g.exec_((entry, "then"), has_save, (exists, "execute"))
 g.exec_((exists, "then"), ld, (scast, "execute"))
 g.exec_((scast, "then"), sObj, *reads, size, (gsc, "execute"))
-g.exec_((gsc, "then"), *gsets, (haszones, "execute"))
+sOpenedOld = g.node("member_set", {"member": "OpenedAt", "class": GSC},
+                    {"self": gsr, "OpenedAt": R(g.call(KML, "SelectFloat", A=-1.0, B=0.0, bPickA=gv("bOpened")))}, "ms")
+g.exec_((gsc, "then"), *gsets, sOpenedOld, (haszones, "execute"))
 g.exec_((gsc, "CastFailed"), (haszones, "execute"))
 g.exec_((haszones, "then"), (lp, "execute"))
 g.exec_((haszones, "else"), ensg)
