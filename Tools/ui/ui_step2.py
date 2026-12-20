@@ -40,12 +40,16 @@ def font(w, comp, size, color=WHITE, outline=2, outline_color=NAVY, shadow=True)
     ok = WS.set_font(w, comp, fi)
     if not ok: log("  set_font FAILED", w.split("/")[-1], comp)
 
+# soft tick on every styled button press (Tools/audio/make_sfx.py S_UIClick, imported by 09_audio.py)
+CLICK = (',PressedSlateSound=(ResourceObject="/Game/WindowCleaning/Audio/S_UIClick.S_UIClick")'
+         if EAL.does_asset_exist("/Game/WindowCleaning/Audio/S_UIClick") else "")
+
 def style_button(w, comp, color, text_comp=None, size=24):
     pad_n = "(Left=22,Top=10,Right=22,Bottom=18)"
     pad_p = "(Left=22,Top=14,Right=22,Bottom=14)"
     st = (f"(Normal={brush(f'T_Btn_{color}_normal')},Hovered={brush(f'T_Btn_{color}_hover')},"
           f"Pressed={brush(f'T_Btn_{color}_pressed')},Disabled={brush(f'T_Btn_{color}_normal', tint='(R=0.6,G=0.6,B=0.6,A=0.6)')},"
-          f"NormalPadding={pad_n},PressedPadding={pad_p})")
+          f"NormalPadding={pad_n},PressedPadding={pad_p}{CLICK})")
     if not sp(w, comp, "WidgetStyle", st):
         for slot, state in (("Normal", "normal"), ("Hovered", "hover"), ("Pressed", "pressed")):
             bi = unreal.WidgetBrushInfo()
@@ -84,19 +88,26 @@ def finish(w):
 try:
     # ------------------------------------------------------------ font asset (composite with one Regular face)
     f = unreal.load_asset(FONT)
-    f.set_editor_property("font_cache_type", unreal.FontCacheType.RUNTIME)
+    if f.get_editor_property("font_cache_type") != unreal.FontCacheType.RUNTIME:
+        f.set_editor_property("font_cache_type", unreal.FontCacheType.RUNTIME)
     cf = f.get_editor_property("composite_font")
     face = "/Game/WindowCleaning/UI/Fonts/LilitaOne-Regular.LilitaOne-Regular"
     txt = ('(DefaultTypeface=(Fonts=((Name="Regular",Font=(FontFilename="",Hinting=Default,LoadingPolicy=LazyLoad,'
            f'SubFaceIndex=0,FontFaceAsset="{face}")))),FallbackTypeface=(Typeface=(Fonts=())),SubTypefaces=())')
-    cf.import_text(txt)
-    f.set_editor_property("composite_font", cf)
-    try:
-        f.set_editor_property("legacy_font_name", "Regular")
-    except Exception:
-        pass
-    EAL.save_asset(FONT.split(".")[0])
-    log("font composite:", f.get_editor_property("composite_font").export_text()[:400])
+    # Rewrite it only when it is not already set up: re-importing the composite while the font is loaded (e.g. after
+    # 08_goal_hud saved WBP_HUD in the same session) left dangling font-face pointers and crashed the editor twice
+    # (2026-12-20: thumbnail paint of WBP_Shop, then "Cast of K2Node_CallFunction to FontFaceInterface failed").
+    if face not in cf.export_text():
+        cf.import_text(txt)
+        f.set_editor_property("composite_font", cf)
+        try:
+            f.set_editor_property("legacy_font_name", "Regular")
+        except Exception:
+            pass
+        EAL.save_asset(FONT.split(".")[0])
+        log("font composite:", f.get_editor_property("composite_font").export_text()[:400])
+    else:
+        log("font composite already set (kept)")
 
     # ------------------------------------------------------------ main menu
     mm = f"{UI}/WBP_MainMenu"

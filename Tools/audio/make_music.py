@@ -26,6 +26,10 @@ TRACKS = [
     ("M_Theme", 90, 2207, 104, "C major",
      "playful cartoon city theme, ukulele, pizzicato strings, glockenspiel, whistled melody, light hand percussion, "
      "bouncy and warm, a little mischievous, video game title music, 104 BPM, instrumental"),
+    ("M_High", 120, 7303, 80, "F major",
+     "airy ambient music high above the clouds, soft synth pads, gentle felt piano, slow harp arpeggios, distant "
+     "chimes, wide and spacious, calm wonder, sunny open sky, light and hopeful, cartoon game soundtrack, 80 BPM, "
+     "instrumental"),
     ("M_Opening", 45, 909, 96, "D major",
      "triumphant grand opening celebration fanfare, brass section, strings, timpani, cymbals, joyful, emotional, "
      "ribbon cutting ceremony, orchestral, instrumental"),

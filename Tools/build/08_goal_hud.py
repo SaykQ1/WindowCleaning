@@ -281,7 +281,13 @@ if HAS_AUDIO:
     compile_bp(hud)
     MUS = AUD + "/Music"
     HAS_MUSIC = EAL.does_asset_exist(f"{MUS}/M_Work") and EAL.does_asset_exist(f"{MUS}/M_Theme")
+    HAS_HIGH = EAL.does_asset_exist(f"{MUS}/M_High")
+    var(hud, "MusicHighZ", "float", "70000.0", editable=True)    # cm: the cloud deck starts at 0.7 km (06_level.py)
+    var(hud, "MusicFade", "float", "3.0", editable=True)          # s, cross-fade between the work loop and M_High
+    compile_bp(hud)
     if HAS_MUSIC:
+        # stage 0 -> theme once (1); theme over -> work loop (2); above MusicHighZ -> M_High (4) and back below
+        # MusicHighZ - 50 m -> work loop again; stage 3 (the opening) is set by UpdateNote and never left.
         func(hud, "UpdateMusic")
         entry, _ = entry_result(hud, "UpdateMusic")
         g = G(hud, "UpdateMusic")
@@ -297,6 +303,29 @@ if HAS_AUDIO:
         g.exec_((st0, "then"), th, *s1)
         g.exec_((st0, "else"), (st1, "execute"))
         g.exec_((st1, "then"), wk, *s2)
+        if HAS_HIGH:
+            pawn = R(g.call("UserWidget", "GetOwningPlayerPawn"))
+            okp = g.branch(R(g.call(KSL, "IsValid", Object=pawn)))
+            z = (g.node("function_call", {"class": KML, "function": "BreakVector"},
+                        {"InVec": R(g.call("Actor", "K2_GetActorLocation", target=pawn))}, "c"), "Z")
+            up = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "EqualEqual_IntInt", A=gv("MusicStage"), B=2)),
+                                   B=R(g.call(KML, "Greater_DoubleDouble", A=z, B=gv("MusicHighZ"))))))
+            down = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "EqualEqual_IntInt", A=gv("MusicStage"), B=4)),
+                                     B=R(g.call(KML, "Less_DoubleDouble", A=z,
+                                                B=R(g.call(KML, "Subtract_DoubleDouble", A=gv("MusicHighZ"), B=5000.0)))))))
+            fo1 = g.call("AudioComponent", "FadeOut", target=gv("MusicAC"), FadeOutDuration=gv("MusicFade"), FadeVolumeLevel=0.0)
+            hi = g.call("GameplayStatics", "SpawnSound2D", Sound=f"{MUS}/M_High.M_High", VolumeMultiplier=gv("MusicVolume"), bAutoDestroy="false")
+            fi1 = g.call("AudioComponent", "FadeIn", target=(hi, "ReturnValue"), FadeInDuration=gv("MusicFade"), FadeVolumeLevel=1.0)
+            s4 = [g.set("MusicAC", (hi, "ReturnValue")), g.set("MusicStage", 4)]
+            fo2 = g.call("AudioComponent", "FadeOut", target=gv("MusicAC"), FadeOutDuration=gv("MusicFade"), FadeVolumeLevel=0.0)
+            wk2 = g.call("GameplayStatics", "SpawnSound2D", Sound=f"{MUS}/M_Work.M_Work", VolumeMultiplier=gv("MusicVolume"), bAutoDestroy="false")
+            fi2 = g.call("AudioComponent", "FadeIn", target=(wk2, "ReturnValue"), FadeInDuration=gv("MusicFade"), FadeVolumeLevel=1.0)
+            s2b = [g.set("MusicAC", (wk2, "ReturnValue")), g.set("MusicStage", 2)]
+            g.exec_((st1, "else"), (okp, "execute"))
+            g.exec_((okp, "then"), (up, "execute"))
+            g.exec_((up, "then"), fo1, hi, fi1, *s4)
+            g.exec_((up, "else"), (down, "execute"))
+            g.exec_((down, "then"), fo2, wk2, fi2, *s2b)
         g.flush()
         compile_bp(hud)
     func(hud, "UpdateSounds")
@@ -349,6 +378,60 @@ if HAS_AUDIO:
     g.flush()
     compile_bp(hud)
 
+# ================================================================== rope creak + purchase ding (09_audio), local only:
+# S_RopeCreak when this player's rope lands on the glass or swings fast (cool-down 1.2-2.5 s, pitch varied);
+# S_Buy when the local player's tool / upgrade levels or the team's lift level go up (a purchase went through).
+HAS_FEEL = HAS_AUDIO and EAL.does_asset_exist(f"{AUD}/S_RopeCreak") and EAL.does_asset_exist(f"{AUD}/S_Buy")
+if HAS_FEEL:
+    var(hud, "PrevOnWall", "bool", "false")
+    var(hud, "CreakNext", "float", "0.0")
+    var(hud, "CreakSpeed", "float", "300.0", editable=True)     # cm/s swing speed that makes the rope creak
+    var(hud, "SeenBuy", "int", "-1")
+    compile_bp(hud)
+    func(hud, "UpdateFeel")
+    entry, _ = entry_result(hud, "UpdateFeel")
+    g = G(hud, "UpdateFeel")
+    gv = lambda n: R(g.get(n), n)
+    pc = g.node("cast", {"target_class": "BP_CleanerCharacter"}, {"Object": R(g.call("UserWidget", "GetOwningPlayerPawn"))}, "cast")
+    ch = (pc, "AsBP Cleaner Character")
+    cm = lambda m: (g.node("member_get", {"member": m, "class": CHC}, {"self": ch}, "mg"), m)
+    NOT = lambda a: R(g.call(KML, "Not_PreBool", A=a))
+    AND = lambda a, b: R(g.call(KML, "BooleanAND", A=a, B=b))
+    onrope = AND(AND(NOT(cm("bOnGondola")), NOT(cm("bOnFoot"))), NOT(cm("bFallen")))
+    now = R(g.call("GameplayStatics", "GetTimeSeconds"))
+    land = AND(cm("bOnWall"), NOT(gv("PrevOnWall")))
+    swing = AND(NOT(cm("bOnWall")), R(g.call(KML, "Greater_DoubleDouble", A=R(g.call(KML, "VSize", A=cm("S_Vel"))), B=gv("CreakSpeed"))))
+    creak = g.branch(AND(AND(onrope, R(g.call(KML, "BooleanOR", A=land, B=swing))),
+                         R(g.call(KML, "Greater_DoubleDouble", A=now, B=gv("CreakNext")))))
+    cplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_RopeCreak.S_RopeCreak", VolumeMultiplier=0.55,
+                   PitchMultiplier=R(g.call(KML, "RandomFloatInRange", Min=0.85, Max=1.15)))
+    cnext = g.set("CreakNext", R(g.call(KML, "Add_DoubleDouble", A=now, B=R(g.call(KML, "RandomFloatInRange", Min=1.2, Max=2.5)))))
+    pwall = g.set("PrevOnWall", cm("bOnWall"))
+    # purchases: sum of the local player's levels + the team lift level
+    psc = g.node("cast", {"target_class": "BP_CleanerPlayerState"},
+                 {"Object": (g.node("member_get", {"member": "PlayerState", "class": "Pawn"}, {"self": ch}, "mg"), "PlayerState")}, "cast")
+    ps = (psc, "AsBP Cleaner Player State")
+    pm = lambda m: (g.node("member_get", {"member": m, "class": "BP_CleanerPlayerState_C"}, {"self": ps}, "mg"), m)
+    gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
+    lift = (g.node("member_get", {"member": "LiftLvl", "class": GSC}, {"self": (gsc, "AsBP Cleaning Game State")}, "mg"), "LiftLvl")
+    ADD = lambda a, b: R(g.call(KML, "Add_IntInt", A=a, B=b))
+    sig = ADD(ADD(ADD(pm("ToolIndex"), pm("TrolleyLvl")), ADD(pm("WinchLvl"), pm("PushLvl"))), lift)
+    bought = g.branch(AND(R(g.call(KML, "GreaterEqual_IntInt", A=gv("SeenBuy"), B=0)),
+                          R(g.call(KML, "Greater_IntInt", A=sig, B=gv("SeenBuy")))))
+    bplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_Buy.S_Buy", VolumeMultiplier=0.7)
+    sb1, sb2 = g.set("SeenBuy", sig), g.set("SeenBuy", sig)
+    g.exec_((entry, "then"), (pc, "execute"))
+    g.exec_((pc, "then"), (creak, "execute"))
+    g.exec_((creak, "then"), cplay, cnext, pwall)
+    g.exec_((creak, "else"), pwall)
+    g.exec_(pwall, (psc, "execute"))
+    g.exec_((psc, "then"), (gsc, "execute"))
+    g.exec_((gsc, "then"), (bought, "execute"))
+    g.exec_((bought, "then"), bplay, sb1)
+    g.exec_((bought, "else"), sb2)
+    g.flush()
+    compile_bp(hud)
+
 # ================================================================== wind streaks (10_wind_fx.py): one local
 # BP_WindStreaks per player screen, spawned when the HUD is built if there is none yet
 WIND = "/Game/WindowCleaning/Blueprints/BP_WindStreaks"
@@ -370,7 +453,8 @@ if EAL.does_asset_exist(WIND):
 
 for n in BS.get_nodes_in_graph(hud, eg, 0, "", False):
     t = (n.node_title or "").splitlines()[0] if n.node_title else ""
-    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note", "Update Sounds", "Ensure Wind"):
+    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note", "Update Sounds", "Ensure Wind",
+             "Update Feel"):
         BS.delete_node(hud, eg, n.node_id)
 g = G(hud, eg)
 con = g.event("Construct")
@@ -386,7 +470,8 @@ if EAL.does_asset_exist("/Game/WindowCleaning/Blueprints/BP_WindStreaks"):
     con = _ew                         # Construct -> EnsureWind -> the rest
 if HAS_AUDIO:
     g.exec_(con, upd0, gd0, nt0, tmr)
-    g.exec_(ev, upd1, gd1, nt1, g.key("FUNC WBP_HUD_C::UpdateSounds"))
+    _snd = [g.key("FUNC WBP_HUD_C::UpdateSounds")] + ([g.key("FUNC WBP_HUD_C::UpdateFeel")] if HAS_FEEL else [])
+    g.exec_(ev, upd1, gd1, nt1, *_snd)
 else:
     g.exec_(con, upd0, gd0, nt0, tmr)
     g.exec_(ev, upd1, gd1, nt1)

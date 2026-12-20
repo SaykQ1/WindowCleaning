@@ -4,9 +4,12 @@ Imports every WAV into /Game/WindowCleaning/Audio, marks the loops, and makes SA
 that sit in the world, like the gondola motor). Who plays what:
   BP_Gondola (04_state_hud.py)  MotorAudio loop while the lift moves (pitch with speed), S_GondolaStop when it stops
   WBP_HUD   (08_goal_hud.py)    S_Scrub while you scrub, S_ZoneClear / S_Find with the note card, S_WindGust when a
-                                gust starts, S_Locked with the "gondola is locked" notice
+                                gust starts, S_Locked with the "gondola is locked" notice, S_RopeCreak when the
+                                rope lands or swings fast, S_Buy when a purchase goes through, M_High above the clouds
+  Tools/ui/ui_step2.py          S_UIClick as the pressed sound of every styled button
 Music (Tools/audio/make_music.py -> Saved/music/*.flac, ACE-Step) is converted to WAV with ffmpeg and imported to
-/Game/WindowCleaning/Audio/Music when the files are there: M_Theme (once at the start), M_Work (loop), M_Opening
+/Game/WindowCleaning/Audio/Music when the files are there: M_Theme (once at the start), M_Work (loop), M_High (loop,
+above the clouds), M_Opening
 (the Grand Opening). WBP_HUD plays them (08_goal_hud.py UpdateSounds).
 Run this before 04_state_hud and 08_goal_hud (they skip the sound parts when the assets are missing).
 """
@@ -59,13 +62,16 @@ if os.path.isdir(MSRC) and ffmpeg:
             # ACE-Step leaves ~5 s of silence at the end, which is heard as a gap when M_Work loops and before M_Work
             # takes over from M_Theme: cut it, then fade in 30 ms / out 1.5 s so the loop seam has no click.
             tmp = wav[:-4] + "_trim.wav"
-            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", os.path.join(MSRC, fn),
+            # -nostdin + own hidden console: from inside the editor, ffmpeg otherwise sometimes exits with
+            # 0xC000013A (console Ctrl+C / close event) half-way through a file
+            quiet = dict(check=True, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            subprocess.run([ffmpeg, "-nostdin", "-y", "-loglevel", "error", "-i", os.path.join(MSRC, fn),
                             "-af", "areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse",
-                            "-ar", "44100", "-ac", "2", tmp], check=True)
+                            "-ar", "44100", "-ac", "2", tmp], **quiet)
             with wave.open(tmp) as wf:
                 dur = wf.getnframes() / wf.getframerate()
-            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", tmp,
-                            "-af", f"afade=t=in:d=0.03,afade=t=out:st={dur - 1.5:.3f}:d=1.5", wav], check=True)
+            subprocess.run([ffmpeg, "-nostdin", "-y", "-loglevel", "error", "-i", tmp,
+                            "-af", f"afade=t=in:d=0.03,afade=t=out:st={dur - 1.5:.3f}:d=1.5", wav], **quiet)
             os.remove(tmp)
             t = unreal.AssetImportTask()
             for k, v in {"filename": wav, "destination_path": MD, "automated": True, "replace_existing": True, "save": False}.items():
@@ -75,8 +81,8 @@ if os.path.isdir(MSRC) and ffmpeg:
     for t in tasks:
         n = os.path.basename(t.get_editor_property("filename"))[:-4]
         w = unreal.load_asset(f"{MD}/{n}")
-        w.set_editor_property("looping", n == "M_Work")
+        w.set_editor_property("looping", n in ("M_Work", "M_High"))
         EAL.save_asset(f"{MD}/{n}")
-        print("music", n, round(w.get_editor_property("duration"), 1), "s", "loop" if n == "M_Work" else "")
+        print("music", n, round(w.get_editor_property("duration"), 1), "s", "loop" if n in ("M_Work", "M_High") else "")
 else:
     print("music: none yet (run Tools/audio/make_music.py)" if ffmpeg else "music: ffmpeg not found")

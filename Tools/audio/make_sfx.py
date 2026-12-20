@@ -10,6 +10,9 @@ S_Note          one-shot    paper flick + soft two-note chime (the owner's note 
 S_Find          one-shot    magic sparkle glissando (a mystery window is found)
 S_WindGust      3.0 s       whoosh that swells and fades (wind gust starts)
 S_Locked        one-shot    low double boop (the gondola is locked above this zone)
+S_RopeCreak     one-shot    stick-slip creak of a loaded rope (rope swings, lands on the glass, rappels hard)
+S_UIClick       one-shot    short soft wooden tick (menu / shop / HUD buttons)
+S_Buy           one-shot    two coins + a bright ding (a tool or upgrade was bought)
 """
 import os
 import wave
@@ -160,7 +163,49 @@ def locked():
     return norm(y, -8)
 
 
+def resonator(x, f, q):
+    """Two-pole resonant filter (rings at f): turns the stick-slip clicks into a woody creak."""
+    r = np.exp(-np.pi * f / (q * SR))
+    a1, a2 = 2 * r * np.cos(2 * np.pi * f / SR), -r * r
+    y = np.zeros_like(x)
+    y1 = y2 = 0.0
+    for i, v in enumerate(x):
+        y0 = (1 - r) * v + a1 * y1 + a2 * y2
+        y[i] = y0
+        y2, y1 = y1, y0
+    return y
+
+
+def creak():
+    dur = 0.75
+    t = t_(dur)
+    rate = 38 + 30 * np.sin(np.pi * t / dur) + 6 * np.sin(2 * np.pi * 5 * t)     # stick-slip rate, rises and falls
+    phase = np.cumsum(rate) / SR
+    imp = np.zeros(len(t))
+    idx = np.nonzero(np.diff(np.floor(phase)) > 0)[0]
+    imp[idx] = 1.0 + 0.4 * rng.standard_normal(len(idx))
+    y = resonator(imp, 480, 9) + 0.6 * resonator(imp, 1130, 11) + 0.3 * resonator(imp, 2210, 14)
+    y = y / (np.max(np.abs(y)) + 1e-9)
+    y += bandpass(rng.standard_normal(len(t)), 400, 2000) * 0.05             # fibre rustle
+    return norm(np.tanh(2.5 * y * np.sin(np.pi * t / dur) ** 0.7), -7)
+
+
+def click():
+    t = t_(0.06)
+    tick = np.sin(2 * np.pi * 1900 * t) * np.exp(-90 * t) + 0.5 * np.sin(2 * np.pi * 950 * t) * np.exp(-60 * t)
+    return norm(tick * np.minimum(1, t * 2000), -10)
+
+
+def buy():
+    y = np.zeros(int(1.0 * SR))
+    for at, f in ((0.0, 2350), (0.07, 2700)):                                  # two coins
+        place(y, bell(f, 0.35, decay=14, partials=((1, 1), (1.53, 0.5), (2.41, 0.3))) * 0.6, at)
+    place(y, bell(1568.0, 0.9, decay=4) * 0.7, 0.16)
+    return norm(y, -6)
+
+
 if __name__ == "__main__":
     for name, fn in (("S_Scrub", scrub), ("S_GondolaMotor", motor), ("S_GondolaStop", stop), ("S_ZoneClear", fanfare),
-                     ("S_Note", note), ("S_Find", find), ("S_WindGust", gust), ("S_Locked", locked)):
+                     ("S_Note", note), ("S_Find", find), ("S_WindGust", gust), ("S_Locked", locked),
+                     ("S_RopeCreak", creak), ("S_UIClick", click), ("S_Buy", buy)):
         save(name, fn())

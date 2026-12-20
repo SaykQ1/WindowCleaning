@@ -7,6 +7,21 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — A4: rope creak, button click, purchase ding, music above the clouds — BUILT + AI-checked in PIE
+- `make_sfx.py`: S_RopeCreak (stick-slip clicks through a two-pole wood resonator), S_UIClick (60 ms tick), S_Buy (two
+  coins + ding). WBP_HUD.UpdateFeel (08_goal_hud.py, every 0.25 s with the other HUD updates, local only): creak when
+  your rope lands on the glass or swings faster than CreakSpeed 300 cm/s (1.2-2.5 s cool-down, pitch 0.85-1.15); ding
+  when your tool / trolley / winch / push levels or the team lift level go up. Every styled button (ui_step2) has
+  S_UIClick as its pressed sound (checked on Btn_Host, Btn_Close, Btn_Resume).
+- Roadmap 4.2 as written: M_High (ACE-Step, same key as M_Work, loops). UpdateMusic cross-fades (MusicFade 3 s) the
+  work loop to M_High above MusicHighZ 700 m (cloud base) and back below 650 m. PIE: stage 2 M_Work -> threshold
+  lowered under the player -> stage 4 M_High playing -> threshold back -> stage 2 M_Work; no runtime errors.
+- Editor crashed twice running ui_step2 after 08_goal_hud in one session: ui_step2 re-imported the Lilita One
+  composite font while it was loaded (dangling font faces: a thumbnail paint, then "Cast of K2Node_CallFunction to
+  FontFaceInterface failed"). ui_step2 now leaves the font alone when it is already set up.
+- 09_audio: ffmpeg runs with -nostdin in its own hidden console (from the editor it sometimes died with 0xC000013A).
+- Creak and purchase sounds are compiled and run without errors but were not triggered yet (next: the play-through).
+
 ## 2026-12-20 — A3: music (roadmap 4.2, ACE-Step 1.5) — BUILT + AI-checked in PIE (nobody has listened yet)
 - Three instrumental tracks from `Tools/audio/make_music.py` (fixed seeds, bpm and key; ACE-Step's language model off):
   M_Theme 85 s (plays once at the start), M_Work 115 s (loops after the theme), M_Opening 43 s (the Grand Opening:

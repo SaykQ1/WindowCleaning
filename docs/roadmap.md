@@ -43,6 +43,7 @@ use, and the gondola can ride straight to the roof from the first minute.
 
 Status 2026-12-19: 0.1, 0.2 done; 0.3 solved without the ignored file (the three speeds are mirrored in the tracked
 `Tools/character/clip_speeds.json`); 0.4 and 0.5 open.
+Status 2026-12-20: 0.5 done (`LICENSES.md`, PROGRESS.md "R1"; the ithappy pack is still marked VERIFY); 0.4 open.
 
 Left alone on purpose: `.mcp.json` (OpenSCAD paths are per machine), the generated VibeUE block at the end of
 CLAUDE.md, and the scratch test scripts in `Tools/ui/` (`pie_*`, `pres_*`, `tail_uat`, `no_xge` still say `C:/WC`).
@@ -84,6 +85,7 @@ Proposed, pending review:
 
 Status 2026-12-19: 2.1 and 2.3 built + tested (PROGRESS.md "N1", "F2"); a latent runaway-loop bug in pane
 restoring was fixed on the way. 2.2 and 2.4 open.
+Status 2026-12-20: 2.2 measured (PROGRESS.md "P2"; within budget, one change); 2.4 open (needs people and two PCs).
 
 Already next on the team's own list and unchanged by this plan: rope tangling (T2), gondola sway.
 
