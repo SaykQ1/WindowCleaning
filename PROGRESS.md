@@ -7,6 +7,22 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — A1: sound effects (roadmap Phase 4) — BUILT + AI-checked in PIE (by state, not by ear)
+- Kenney's CC0 packs refuse scripted downloads (download-link answers 403 without a browser session), so the sounds
+  are synthesised: `Tools/audio/make_sfx.py` (numpy) -> 8 WAVs in `Tools/audio/out/`, ours, no licence questions.
+  S_Scrub (loop), S_GondolaMotor (loop), S_GondolaStop, S_ZoneClear, S_Note, S_Find, S_WindGust, S_Locked.
+- `09_audio.py` imports them to /Game/WindowCleaning/Audio, marks the loops, makes SA_World (full volume within
+  15 m, silent at 75 m). Run it before 04_state_hud / 08_goal_hud (both skip their sound parts without the assets).
+- BP_Gondola (`04_state_hud.py`): MotorAudio + UpdateMotor from the replicated LiftVel, so every player hears it:
+  loop while moving, pitch 0.75-1.25 with speed, S_GondolaStop clunk on stop. Sound and attenuation are also set in
+  code before Play: the placed gondola kept an empty Sound override (same trap as HoistCable).
+- WBP_HUD (`08_goal_hud.py`): note card sound by GameState.NoteKind (0 zone / 2 opening -> fanfare, 1 find ->
+  sparkle; set in 04b_glass Advance / CheckFind / CheckOpening); UpdateSounds: S_Scrub loop paused unless the owning
+  cleaner scrubs with the tool on the glass, S_WindGust when GustStartAt passes (server clock), S_Locked with the
+  "gondola is locked" notice. Only your own scrubbing is heard (other players' scrub: later, from the stroke multicast).
+- Checked: lift up -> MotorAudio playing, pitch 1.25, stops when the lift stops; a 2D sound plays in PIE. Nobody has
+  listened yet: volumes / taste need the developer's ears.
+
 ## 2026-12-20 — M3: finds log, "Mysteries found: N / 7" (roadmap 3.4) — BUILT + AI-tested in 2-player PIE
 - `04b_glass.py`: LoadMystery (DT_Mystery -> MysPanel / MysTitle, GameState.FoundTotal); CheckFind runs from CountDone
   for every newly finished pane: a mystery pane not found yet joins GameState.FoundList (replicated, and saved: it is

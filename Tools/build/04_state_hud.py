@@ -133,6 +133,16 @@ BS.set_component_property(gd, "HoistCable", "CastShadow", "False")        # a 2 
 BS.set_component_property(gd, "HoistCable", "RelativeLocation", "(X=-33,Y=0,Z=1000)")
 BS.set_component_property(gd, "HoistCable", "RelativeScale3D", "(X=0.08,Y=0.08,Z=10)")
 BS.set_collision_settings(gd, "HoistCable", "NoCollision", "", "NoCollision", {})
+# motor sound (09_audio.py): a 3D loop that runs while the lift moves; skipped until the sound assets exist
+AUD = "/Game/WindowCleaning/Audio"
+HAS_AUDIO = EAL.does_asset_exist(f"{AUD}/S_GondolaMotor")
+if HAS_AUDIO:
+    if not BS.component_exists(gd, "MotorAudio"):
+        BS.add_component(gd, "AudioComponent", "MotorAudio", "Root")
+    BS.set_component_property(gd, "MotorAudio", "Sound", f"{AUD}/S_GondolaMotor.S_GondolaMotor")
+    BS.set_component_property(gd, "MotorAudio", "bAutoActivate", "False")
+    BS.set_component_property(gd, "MotorAudio", "AttenuationSettings", f"{AUD}/SA_World.SA_World")
+    BS.set_component_property(gd, "MotorAudio", "RelativeLocation", "(X=-30,Y=0,Z=210)")
 for name in ("BoardPoint",):
     if not BS.component_exists(gd, name):
         BS.add_component(gd, "SceneComponent", name, "Root")
@@ -207,6 +217,42 @@ g.exec_((entry, "then"), g.key("FUNC BP_Gondola_C::UpdateCable"))
 g.flush()
 compile_bp(gd)
 
+# UpdateMotor (every machine, from LiftVel which replicates): loop on while moving, pitch with speed, clunk on stop
+if HAS_AUDIO:
+    var(gd, "bMotorOn", "bool", "false")
+    compile_bp(gd)
+    func(gd, "UpdateMotor")
+    entry, _ = entry_result(gd, "UpdateMotor")
+    g = G(gd, "UpdateMotor")
+    ma = lambda: R(g.get("MotorAudio"), "MotorAudio")
+    spd = g.call(KML, "Abs", A=R(g.get("LiftVel"), "LiftVel"))
+    moving = g.branch(R(g.call(KML, "Greater_DoubleDouble", A=R(spd), B=5.0)))
+    wasOn = g.branch(R(g.get("bMotorOn"), "bMotorOn"))
+    wasOn2 = g.branch(R(g.get("bMotorOn"), "bMotorOn"))
+    # sound + falloff set here too: the gondola placed in the level keeps empty overrides for components added later
+    # (same as HoistCable), and an instance override beats the template
+    snd = g.call("AudioComponent", "SetSound", target=ma(), NewSound=f"{AUD}/S_GondolaMotor.S_GondolaMotor")
+    att = g.node("member_set", {"member": "AttenuationSettings", "class": "AudioComponent"},
+                 {"self": ma(), "AttenuationSettings": f"{AUD}/SA_World.SA_World"}, "ms")
+    play = g.call("AudioComponent", "Play", target=ma(), StartTime=0.0)
+    on = g.set("bMotorOn", "true")
+    pitch = g.call("AudioComponent", "SetPitchMultiplier", target=ma(),
+                   NewPitchMultiplier=R(g.call(KML, "FClamp", Min=0.7, Max=1.4, Value=R(g.call(KML, "Add_DoubleDouble", A=0.75,
+                       B=R(g.call(KML, "Multiply_DoubleDouble", A=0.5, B=R(g.call(KML, "Divide_DoubleDouble", A=R(spd),
+                           B=R(g.call(KML, "FMax", A=R(g.get("LiftSpeed"), "LiftSpeed"), B=1.0)))))))))))
+    stop = g.call("AudioComponent", "Stop", target=ma())
+    off = g.set("bMotorOn", "false")
+    clunk = g.call("GameplayStatics", "PlaySoundAtLocation", Sound=f"{AUD}/S_GondolaStop.S_GondolaStop",
+                   Location=R(g.call("Actor", "K2_GetActorLocation")), AttenuationSettings=f"{AUD}/SA_World.SA_World")
+    g.exec_((entry, "then"), (moving, "execute"))
+    g.exec_((moving, "then"), (wasOn, "execute"))
+    g.exec_((wasOn, "else"), snd, att, play, on, pitch)
+    g.exec_((wasOn, "then"), pitch)
+    g.exec_((moving, "else"), (wasOn2, "execute"))
+    g.exec_((wasOn2, "then"), stop, off, clunk)
+    g.flush()
+    compile_bp(gd)
+
 clear_graph(gd, "EventGraph")
 g = G(gd, "EventGraph")
 bpl = g.event("ReceiveBeginPlay")
@@ -254,7 +300,10 @@ g.exec_((hit, "else"), sZ)
 uc = g.key("FUNC BP_Gondola_C::UpdateCable")
 g.exec_(sZ, sStamp, mv)
 g.exec_((auth, "else"), mv)
-g.exec_(mv, uc)
+if HAS_AUDIO:
+    g.exec_(mv, uc, g.key("FUNC BP_Gondola_C::UpdateMotor"))
+else:
+    g.exec_(mv, uc)
 g.flush()
 print("gondola", compile_bp(gd)); EAL.save_asset(gd)
 

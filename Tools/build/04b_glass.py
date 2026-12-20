@@ -41,14 +41,15 @@ for _n, _t, _d in [("GoalZone", "int", "0"),      # zone being worked, 0-based; 
                    ("LitZ", "float", "0.0"),      # world Z below which the tower's floors are lit (top of the finished zones)
                    ("NoteTitle", "FString", ""), ("NoteText", "FString", ""),   # last story note (owner / finale), HUD card
                    ("NoteSerial", "int", "0"),    # bumped per note: HUDs show the card when it changes
-                   ("FoundTotal", "int", "0")]:   # mystery windows in DT_Mystery (finds log, roadmap 3.4)
+                   ("FoundTotal", "int", "0"),    # mystery windows in DT_Mystery (finds log, roadmap 3.4)
+                   ("NoteKind", "int", "0")]:     # last note card: 0 zone finished, 1 mystery found, 2 the opening (HUD sound)
     var(gs, _n, _t, _d)
 var(gs, "FoundList", "int", "", array=True)        # found mystery rows (DT_Mystery order), saved + replicated
 for _n, _t, _d in []:
     var(gs, _n, _t, _d)
 compile_bp(gs)
 for _n in ("GoalZone", "GoalZones", "GoalDone", "GoalNeed", "GoalTotal", "LiftCap", "LitZ", "NoteTitle", "NoteText", "NoteSerial",
-           "FoundTotal", "FoundList"):
+           "FoundTotal", "FoundList", "NoteKind"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)
 _ok = compile_bp(gs)
 print("gamestate goal vars", _ok)
@@ -432,6 +433,7 @@ bump = gset("NoticeSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoticeSer
 hasnote = g.branch(R(g.call(KML, "Greater_IntInt", A=R(g.call(SL, "Len", S=aget(g, "ZoneNote", i))), B=0)))
 nT = gset("NoteTitle", cat(cat("A note from the owner  -  zone ", zn), " clean"))
 nX = gset("NoteText", aget(g, "ZoneNote", i))
+nK = gset("NoteKind", 0)
 nS = gset("NoteSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoteSerial"), B=1)))
 nxt = g.set("CurZone", R(g.call(KML, "Add_IntInt", A=gv("CurZone"), B=1)))
 savesoon = g.set("SaveAt", -1000.0)     # a finished zone is saved on the next tick
@@ -440,7 +442,7 @@ g.exec_((entry, "then"), (gsc, "execute"))
 g.exec_((gsc, "then"), (loop, "execute"))
 g.exec_((loop, "LoopBody"), (done, "execute"))
 g.exec_((done, "then"), pay, msg, bump, (hasnote, "execute"))
-g.exec_((hasnote, "then"), nT, nX, nS, nxt)
+g.exec_((hasnote, "then"), nT, nX, nK, nS, nxt)
 g.exec_((hasnote, "else"), nxt)
 g.exec_(nxt, savesoon)
 g.exec_((loop, "Completed"), pub)
@@ -491,9 +493,10 @@ nT = gset("NoteTitle", cat(cat(cat("Found on the inside of the glass  -  ", cnt)
 nX = gset("NoteText", cat(aget(g, "MysTitle", (idx, "ReturnValue")), "  (someone wrote this from inside the sealed tower)"))
 nS = gset("NoteSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoteSerial"), B=1)))
 soon = g.set("SaveAt", -1000.0)
+nK = gset("NoteKind", 1)
 g.exec_((entry, "then"), (gsc, "execute"))
 g.exec_((gsc, "then"), (isnew, "execute"))
-g.exec_((isnew, "then"), addf, resend, nT, nX, nS, soon)
+g.exec_((isnew, "then"), addf, resend, nT, nX, nK, nS, soon)
 g.flush()
 compile_bp(bp)
 
@@ -591,7 +594,8 @@ fS = gset("NoteSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoteSerial"),
 g.exec_((entry, "then"), ens, (okg, "execute"))
 g.exec_((okg, "then"), (gsc, "execute"))
 g.exec_((gsc, "then"), (ready, "execute"))
-g.exec_((ready, "then"), sO, msg, bump, fT, fX, fS, sv)
+fK = gset("NoteKind", 2)
+g.exec_((ready, "then"), sO, msg, bump, fT, fX, fK, fS, sv)
 g.flush()
 compile_bp(bp)
 

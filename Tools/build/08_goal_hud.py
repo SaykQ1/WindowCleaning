@@ -240,16 +240,80 @@ g.exec_((entry, "then"), (gsc, "execute"))
 g.exec_((gsc, "then"), (first, "execute"))
 g.exec_((first, "then"), sync, (showing, "execute"))
 g.exec_((first, "else"), (fresh, "execute"))
-g.exec_((fresh, "then"), seen, tH, tB, until, (showing, "execute"))
+AUD = "/Game/WindowCleaning/Audio"
+HAS_AUDIO = EAL.does_asset_exist(f"{AUD}/S_Find")
+if HAS_AUDIO:   # a found mystery sparkles, a finished zone / the opening gets the fanfare
+    isfind = g.branch(R(g.call(KML, "EqualEqual_IntInt", A=mg("NoteKind"), B=1)))
+    pfind = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_Find.S_Find")
+    pzone = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_ZoneClear.S_ZoneClear")
+    g.exec_((fresh, "then"), seen, tH, tB, until, (isfind, "execute"))
+    g.exec_((isfind, "then"), pfind, (showing, "execute"))
+    g.exec_((isfind, "else"), pzone, (showing, "execute"))
+else:
+    g.exec_((fresh, "then"), seen, tH, tB, until, (showing, "execute"))
 g.exec_((fresh, "else"), (showing, "execute"))
 g.exec_((showing, "then"), *show)
 g.exec_((showing, "else"), *hide)
 g.flush()
 compile_bp(hud)
 
+# ================================================================== sounds that belong to this player's screen (09_audio):
+# S_Scrub loops while the owning cleaner scrubs with the tool on the glass (paused otherwise); S_WindGust when a gust
+# starts (GameState.GustStartAt, server clock); S_Locked with the team notice "The gondola is locked ...".
+if HAS_AUDIO:
+    var(hud, "ScrubAC", "UAudioComponent")
+    var(hud, "SeenGust", "float", "0.0")
+    var(hud, "SeenNotice", "int", "-1")
+    compile_bp(hud)
+    func(hud, "UpdateSounds")
+    entry, _ = entry_result(hud, "UpdateSounds")
+    g = G(hud, "UpdateSounds")
+    gv = lambda n: R(g.get(n), n)
+    gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
+    gsr = (gsc, "AsBP Cleaning Game State")
+    mg = lambda m: (g.node("member_get", {"member": m, "class": GSC}, {"self": gsr}, "mg"), m)
+    pc = g.node("cast", {"target_class": "BP_CleanerCharacter"}, {"Object": R(g.call("UserWidget", "GetOwningPlayerPawn"))}, "cast")
+    ch = (pc, "AsBP Cleaner Character")
+    cm = lambda m: (g.node("member_get", {"member": m, "class": CHC}, {"self": ch}, "mg"), m)
+    # scrub loop
+    want = g.call(KML, "BooleanAND", A=cm("bCleaning"), B=cm("bToolOnGlass"))
+    has = g.branch(R(g.call(KSL, "IsValid", Object=gv("ScrubAC"))))
+    mk = g.call("GameplayStatics", "SpawnSound2D", Sound=f"{AUD}/S_Scrub.S_Scrub", VolumeMultiplier=0.7, bAutoDestroy="false")
+    sAC = g.set("ScrubAC", (mk, "ReturnValue"))
+    pause = g.call("AudioComponent", "SetPaused", target=gv("ScrubAC"), bPause=R(g.call(KML, "Not_PreBool", A=R(want))))
+    # wind gust
+    now = R(g.call("GameStateBase", "GetServerWorldTimeSeconds", target=gsr))
+    gust = g.branch(R(g.call(KML, "BooleanAND",
+                             A=R(g.call(KML, "Greater_DoubleDouble", A=mg("GustStartAt"), B=R(g.get("SeenGust"), "SeenGust"))),
+                             B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=now, B=mg("GustStartAt"))))))
+    sGust = g.set("SeenGust", mg("GustStartAt"))
+    wplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_WindGust.S_WindGust", VolumeMultiplier=0.8)
+    # locked notice
+    first = g.branch(R(g.call(KML, "Less_IntInt", A=gv("SeenNotice"), B=0)))
+    sync = g.set("SeenNotice", mg("NoticeSerial"))
+    newn = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "NotEqual_IntInt", A=mg("NoticeSerial"), B=gv("SeenNotice"))),
+                             B=R(g.call("KismetStringLibrary", "StartsWith", SourceString=mg("LastNotice"), InPrefix="The gondola is locked")))))
+    seenN = g.set("SeenNotice", mg("NoticeSerial"))
+    seenO = g.set("SeenNotice", mg("NoticeSerial"))
+    lplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_Locked.S_Locked", VolumeMultiplier=0.8)
+    g.exec_((entry, "then"), (gsc, "execute"))
+    g.exec_((gsc, "then"), (pc, "execute"))
+    g.exec_((pc, "then"), (has, "execute"))
+    g.exec_((pc, "CastFailed"), (gust, "execute"))
+    g.exec_((has, "else"), mk, sAC, pause, (gust, "execute"))
+    g.exec_((has, "then"), pause, (gust, "execute"))
+    g.exec_((gust, "then"), sGust, wplay, (first, "execute"))
+    g.exec_((gust, "else"), (first, "execute"))
+    g.exec_((first, "then"), sync)
+    g.exec_((first, "else"), (newn, "execute"))
+    g.exec_((newn, "then"), seenN, lplay)
+    g.exec_((newn, "else"), seenO)
+    g.flush()
+    compile_bp(hud)
+
 for n in BS.get_nodes_in_graph(hud, eg, 0, "", False):
     t = (n.node_title or "").splitlines()[0] if n.node_title else ""
-    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note"):
+    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note", "Update Sounds"):
         BS.delete_node(hud, eg, n.node_id)
 g = G(hud, eg)
 con = g.event("Construct")
@@ -259,8 +323,12 @@ g.link((ev, "OutputDelegate"), (tmr, "Delegate"))
 upd0, upd1 = g.key("FUNC WBP_HUD_C::UpdateGoal"), g.key("FUNC WBP_HUD_C::UpdateGoal")
 gd0, gd1 = g.key("FUNC WBP_HUD_C::UpdateGuide"), g.key("FUNC WBP_HUD_C::UpdateGuide")
 nt0, nt1 = g.key("FUNC WBP_HUD_C::UpdateNote"), g.key("FUNC WBP_HUD_C::UpdateNote")
-g.exec_(con, upd0, gd0, nt0, tmr)
-g.exec_(ev, upd1, gd1, nt1)
+if HAS_AUDIO:
+    g.exec_(con, upd0, gd0, nt0, tmr)
+    g.exec_(ev, upd1, gd1, nt1, g.key("FUNC WBP_HUD_C::UpdateSounds"))
+else:
+    g.exec_(con, upd0, gd0, nt0, tmr)
+    g.exec_(ev, upd1, gd1, nt1)
 g.flush()
 
 # same look as the other info lines when the cartoon skin is there (helpers only; ui_step2 itself is not run)
