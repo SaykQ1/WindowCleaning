@@ -60,8 +60,8 @@ BODY = ("Ten years ago the tower's opening was cancelled the night before. Now t
 GOAL = ("Clean zone by zone. The gondola only rises once a zone is clean enough, "
         "and every finished zone lights up.")
 STEP_FOOT = "Walk to the gondola and press E to step on"
-STEP_GONDOLA = "Hold E on UP: ride up (lift only goes up / down)   -   E elsewhere: onto your rope"
-STEP_ROPE = "Hold left mouse on the glass to clean   -   W/S: rope   -   A/D: slide"
+STEP_GONDOLA = "Hold R: gondola up (F: down)   -   6 m up or higher: hold E to step onto your rope"
+STEP_ROPE = "A/D: slide sideways   -   W/S: rope up / down   -   hold left mouse on the glass to clean"
 
 # ------------------------------------------------------------------ guide widgets (welcome card + step line)
 def add(kind, name, parent):
