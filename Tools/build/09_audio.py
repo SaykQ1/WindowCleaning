@@ -47,7 +47,7 @@ EAL.save_asset(f"{AD}/SA_World")
 print("attenuation SA_World 15 m .. 75 m")
 
 # ------------------------------------------------------------------ music (optional: only when it has been generated)
-import shutil, subprocess
+import shutil, subprocess, wave
 MSRC = WC_ROOT + "/Saved/music"
 MD = AD + "/Music"
 ffmpeg = shutil.which("ffmpeg")
@@ -56,7 +56,17 @@ if os.path.isdir(MSRC) and ffmpeg:
     for fn in sorted(os.listdir(MSRC)):
         if fn.endswith(".flac"):
             wav = os.path.join(MSRC, fn[:-5] + ".wav")
-            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", os.path.join(MSRC, fn), "-ar", "44100", "-ac", "2", wav], check=True)
+            # ACE-Step leaves ~5 s of silence at the end, which is heard as a gap when M_Work loops and before M_Work
+            # takes over from M_Theme: cut it, then fade in 30 ms / out 1.5 s so the loop seam has no click.
+            tmp = wav[:-4] + "_trim.wav"
+            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", os.path.join(MSRC, fn),
+                            "-af", "areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse",
+                            "-ar", "44100", "-ac", "2", tmp], check=True)
+            with wave.open(tmp) as wf:
+                dur = wf.getnframes() / wf.getframerate()
+            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", tmp,
+                            "-af", f"afade=t=in:d=0.03,afade=t=out:st={dur - 1.5:.3f}:d=1.5", wav], check=True)
+            os.remove(tmp)
             t = unreal.AssetImportTask()
             for k, v in {"filename": wav, "destination_path": MD, "automated": True, "replace_existing": True, "save": False}.items():
                 t.set_editor_property(k, v)

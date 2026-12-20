@@ -7,6 +7,20 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — A3: music (roadmap 4.2, ACE-Step 1.5) — BUILT + AI-checked in PIE (nobody has listened yet)
+- Three instrumental tracks from `Tools/audio/make_music.py` (fixed seeds, bpm and key; ACE-Step's language model off):
+  M_Theme 85 s (plays once at the start), M_Work 115 s (loops after the theme), M_Opening 43 s (the Grand Opening:
+  the work loop fades out over 2 s). WBP_HUD.UpdateMusic / UpdateNote (08_goal_hud.py), MusicVolume 0.35.
+  Not what 4.2 first said (street-level loop that "opens up above the clouds"): there is no height-based music yet.
+- `09_audio.py` cuts the ~5 s of silence ACE-Step leaves at the end of a track and fades 30 ms in / 1.5 s out, so
+  the M_Work loop and the theme -> work hand-over have no gap or click.
+- PIE (standalone): stage 1, M_Theme playing at 0.35; the test stopped the theme and the next tick switched to stage 2,
+  M_Work playing and looping. The opening path (stage 3) is compiled but was not triggered in PIE.
+- Generating on this PC (RTX 4070 laptop, 8 GB): only with the Unreal editor closed (the model needs ~4.7 GB), and
+  with the VAE decode on the GPU: on the CPU (ACESTEP_VAE_ON_CPU) a 120 s track did not finish in 20 minutes; on the
+  GPU all three took 35 s. Launcher: `Saved/claude/run_acestep_api.bat` (machine-local, model in D:\AI\ACE-Step-1.5).
+  The FLAC sources stay in `Saved/music` (git-ignored); the imported WAV assets are in the repo.
+
 ## 2026-12-20 — R1: LICENSES.md (0.5) + release security scan (Phase 5) — DONE
 - `LICENSES.md`: what ships (ithappy City Characters, Lilita One OFL, UE / EOS), what is ours (textures, mystery
   drawings, sound, music, UI art, meshes, texts) and tools only (VibeUE MIT editor-only, ACE-Step MIT, Blender,
