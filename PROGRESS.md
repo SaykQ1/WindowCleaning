@@ -7,6 +7,11 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — A5: rope sound fixed (developer: "sounds like a zombie growl, it disturbs instead of relaxing")
+- S_RopeCreak was a low stick-slip creak through a 480 Hz wood resonator and fired on every fast swing, so all the way
+  down a rappel. Now: a 0.45 s light zip (band-passed noise 1.2-6 kHz, nothing below 800 Hz) + a small two-tone
+  carabiner clink, volume 0.35, only when your feet land on the glass, at most every 2.5-4 s (WBP_HUD.UpdateFeel).
+
 ## 2026-12-20 — D1: late-game money + zone hazards + security rescan — BUILT, partly AI-checked in PIE
 - Decisions (docs/decisions.md, AI pending review). Money: tools unlock zone by zone (DT_Tools UnlockZone: large
   squeegee zone 2, double 4, brush 6) and two new tiers: Electric cleaner ($25,000, 110 cm roller, zone 8) and
