@@ -7,6 +7,16 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — A6: every sound made for a relaxing game (developer: "think like a sound artist: would I enjoy these while playing to relax?")
+- Brief, now at the top of `Tools/audio/make_sfx.py`: warm and rounded, nothing sustained above ~5 kHz, no buzzers or
+  growls, consonant (pentatonic) notes, soft attacks.
+- Measured all 11 sounds (spectral centroid, share above 6 kHz, 20-80 Hz envelope roughness) and remade the harsh ones:
+  S_Scrub (loops while cleaning: centroid 7.3 kHz -> 1.6 kHz, >6 kHz 45 % -> 2 %, no squeaks), S_GondolaMotor (12 Hz
+  rattle gone: roughness 0.58 -> 0.03, smooth hum + slow wobble), S_GondolaStop (padded thud + wooden knock, no
+  clank), S_Locked (square-wave boops -> two marimba notes G4 -> D4), S_WindGust (no whistle, broad whoosh), S_Find
+  (pentatonic harp-like run, hiss -> almost none). Kept: S_ZoneClear, S_Note, S_Buy, S_UIClick, the new S_RopeCreak.
+- Mix (WBP_HUD): gust 0.8 -> 0.6, locked 0.8 -> 0.6, buy 0.7 -> 0.55. Listening tour sent to the developer.
+
 ## 2026-12-20 — A5: rope sound fixed (developer: "sounds like a zombie growl, it disturbs instead of relaxing")
 - S_RopeCreak was a low stick-slip creak through a 480 Hz wood resonator and fired on every fast swing, so all the way
   down a rappel. Now: a 0.45 s light zip (band-passed noise 1.2-6 kHz, nothing below 800 Hz) + a small two-tone

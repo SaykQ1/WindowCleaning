@@ -358,7 +358,7 @@ if HAS_AUDIO:
                              A=R(g.call(KML, "Greater_DoubleDouble", A=mg("GustStartAt"), B=R(g.get("SeenGust"), "SeenGust"))),
                              B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=now, B=mg("GustStartAt"))))))
     sGust = g.set("SeenGust", mg("GustStartAt"))
-    wplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_WindGust.S_WindGust", VolumeMultiplier=0.8)
+    wplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_WindGust.S_WindGust", VolumeMultiplier=0.6)
     # locked notice
     first = g.branch(R(g.call(KML, "Less_IntInt", A=gv("SeenNotice"), B=0)))
     sync = g.set("SeenNotice", mg("NoticeSerial"))
@@ -366,7 +366,7 @@ if HAS_AUDIO:
                              B=R(g.call("KismetStringLibrary", "StartsWith", SourceString=mg("LastNotice"), InPrefix="The gondola is locked")))))
     seenN = g.set("SeenNotice", mg("NoticeSerial"))
     seenO = g.set("SeenNotice", mg("NoticeSerial"))
-    lplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_Locked.S_Locked", VolumeMultiplier=0.8)
+    lplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_Locked.S_Locked", VolumeMultiplier=0.6)
     g.exec_((entry, "then"), (gsc, "execute"))
     g.exec_((gsc, "then"), (pc, "execute"))
     g.exec_((pc, "then"), (has, "execute"))
@@ -425,7 +425,7 @@ if HAS_FEEL:
     sig = ADD(ADD(ADD(pm("ToolIndex"), pm("TrolleyLvl")), ADD(pm("WinchLvl"), pm("PushLvl"))), lift)
     bought = g.branch(AND(R(g.call(KML, "GreaterEqual_IntInt", A=gv("SeenBuy"), B=0)),
                           R(g.call(KML, "Greater_IntInt", A=sig, B=gv("SeenBuy")))))
-    bplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_Buy.S_Buy", VolumeMultiplier=0.7)
+    bplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_Buy.S_Buy", VolumeMultiplier=0.55)
     sb1, sb2 = g.set("SeenBuy", sig), g.set("SeenBuy", sig)
     g.exec_((entry, "then"), (pc, "execute"))
     g.exec_((pc, "then"), (creak, "execute"))

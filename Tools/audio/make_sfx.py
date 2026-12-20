@@ -2,14 +2,17 @@
 Run: python Tools/audio/make_sfx.py   (needs numpy)  ->  Tools/audio/out/*.wav, 48 kHz mono 16-bit.
 Imported by Tools/build/09_audio.py. Cartoon / toy look, so the sounds are clean and a little bouncy, not realistic.
 
-S_Scrub         1.0 s loop  wet rubber on glass: band-passed swish strokes + small squeaks (played while scrubbing)
-S_GondolaMotor  2.0 s loop  electric hoist hum + gear whine (pitch follows the lift speed)
-S_GondolaStop   one-shot    soft clunk when the lift stops
+Brief (developer, 2026-12-20): people play this to relax, so every sound must be pleasant to hear for hours: warm and
+rounded, nothing sustained above ~5 kHz, no buzzers, no growls, consonant notes (pentatonic), soft attacks.
+
+S_Scrub         1.0 s loop  soft wet swish of a sponge on glass, two gentle swells a second (played while scrubbing)
+S_GondolaMotor  2.0 s loop  smooth warm electric hum with a slow wobble (pitch follows the lift speed)
+S_GondolaStop   one-shot    soft padded thud + muted wooden knock when the lift stops
 S_ZoneClear     one-shot    bright four-note bell fanfare (a zone is finished)
 S_Note          one-shot    paper flick + soft two-note chime (the owner's note card)
-S_Find          one-shot    magic sparkle glissando (a mystery window is found)
-S_WindGust      3.0 s       whoosh that swells and fades (wind gust starts)
-S_Locked        one-shot    low double boop (the gondola is locked above this zone)
+S_Find          one-shot    soft pentatonic harp-like run (a mystery window is found)
+S_WindGust      3.0 s       broad airy whoosh that swells and passes, no whistle (wind gust starts)
+S_Locked        one-shot    two soft marimba notes stepping down (the gondola is locked above this zone)
 S_RopeCreak     one-shot    light rope zip through the descender + small carabiner clink (your feet land on the glass);
                             was a low stick-slip creak, which sounded like a growl (developer, 2026-12-20)
 S_UIClick       one-shot    short soft wooden tick (menu / shop / HUD buttons)
@@ -88,34 +91,36 @@ def save(name, y):
 
 
 def scrub():
+    """loops for as long as you clean, i.e. for hours: a soft, wet, low swish (sponge on glass), nothing sharp.
+    Two wipes a second as gentle swells of noise low-passed at ~2.2 kHz; no rubber squeaks (2026-12-20: the old loop had
+    45 % of its energy above 6 kHz and squeaked twice a second)."""
     dur = 1.08
     t = t_(dur)
-    noise = bandpass(rng.standard_normal(len(t)), 900, 5200)
-    strokes = 0.55 + 0.45 * np.sin(2 * np.pi * 2.0 * t) ** 2          # two wipes a second
-    y = noise * strokes * 0.6
-    for at, f0, f1 in ((0.18, 950, 1350), (0.66, 1100, 1500)):          # rubber squeaks
-        tt = t_(0.09)
-        f = np.linspace(f0, f1, len(tt))
-        sq = (np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.3 * np.sin(4 * np.pi * np.cumsum(f) / SR)) * np.hanning(len(tt))
-        place(y, sq * 0.35, at)
-    return norm(loopify(y), -8)
-
+    noise = rng.standard_normal(len(t))
+    body = onepole_lp(onepole_lp(noise, 2200), 2200) - onepole_lp(noise, 250)       # warm band, gentle slopes
+    wipe = 0.35 + 0.65 * np.sin(np.pi * ((2.0 * t) % 1.0)) ** 2                     # two soft swells, never silent
+    y = body * wipe
+    y += onepole_lp(noise, 600) * 0.25 * wipe                                       # wet, low bed under it
+    return norm(loopify(y, 0.12), -14)
 
 def motor():
+    """the lift's electric hum: warm, smooth, a slow wobble, no rattle (the old 12 Hz rattle read as a growl)."""
     dur = 2.08
     t = t_(dur)
-    hum = sum(a * np.sin(2 * np.pi * 100 * k * t) for k, a in ((1, 1), (2, 0.5), (3, 0.25), (4, 0.12)))
-    whine = 0.25 * np.sin(2 * np.pi * 620 * t + 2 * np.sin(2 * np.pi * 3 * t))
-    rattle = bandpass(rng.standard_normal(len(t)), 200, 1500) * (0.5 + 0.5 * np.sin(2 * np.pi * 12 * t) ** 8) * 0.4
-    return norm(loopify(hum * 0.6 + whine + rattle), -9)
-
+    wob = 1.0 + 0.004 * np.sin(2 * np.pi * 0.96 * t)                                 # whole cycles in the loop
+    ph = 2 * np.pi * np.cumsum(110.0 * wob) / SR
+    hum = np.sin(ph) + 0.35 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph)
+    whirr = 0.10 * np.sin(4 * ph) * (0.8 + 0.2 * np.sin(2 * np.pi * 0.48 * t))
+    air = onepole_lp(rng.standard_normal(len(t)), 900) * 0.06
+    return norm(loopify(onepole_lp(hum + whirr + air, 1400), 0.1), -12)
 
 def stop():
+    """the lift settles: a soft padded thud and a muted wooden knock, no metal clank."""
     t = t_(0.5)
-    thump = np.sin(2 * np.pi * 70 * t * (1 - 0.3 * t)) * np.exp(-14 * t)
-    clank = bell(410, 0.5, decay=9, partials=((1, 1), (2.3, 0.6), (3.9, 0.4))) * 0.5
-    return norm(thump + clank, -6)
-
+    thud = np.sin(2 * np.pi * 85 * t * (1 - 0.25 * t)) * np.exp(-11 * t) * np.minimum(1, t * 500)
+    knock = np.zeros(len(t))
+    place(knock, bell(520, 0.4, decay=14, partials=((1, 1), (2.0, 0.25))) * 0.35, 0.0)
+    return norm(onepole_lp(thud + knock, 2500), -9)
 
 def fanfare():
     y = np.zeros(int(2.2 * SR))
@@ -136,33 +141,30 @@ def note():
 
 
 def find():
+    """a mystery window: a soft rising harp-like run on a pentatonic scale, a little shimmer, nothing hissy."""
     y = np.zeros(int(1.8 * SR))
-    for i, f in enumerate(np.geomspace(700, 2800, 9)):
-        place(y, bell(f, 0.9, decay=5) * (0.5 + 0.05 * i), 0.055 * i)
-    sparkle = bandpass(rng.standard_normal(len(y)), 5000, 11000) * np.exp(-2.5 * np.arange(len(y)) / SR) * 0.12
-    return norm(y + sparkle, -4)
-
+    scale = (523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.7)               # C D E G A C D
+    for i, f in enumerate(scale):
+        place(y, bell(f, 1.1, decay=3.2, partials=((1, 1), (2.0, 0.18), (3.0, 0.06))) * (0.55 + 0.04 * i), 0.07 * i)
+    shimmer = bandpass(rng.standard_normal(len(y)), 2500, 5000) * np.exp(-3 * np.arange(len(y)) / SR) * 0.025
+    return norm(y + shimmer, -6)
 
 def gust():
+    """a gust is a warning, but a friendly one: a broad, airy whoosh that swells and passes, no whistle."""
     dur = 3.0
     t = t_(dur)
-    sweep = 300 + 900 * np.sin(np.pi * t / dur) ** 2
     raw = rng.standard_normal(len(t))
-    lo = onepole_lp(raw, 1200)
-    y = lo - onepole_lp(lo, 150)
-    y = y * (0.6 + 0.4 * np.sin(2 * np.pi * 0.7 * t + 1.0)) * np.sin(np.pi * t / dur) ** 1.5
-    whistle = 0.06 * np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.sin(np.pi * t / dur) ** 3
-    return norm(y + whistle, -5)
-
-
-def locked():
-    y = np.zeros(int(0.6 * SR))
-    for at, f in ((0.0, 220), (0.2, 165)):
-        tt = t_(0.16)
-        b = (np.sign(np.sin(2 * np.pi * f * tt)) * 0.3 + np.sin(2 * np.pi * f * tt)) * env_adsr(len(tt), 0.005, 0.05, 0.6, 0.06)
-        place(y, onepole_lp(b, 1800), at)
+    lo = onepole_lp(onepole_lp(raw, 1100), 1100)
+    y = lo - onepole_lp(lo, 120)
+    y = y * (0.75 + 0.25 * np.sin(2 * np.pi * 0.6 * t + 1.0)) * np.sin(np.pi * t / dur) ** 1.6
     return norm(y, -8)
 
+def locked():
+    """'not yet': two soft wooden marimba notes stepping down (G4 -> D4), kind, not a buzzer."""
+    y = np.zeros(int(0.7 * SR))
+    for at, f in ((0.0, 392.0), (0.16, 293.66)):
+        place(y, bell(f, 0.5, decay=9, partials=((1, 1), (4.0, 0.12), (10.0, 0.03))), at)
+    return norm(onepole_lp(y, 3000), -10)
 
 def resonator(x, f, q):
     """Two-pole resonant filter (rings at f): turns the stick-slip clicks into a woody creak."""
