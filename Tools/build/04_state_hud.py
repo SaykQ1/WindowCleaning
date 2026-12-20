@@ -169,6 +169,9 @@ compile_bp(gd)
 for _n in ("LiftZ", "LiftVel", "LiftStamp"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gd), _n, unreal.BlueprintVariableReplication.REPLICATED)
 exec(open(WC_ROOT + "/Tools/build/tuning.py", encoding="utf-8").read())
+for _n, _d, _c in TUNING["gondola"]:          # incl. the sway numbers 11_gondola_sway.py uses
+    var(gd, _n, "float", str(_d), editable=True)
+compile_bp(gd)
 build_load_tuning(gd, "gondola")
 
 # ChangeHold(Old, New): a player's panel press changed from Old to New (-1 down, 0 none, 1 up); server only
@@ -300,10 +303,10 @@ g.exec_((hit, "else"), sZ)
 uc = g.key("FUNC BP_Gondola_C::UpdateCable")
 g.exec_(sZ, sStamp, mv)
 g.exec_((auth, "else"), mv)
-if HAS_AUDIO:
-    g.exec_(mv, uc, g.key("FUNC BP_Gondola_C::UpdateMotor"))
-else:
-    g.exec_(mv, uc)
+_tail = [uc] + ([g.key("FUNC BP_Gondola_C::UpdateMotor")] if HAS_AUDIO else [])
+if "UpdateSway" in [x.graph_name for x in BS.list_graphs(gd)]:       # built by 11_gondola_sway.py
+    _tail.append(g.key("FUNC BP_Gondola_C::UpdateSway", DeltaTime=dt))
+g.exec_(mv, *_tail)
 g.flush()
 print("gondola", compile_bp(gd)); EAL.save_asset(gd)
 

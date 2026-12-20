@@ -68,6 +68,10 @@ TUNING = {
     "gondola": [
         ("LiftSpeed", 200.0, "Gondola|vertical speed, cm/s"),
         ("LiftAccel", 150.0, "Gondola|vertical speed-up / slow-down, cm/s2"),
+        ("SwayIdleDeg", 0.35, "Gondola|idle rocking of the visible cradle, degrees (visual only, 11_gondola_sway)"),
+        ("SwayLiftDeg", 1.2, "Gondola|pitch kick when the lift starts or stops, degrees"),
+        ("SwayLiftLag", 1.5, "Gondola|how fast the lift kick settles (higher = shorter)"),
+        ("SwayGustDeg", 1.8, "Gondola|roll towards the wind during a gust, degrees"),
     ],
     "gamestate": [
         ("PricePerM2", 4.0, "Economy|$ per m2 cleaned (one floor = 180 m2)"),

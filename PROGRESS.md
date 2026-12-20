@@ -7,6 +7,16 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — G4: gondola sway (visual only) — BUILT + AI-checked in 2-player PIE
+- `11_gondola_sway.py`: BP_Gondola.SwayPivot (on the Root, identity) now carries what you see: Body, BtnUp, BtnDown,
+  Screen, their labels, NamePlate. The hidden collision (Floor, walls, Console), HoistCable and BoardPoint stay on the
+  Root, so the floor players stand on never tilts (decision: sway only on the visual mesh).
+- UpdateSway (every machine, every frame, from replicated values only): idle drift SwayIdleDeg 0.35, a lagging pitch
+  kick when the lift starts / stops (SwayLiftDeg 1.2, SwayLiftLag 1.5), roll towards GustDir during a gust
+  (SwayGustDeg 1.8, fades 1.5 s after). Rotates about the cable's lifting eye. Numbers in DA_Tuning ("Gondola").
+- 2-player PIE: host and client read the same roll / pitch within 0.01 deg at idle, while lifting, riding down and
+  after stopping. 04_state_hud keeps the UpdateSway hook in the tick when it is re-run.
+
 ## 2026-12-20 — A4: rope creak, button click, purchase ding, music above the clouds — BUILT + AI-checked in PIE
 - `make_sfx.py`: S_RopeCreak (stick-slip clicks through a two-pole wood resonator), S_UIClick (60 ms tick), S_Buy (two
   coins + ding). WBP_HUD.UpdateFeel (08_goal_hud.py, every 0.25 s with the other HUD updates, local only): creak when
