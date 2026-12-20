@@ -7,6 +7,17 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — P2: panel CPU measured (roadmap 2.2) — MEASURED in PIE, one change
+- Server side, Blueprint, timed from Python around single calls (median of 5; RTX 4070 laptop, editor + PIE running):
+  ApplyStroke sponge 20 cm 0.40 ms, squeegee 80 cm 1.33 ms; SyncFromServer (whole pane, 3000 cells) 7.55 ms;
+  BP_GlassManager UpdateWindow 0.02 ms, CountDone 0.07 ms, ApplyCap 0.01 ms with 24 active panes (both loops scale
+  with the active panes: ~600 in the full streaming window -> ~2 ms at 2 Hz, fine). Editor+PIE frame 33 ms median.
+- Reading: 8 players scrubbing with squeegees at 20 batches/s = ~210 ms of ApplyStroke per second on the host
+  (~3.5 ms per frame at 60 fps) plus the same replay on each client for the others' strokes: heavy for Blueprint but
+  inside budget; a C++ ApplyStroke would be the fix if 8-player tests show it (rule: C++ only for EOS, so only with
+  the developer's yes). The one real hitch was restoring saved panes at 2 per frame (15 ms frames while a save loads):
+  `SyncPerFrame` 2 -> 1 (04b_glass.py).
+
 ## 2026-12-20 — A2: wind gust streaks (roadmap Phase 4, "Niagara wind") — BUILT + AI-checked in PIE (screenshots)
 - Not Niagara: this project has no engine NiagaraToolsets and VibeUE's Niagara services only tune existing systems,
   so a system cannot be built from scripts. `10_wind_fx.py` instead: M_WindStreak (unlit translucent; the sliding is

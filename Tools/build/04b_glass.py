@@ -108,7 +108,7 @@ for n, t, d, arr, ed in [
     ("Restored", "FString", "", True, False),      # players who already got their saved loadout this session
     ("S_Name", "FString", "", False, False), ("S_K", "int", "0", False, False), ("S_PS", "BP_CleanerPlayerState", "", False, False),
     ("SyncQueue", "BP_GlassPanel", "", True, False),   # restored panes waiting for SyncFromServer (PopSync, per frame)
-    ("SyncPerFrame", "int", "2", False, True)]:
+    ("SyncPerFrame", "int", "1", False, True)]:   # 1: a pane rebuild costs ~7.5 ms (2.2 measurement)
     var(bp, n, t, d, array=arr, editable=ed)
 print("vars", compile_bp(bp)[0])
 gv = None
