@@ -7,6 +7,23 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — G2: hoist cable to the roof, clearer gondola hint, VSM banner hidden — BUILT + AI-checked in PIE
+- Developer play-test questions: (1) the gondola does not move sideways: by design (decisions 2026-11-03: vertical lift
+  + shop; sideways is the rope's job, A/D slides the hook along the roof rail around the tower). The HUD said
+  "A/D: sideways", which read as the gondola: now "A/D: slide along the rail", and the gondola step line says
+  "lift only goes up / down". (2) Nothing held the gondola up: `04_state_hud.py` adds `HoistCable` (engine
+  cylinder, 8 cm, M_Metal, no shadow, no collision) from the yoke's lifting eye (`CableBaseZ` 427) to `CableTopZ`
+  (191380 = roof, 06_level `top`); `UpdateCable` stretches it every frame and in the construction script. The mesh
+  and material are also set in code: the gondola placed in L_P0_Facade kept an empty mesh override from before the
+  component existed. (3) The yellow "[VSM] Non-Nanite Marking Job Queue overflow" editor banner covered the HUD:
+  `r.Shadow.Virtual.AllowScreenOverflowMessages=0` in DefaultEngine.ini [SystemSettings]. The cause (many non-Nanite
+  shadow casters) is still there: a perf item for roadmap 2.2.
+- Checked in PIE: cable mesh Cylinder / M_Metal, length 1909 m, visible above the gondola from the street; HUD without
+  the banner. A 3.5 cm first try was sub-pixel from 25 m, hence 8 cm.
+- Lesson: do not switch git branches while the editor is open: it keeps some .uasset files locked ("unable to unlink")
+  and the switch half-fails. Merge with `git update-ref` / `git reset --soft` instead, or close the editor first.
+- Only the rope-anchor / rail / gondola part of `04_state_hud.py` was run (the file up to BP_CleaningGameState).
+
 ## 2026-12-20 — G1: start-of-game guidance (welcome card + step line) — BUILT + AI-checked in PIE
 - Developer play-test: gondola stops at floor 1 (zone lock works), but nothing told the player what to do, and the
   top-left zone line sat under the editor's yellow "[VSM] ... Job Queue overflow" debug message (editor-only on-screen

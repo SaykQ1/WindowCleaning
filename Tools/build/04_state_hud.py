@@ -124,6 +124,15 @@ for k, v in {"RelativeLocation": "(X=-103.5,Y=0,Z=66)", "RelativeRotation": "(Pi
              "HorizontalAlignment": "EHTA_Center", "VerticalAlignment": "EVRTA_TextCenter", "WorldSize": "26",
              "TextRenderColor": "(R=230,G=110,B=20,A=255)"}.items():
     BS.set_component_property(gd, "NamePlate", k, v)
+# hoist cable: from the yoke's lifting eye up to the roof davit; UpdateCable stretches it every frame (art, not tuning)
+if not BS.component_exists(gd, "HoistCable"):
+    BS.add_component(gd, "StaticMeshComponent", "HoistCable", "Root")
+BS.set_component_property(gd, "HoistCable", "StaticMesh", "/Engine/BasicShapes/Cylinder.Cylinder")
+BS.set_component_property(gd, "HoistCable", "OverrideMaterials", f'("{MATS}/M_Metal.M_Metal")')
+BS.set_component_property(gd, "HoistCable", "CastShadow", "False")        # a 2 km shadow caster for an 8 cm wire: no (8 cm: chunky toy style, readable from the rope)
+BS.set_component_property(gd, "HoistCable", "RelativeLocation", "(X=-33,Y=0,Z=1000)")
+BS.set_component_property(gd, "HoistCable", "RelativeScale3D", "(X=0.08,Y=0.08,Z=10)")
+BS.set_collision_settings(gd, "HoistCable", "NoCollision", "", "NoCollision", {})
 for name in ("BoardPoint",):
     if not BS.component_exists(gd, name):
         BS.add_component(gd, "SceneComponent", name, "Root")
@@ -142,7 +151,9 @@ for n, t, d, e in [("LiftZ", "float", "0.0", False),        # height above Start
                    ("UpHolds", "int", "0", False), ("DownHolds", "int", "0", False),
                    ("LiftSpeed", "float", "200.0", False), ("LiftAccel", "float", "150.0", False),
                    ("Base_LiftSpeed", "float", "200.0", False),
-                   ("LiftStamp", "float", "0.0", False)]:     # server world time of the replicated LiftZ / LiftVel
+                   ("LiftStamp", "float", "0.0", False),
+                   ("CableTopZ", "float", "191380.0", True),  # world Z the hoist cable hangs from (roof, 06_level `top`)
+                   ("CableBaseZ", "float", "427.0", False)]:  # lifting eye on SM_GondolaBody's yoke, above the floor     # server world time of the replicated LiftZ / LiftVel
     var(gd, n, t, d, editable=e)
 compile_bp(gd)
 for _n in ("LiftZ", "LiftVel", "LiftStamp"):
@@ -167,6 +178,34 @@ for i, (b, s_) in enumerate(steps):
         g.exec_((b, "else"), nxt)
         g.exec_(s_, nxt)
 g.flush()
+
+# UpdateCable: the cylinder (100 cm tall, pivot in the middle) spans the eye .. CableTopZ (every machine, visual only)
+func(gd, "UpdateCable")
+entry, _ = entry_result(gd, "UpdateCable")
+g = G(gd, "UpdateCable")
+base = R(g.get("CableBaseZ"), "CableBaseZ")
+eyeZ = g.call(KML, "Add_DoubleDouble", A=R(g.call(KML, "BreakVector", InVec=R(g.call("Actor", "K2_GetActorLocation"))), "Z"), B=base)
+ln = g.call(KML, "FMax", A=0.0, B=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("CableTopZ"), "CableTopZ"), B=R(eyeZ))))
+cab = lambda: R(g.get("HoistCable"), "HoistCable")
+sc = g.call("SceneComponent", "SetRelativeScale3D", target=cab(),
+            NewScale3D=R(g.call(KML, "MakeVector", X=0.08, Y=0.08, Z=R(g.call(KML, "Multiply_DoubleDouble", A=R(ln), B=0.01)))))
+lc = g.call("SceneComponent", "K2_SetRelativeLocation", target=cab(), bSweep="false", bTeleport="true",
+            NewLocation=R(g.call(KML, "MakeVector", X=-33.0, Y=0.0,
+                                 Z=R(g.call(KML, "Add_DoubleDouble", A=base, B=R(g.call(KML, "Multiply_DoubleDouble", A=R(ln), B=0.5)))))))
+# mesh + material set by code too: the gondola placed in the level kept an empty mesh override from before the
+# component existed, and an instance override beats the template
+sm = g.call("StaticMeshComponent", "SetStaticMesh", target=cab(), NewMesh="/Engine/BasicShapes/Cylinder.Cylinder")
+smat = g.call("PrimitiveComponent", "SetMaterial", target=cab(), ElementIndex=0, Material=f"{MATS}/M_Metal.M_Metal")
+g.exec_((entry, "then"), sm, smat, sc, lc)
+g.flush()
+compile_bp(gd)
+# also in the editor viewport, so the level shows the cable where it will hang
+clear_graph(gd, "UserConstructionScript")
+entry, _ = entry_result(gd, "UserConstructionScript")
+g = G(gd, "UserConstructionScript")
+g.exec_((entry, "then"), g.key("FUNC BP_Gondola_C::UpdateCable"))
+g.flush()
+compile_bp(gd)
 
 clear_graph(gd, "EventGraph")
 g = G(gd, "EventGraph")
@@ -212,8 +251,10 @@ g.exec_((tick, "then"), (auth, "execute"))
 g.exec_((auth, "then"), sV, (hit, "execute"))
 g.exec_((hit, "then"), stop, sZ)
 g.exec_((hit, "else"), sZ)
+uc = g.key("FUNC BP_Gondola_C::UpdateCable")
 g.exec_(sZ, sStamp, mv)
 g.exec_((auth, "else"), mv)
+g.exec_(mv, uc)
 g.flush()
 print("gondola", compile_bp(gd)); EAL.save_asset(gd)
 
@@ -480,7 +521,7 @@ WS.set_property(hud, "Crosshair", "Justification", "Center")
 for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "0.5", "Anchor Max Y": "0.5",
              "Alignment X": "0.5", "Alignment Y": "0.5", "Position X": "0", "Position Y": "0", "Size X": "40", "Size Y": "40"}.items():
     WS.set_property(hud, "Crosshair", k, v)
-WS.set_property(hud, "HelpText", "Text", "W/S: rope up/down   A/D: sideways   Space: push off   Mouse: look   Hold left mouse: scrub   E: gondola (board / hold UP-DOWN / leave)   M: menu")
+WS.set_property(hud, "HelpText", "Text", "W/S: rope up/down   A/D: slide along the rail   Space: push off   Mouse: look   Hold left mouse: scrub   E: gondola (board / hold UP-DOWN / leave)   M: menu")
 WS.set_property(hud, "HelpText", "Font.Size", "16")
 for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "1", "Anchor Max Y": "1",
              "Alignment X": "0.5", "Alignment Y": "1", "Position X": "0", "Position Y": "-20", "Size X": "1100", "Size Y": "30"}.items():
