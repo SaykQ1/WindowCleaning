@@ -172,9 +172,73 @@ compile_bp(hud)
 
 # ------------------------------------------------------------------ EventGraph: Construct -> 4 Hz timer -> UpdateGoal
 # our own nodes from an earlier run go first (07_menu's Tick chain for the crew code is left alone)
+# ================================================================== story note card (roadmap 3.2): June's note for a
+# finished zone and the finale, from the replicated GameState NoteTitle / NoteText / NoteSerial (04b_glass.py). Shown
+# NoteSeconds on every HUD when NoteSerial changes; a late joiner sees nothing old (SeenNote starts at the current one).
+add("Border", "NoteBg", "Root")
+add("VerticalBox", "NoteBox", "Root")
+for n in ("NoteHead", "NoteBody"):
+    add("TextBlock", n, "NoteBox")
+lay("NoteBg", 0.5, 0, 0, 175, 860, 235)   # below the notice line (NoticeText, top centre)
+lay("NoteBox", 0.5, 0, 0, 197, 780, 195)
+for n, z in (("NoteBg", 18), ("NoteBox", 19)):
+    WS.set_property(hud, n, "ZOrder", str(z))
+for n in ("NoteHead", "NoteBody"):
+    WS.set_property(hud, n, "Text", "")
+    WS.set_property(hud, n, "Justification", "Center")
+    WS.set_property(hud, n, "AutoWrapText", "True")
+    WS.set_property(hud, n, "ShadowOffset", "(X=2.0,Y=2.0)")
+WS.set_property(hud, "NoteHead", "Font.Size", "22")
+WS.set_property(hud, "NoteHead", "ColorAndOpacity", YELLOW)
+WS.set_property(hud, "NoteHead", "Slot.Padding", "(Left=0,Top=0,Right=0,Bottom=10)")
+WS.set_property(hud, "NoteBody", "Font.Size", "22")
+WS.set_property(hud, "NoteBg", "BrushColor", "(R=0.02,G=0.03,B=0.08,A=0.85)")
+for n in ("NoteBg", "NoteBox"):
+    WS.set_property(hud, n, "Visibility", "Collapsed")
+if EAL.does_asset_exist("/Game/WindowCleaning/UI/Fonts/F_LilitaOne"):
+    exec(open(WC_ROOT + "/Tools/ui/ui_step2.py", encoding="utf-8").read().split("try:\n    # ----")[0])
+    panel_bg(hud, "NoteBg", "T_Panel_Dark", margin=0.3, tint="(R=1.0,G=1.0,B=1.0,A=0.94)")
+    font(hud, "NoteHead", 24, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
+    font(hud, "NoteBody", 24)
+compile_bp(hud)
+var(hud, "SeenNote", "int", "-1")          # -1 = not synced yet: the first update only remembers the current note
+var(hud, "NoteUntil", "float", "-1.0")
+var(hud, "NoteSeconds", "float", "18.0", editable=True)
+compile_bp(hud)
+
+func(hud, "UpdateNote")
+entry, _ = entry_result(hud, "UpdateNote")
+g = G(hud, "UpdateNote")
+gv = lambda n: R(g.get(n), n)
+now = lambda: R(g.call(KSL, "GetGameTimeInSeconds"))
+vis = lambda w, v: g.call("Widget", "SetVisibility", target=R(g.get(w), w), InVisibility=v)
+gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
+gsr = (gsc, "AsBP Cleaning Game State")
+mg = lambda m: (g.node("member_get", {"member": m, "class": GSC}, {"self": gsr}, "mg"), m)
+first = g.branch(R(g.call(KML, "Less_IntInt", A=gv("SeenNote"), B=0)))
+sync = g.set("SeenNote", mg("NoteSerial"))
+fresh = g.branch(R(g.call(KML, "NotEqual_IntInt", A=mg("NoteSerial"), B=gv("SeenNote"))))
+seen = g.set("SeenNote", mg("NoteSerial"))
+txt = lambda w, m: g.call("TextBlock", "SetText", target=R(g.get(w), w), InText=R(g.call(TL, "Conv_StringToText", InString=mg(m))))
+tH, tB = txt("NoteHead", "NoteTitle"), txt("NoteBody", "NoteText")
+until = g.set("NoteUntil", R(g.call(KML, "Add_DoubleDouble", A=now(), B=gv("NoteSeconds"))))
+showing = g.branch(R(g.call(KML, "Less_DoubleDouble", A=now(), B=gv("NoteUntil"))))
+show = [vis("NoteBg", "HitTestInvisible"), vis("NoteBox", "HitTestInvisible")]
+hide = [vis("NoteBg", "Collapsed"), vis("NoteBox", "Collapsed")]
+g.exec_((entry, "then"), (gsc, "execute"))
+g.exec_((gsc, "then"), (first, "execute"))
+g.exec_((first, "then"), sync, (showing, "execute"))
+g.exec_((first, "else"), (fresh, "execute"))
+g.exec_((fresh, "then"), seen, tH, tB, until, (showing, "execute"))
+g.exec_((fresh, "else"), (showing, "execute"))
+g.exec_((showing, "then"), *show)
+g.exec_((showing, "else"), *hide)
+g.flush()
+compile_bp(hud)
+
 for n in BS.get_nodes_in_graph(hud, eg, 0, "", False):
     t = (n.node_title or "").splitlines()[0] if n.node_title else ""
-    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide"):
+    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note"):
         BS.delete_node(hud, eg, n.node_id)
 g = G(hud, eg)
 con = g.event("Construct")
@@ -183,8 +247,9 @@ ev = g.node("custom_event", {"name": "RefreshGoal"}, {}, "ce")
 g.link((ev, "OutputDelegate"), (tmr, "Delegate"))
 upd0, upd1 = g.key("FUNC WBP_HUD_C::UpdateGoal"), g.key("FUNC WBP_HUD_C::UpdateGoal")
 gd0, gd1 = g.key("FUNC WBP_HUD_C::UpdateGuide"), g.key("FUNC WBP_HUD_C::UpdateGuide")
-g.exec_(con, upd0, gd0, tmr)
-g.exec_(ev, upd1, gd1)
+nt0, nt1 = g.key("FUNC WBP_HUD_C::UpdateNote"), g.key("FUNC WBP_HUD_C::UpdateNote")
+g.exec_(con, upd0, gd0, nt0, tmr)
+g.exec_(ev, upd1, gd1, nt1)
 g.flush()
 
 # same look as the other info lines when the cartoon skin is there (helpers only; ui_step2 itself is not run)

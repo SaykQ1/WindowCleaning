@@ -7,6 +7,19 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — M1: story bible + owner's notes per zone + note card (roadmap 3.1, 3.2) — BUILT + AI-checked in PIE
+- `docs/story.md` (AI, pending review): Victor Lund built the tower, the opening was called off the night before,
+  his daughter June (now the owner) hires the crew; her notes are the chapters; the writing on the glass (3.3) is
+  Victor, who never left; the roof reveal is the opening. Warm, a little funny (he hates fish), not horror.
+- `00_zone_data.py`: 14 notes, written into DT_Zones only while its Note column is empty (numbers kept as they are).
+- `04b_glass.py`: GameState NoteTitle / NoteText / NoteSerial (replicated). Advance sets them from the zone's note
+  (the bonus notice no longer carries the note); CheckOpening sets the finale (`FinaleText`, editable on the manager).
+- `08_goal_hud.py`: note card under the notice line, shown `NoteSeconds` (18) on every HUD when NoteSerial changes;
+  a late joiner does not get an old note (SeenNote syncs on the first update).
+- Checked in PIE (one player): DebugFinishZone -> "A note from the owner - zone 1 clean" + June's first note on the
+  card, bonus line above it, zone 2 / 14. First try overlapped the notice line: card moved down. The player's
+  save was backed up before and restored after. Not checked: a client (same replicated path as the goal line).
+
 ## 2026-12-20 — G2: hoist cable to the roof, clearer gondola hint, VSM banner hidden — BUILT + AI-checked in PIE
 - Developer play-test questions: (1) the gondola does not move sideways: by design (decisions 2026-11-03: vertical lift
   + shop; sideways is the rope's job, A/D slides the hook along the roof rail around the tower). The HUD said

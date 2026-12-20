@@ -66,3 +66,4 @@
 - 2026-12-19: (AI, pending review) Mystery story direction = the proposal in docs/roadmap.md Phase 3 (opening cancelled ten years ago, messages on the inside of the glass, reveal on the roof; warm, not horror). Nothing is built on it yet.
 - 2026-12-19: (AI, pending review) Saving: one save per host PC (slot "Tower"), autosave every 60 s + on zone completion + on leaving; player loadouts saved by player name; `ke * WipeSave` to start over. No save menu / multiple slots yet.
 - 2026-12-19: (AI, pending review) Finale for now: a team notice and a saved flag when the gondola reaches the top with every zone done; free play continues. A roof ceremony scene can come with the mystery reveal (Phase 3).
+- 2026-12-20: (AI, pending review) Story bible in docs/story.md: Victor Lund (builder, never left, writes on the glass), June Lund (his daughter, the owner, writes the zone notes), blue ribbon on the roof; notes shown on a HUD card per finished zone

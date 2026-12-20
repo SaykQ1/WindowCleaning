@@ -38,10 +38,12 @@ for _n, _t, _d in [("GoalZone", "int", "0"),      # zone being worked, 0-based; 
                    ("GoalZones", "int", "0"),     # number of zones (0 = no zone table: nothing is locked)
                    ("GoalDone", "int", "0"), ("GoalNeed", "int", "0"), ("GoalTotal", "int", "0"),   # windows of that zone
                    ("LiftCap", "float", "0.0"),   # highest gondola offset allowed right now, cm (0 = not set)
-                   ("LitZ", "float", "0.0")]:     # world Z below which the tower's floors are lit (top of the finished zones)
+                   ("LitZ", "float", "0.0"),      # world Z below which the tower's floors are lit (top of the finished zones)
+                   ("NoteTitle", "FString", ""), ("NoteText", "FString", ""),   # last story note (owner / finale), HUD card
+                   ("NoteSerial", "int", "0")]:   # bumped per note: HUDs show the card when it changes
     var(gs, _n, _t, _d)
 compile_bp(gs)
-for _n in ("GoalZone", "GoalZones", "GoalDone", "GoalNeed", "GoalTotal", "LiftCap", "LitZ"):
+for _n in ("GoalZone", "GoalZones", "GoalDone", "GoalNeed", "GoalTotal", "LiftCap", "LitZ", "NoteTitle", "NoteText", "NoteSerial"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)
 _ok = compile_bp(gs)
 print("gamestate goal vars", _ok)
@@ -86,6 +88,9 @@ for n, t, d, arr, ed in [
     ("S_First", "int", "0", False, False), ("S_Last", "int", "0", False, False), ("S_Total", "int", "0", False, False),
     ("S_Zone", "int", "0", False, False), ("S_I", "int", "0", False, False), ("S_Changed", "bool", "false", False, False),
     ("NagAt", "float", "-100.0", False, False),    # game time of the last "gondola is locked" notice
+    ("FinaleText", "FString", "On the roof the party is laid out exactly as it was ten years ago. The blue ribbon is "
+     "waiting, and so is Victor Lund. \"Every window shines,\" he says. June cuts the ribbon. Skyline Tower is open.",
+     False, True),                                 # story finale card (docs/story.md, AI pending review)
     # saving
     ("SaveSlot", "FString", "Tower", False, True), ("SaveObj", "BP_TowerSave", "", False, False),
     ("SaveAt", "float", "0.0", False, False),      # game time of the last save (autosave every 60 s)
@@ -407,23 +412,30 @@ done = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "EqualEqual_IntInt",
 gset = lambda m, v: g.node("member_set", {"member": m, "class": GSC}, {"self": gsr, m: v}, "ms")
 pay = gset("Money", R(g.call(KML, "Add_DoubleDouble", A=gsm(g, gsr, "Money"), B=aget(g, "ZoneBonus", i))))
 cat = lambda a_, b_: R(g.call(SL, "Concat_StrStr", A=a_, B=b_))
-text = cat(cat(cat(cat("Zone ", R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Add_IntInt", A=i, B=1))))),
-                       " is clean!  Team bonus +$"),
-               R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Round", A=aget(g, "ZoneBonus", i)))))),
-           cat("   ", aget(g, "ZoneNote", i)))
+zn = R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Add_IntInt", A=i, B=1))))
+text = cat(cat(cat("Zone ", zn), " is clean!  Team bonus +$"),
+           R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Round", A=aget(g, "ZoneBonus", i))))))
 islastz = g.call(KML, "EqualEqual_IntInt", A=i, B=R(g.call(KML, "Subtract_IntInt", A=alen(g, "ZoneLast"), B=1)))
 text = R(g.call(KML, "SelectString", bPickA=R(islastz), B=text,
                 A=cat("The whole tower is clean!  Ride to the roof: the Grand Opening is waiting.  Team bonus +$",
                       R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Round", A=aget(g, "ZoneBonus", i))))))))
 msg = gset("LastNotice", text)
 bump = gset("NoticeSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoticeSerial"), B=1)))
+# the owner's note for this zone goes to a card on every HUD (only when the zone has one)
+hasnote = g.branch(R(g.call(KML, "Greater_IntInt", A=R(g.call(SL, "Len", S=aget(g, "ZoneNote", i))), B=0)))
+nT = gset("NoteTitle", cat(cat("A note from the owner  -  zone ", zn), " clean"))
+nX = gset("NoteText", aget(g, "ZoneNote", i))
+nS = gset("NoteSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoteSerial"), B=1)))
 nxt = g.set("CurZone", R(g.call(KML, "Add_IntInt", A=gv("CurZone"), B=1)))
 savesoon = g.set("SaveAt", -1000.0)     # a finished zone is saved on the next tick
 pub = g.key("FUNC BP_GlassManager_C::Publish")
 g.exec_((entry, "then"), (gsc, "execute"))
 g.exec_((gsc, "then"), (loop, "execute"))
 g.exec_((loop, "LoopBody"), (done, "execute"))
-g.exec_((done, "then"), pay, msg, bump, nxt, savesoon)
+g.exec_((done, "then"), pay, msg, bump, (hasnote, "execute"))
+g.exec_((hasnote, "then"), nT, nX, nS, nxt)
+g.exec_((hasnote, "else"), nxt)
+g.exec_(nxt, savesoon)
 g.exec_((loop, "Completed"), pub)
 g.flush()
 compile_bp(bp)
@@ -515,10 +527,13 @@ gset = lambda m, v: g.node("member_set", {"member": m, "class": GSC}, {"self": g
 msg = gset("LastNotice", text)
 bump = gset("NoticeSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoticeSerial"), B=1)))
 sv = g.set("SaveAt", -1000.0)
+fT = gset("NoteTitle", "THE GRAND OPENING")
+fX = gset("NoteText", gv("FinaleText"))
+fS = gset("NoteSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoteSerial"), B=1)))
 g.exec_((entry, "then"), ens, (okg, "execute"))
 g.exec_((okg, "then"), (gsc, "execute"))
 g.exec_((gsc, "then"), (ready, "execute"))
-g.exec_((ready, "then"), sO, msg, bump, sv)
+g.exec_((ready, "then"), sO, msg, bump, fT, fX, fS, sv)
 g.flush()
 compile_bp(bp)
 
