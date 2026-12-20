@@ -387,7 +387,8 @@ if HAS_AUDIO:
     compile_bp(hud)
 
 # ================================================================== rope creak + purchase ding (09_audio), local only:
-# S_RopeCreak when this player's rope lands on the glass or swings fast (cool-down 1.2-2.5 s, pitch varied);
+# S_RopeCreak (a light zip + clink) when this player's feet land on the glass from a swing, at most every 2.5-4 s and
+# quiet. It used to fire on fast swings too, i.e. all the way down a rappel, and sounded like a growl (developer);
 # S_Buy when the local player's tool / upgrade levels or the team's lift level go up (a purchase went through).
 HAS_FEEL = HAS_AUDIO and EAL.does_asset_exist(f"{AUD}/S_RopeCreak") and EAL.does_asset_exist(f"{AUD}/S_Buy")
 if HAS_FEEL:
@@ -408,12 +409,10 @@ if HAS_FEEL:
     onrope = AND(AND(NOT(cm("bOnGondola")), NOT(cm("bOnFoot"))), NOT(cm("bFallen")))
     now = R(g.call("GameplayStatics", "GetTimeSeconds"))
     land = AND(cm("bOnWall"), NOT(gv("PrevOnWall")))
-    swing = AND(NOT(cm("bOnWall")), R(g.call(KML, "Greater_DoubleDouble", A=R(g.call(KML, "VSize", A=cm("S_Vel"))), B=gv("CreakSpeed"))))
-    creak = g.branch(AND(AND(onrope, R(g.call(KML, "BooleanOR", A=land, B=swing))),
-                         R(g.call(KML, "Greater_DoubleDouble", A=now, B=gv("CreakNext")))))
-    cplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_RopeCreak.S_RopeCreak", VolumeMultiplier=0.55,
-                   PitchMultiplier=R(g.call(KML, "RandomFloatInRange", Min=0.85, Max=1.15)))
-    cnext = g.set("CreakNext", R(g.call(KML, "Add_DoubleDouble", A=now, B=R(g.call(KML, "RandomFloatInRange", Min=1.2, Max=2.5)))))
+    creak = g.branch(AND(AND(onrope, land), R(g.call(KML, "Greater_DoubleDouble", A=now, B=gv("CreakNext")))))
+    cplay = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_RopeCreak.S_RopeCreak", VolumeMultiplier=0.35,
+                   PitchMultiplier=R(g.call(KML, "RandomFloatInRange", Min=0.95, Max=1.08)))
+    cnext = g.set("CreakNext", R(g.call(KML, "Add_DoubleDouble", A=now, B=R(g.call(KML, "RandomFloatInRange", Min=2.5, Max=4.0)))))
     pwall = g.set("PrevOnWall", cm("bOnWall"))
     # purchases: sum of the local player's levels + the team lift level
     psc = g.node("cast", {"target_class": "BP_CleanerPlayerState"},

@@ -10,7 +10,8 @@ S_Note          one-shot    paper flick + soft two-note chime (the owner's note 
 S_Find          one-shot    magic sparkle glissando (a mystery window is found)
 S_WindGust      3.0 s       whoosh that swells and fades (wind gust starts)
 S_Locked        one-shot    low double boop (the gondola is locked above this zone)
-S_RopeCreak     one-shot    stick-slip creak of a loaded rope (rope swings, lands on the glass, rappels hard)
+S_RopeCreak     one-shot    light rope zip through the descender + small carabiner clink (your feet land on the glass);
+                            was a low stick-slip creak, which sounded like a growl (developer, 2026-12-20)
 S_UIClick       one-shot    short soft wooden tick (menu / shop / HUD buttons)
 S_Buy           one-shot    two coins + a bright ding (a tool or upgrade was bought)
 """
@@ -177,17 +178,17 @@ def resonator(x, f, q):
 
 
 def creak():
-    dur = 0.75
+    """soft and high, never a growl: a short airy 'zip' (band-passed noise, 1.2 -> 6 kHz) and a quiet
+    two-tone metal clink, both gone within 0.35 s."""
+    dur = 0.45
     t = t_(dur)
-    rate = 38 + 30 * np.sin(np.pi * t / dur) + 6 * np.sin(2 * np.pi * 5 * t)     # stick-slip rate, rises and falls
-    phase = np.cumsum(rate) / SR
-    imp = np.zeros(len(t))
-    idx = np.nonzero(np.diff(np.floor(phase)) > 0)[0]
-    imp[idx] = 1.0 + 0.4 * rng.standard_normal(len(idx))
-    y = resonator(imp, 480, 9) + 0.6 * resonator(imp, 1130, 11) + 0.3 * resonator(imp, 2210, 14)
-    y = y / (np.max(np.abs(y)) + 1e-9)
-    y += bandpass(rng.standard_normal(len(t)), 400, 2000) * 0.05             # fibre rustle
-    return norm(np.tanh(2.5 * y * np.sin(np.pi * t / dur) ** 0.7), -7)
+    noise = rng.standard_normal(len(t))
+    zip_ = bandpass(noise, 1200, 4000) * np.exp(-((t - 0.06) / 0.05) ** 2) * 0.6     # 60 ms soft whoosh
+    zip_ += bandpass(noise, 2500, 6000) * np.exp(-((t - 0.10) / 0.04) ** 2) * 0.25
+    clink = np.zeros(len(t))
+    place(clink, bell(2350.0, 0.3, decay=16, partials=((1, 1), (2.7, 0.3))) * 0.5, 0.11)
+    place(clink, bell(3140.0, 0.25, decay=18, partials=((1, 1), (2.4, 0.25))) * 0.3, 0.13)
+    return norm((zip_ + clink) * np.minimum(1, t * 300), -9)
 
 
 def click():
