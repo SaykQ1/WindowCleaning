@@ -7,6 +7,16 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — M3: finds log, "Mysteries found: N / 7" (roadmap 3.4) — BUILT + AI-tested in 2-player PIE
+- `04b_glass.py`: LoadMystery (DT_Mystery -> MysPanel / MysTitle, GameState.FoundTotal); CheckFind runs from CountDone
+  for every newly finished pane: a mystery pane not found yet joins GameState.FoundList (replicated, and saved: it is
+  in GS_SAVE) and puts "Found on the inside of the glass - N / 7" + its title on every HUD's note card.
+- `08_goal_hud.py`: FindsText, a fifth info line "Mysteries found: N / 7" (hidden when DT_Mystery is empty); the info
+  box grew to 236 px (`ui_step2.py` knows the new line too).
+- Checked (ListenServer, 2 players): pane 4 cleaned on the host -> FoundList [0] on host and client, card + "1 / 7" on
+  both HUDs; stopped and restarted: [0] restored on both, no old card replayed. The player's save was backed up and
+  restored. The finds list is the count + the card; a browsable list of titles is left for the pause menu.
+
 ## 2026-12-20 — M2: mystery windows, Victor's dust drawings behind the dirt (roadmap 3.3) — BUILT + AI-checked in PIE
 - `Tools/textures/make_mystery.py` -> `T_MysteryAtlas.png` (2048 x 1024, 4 x 2 cells, sRGB + alpha): a child's tower
   drawing "OPENING SOON!", a crossed-out fish "NO FISH", tally marks, a hand print, a girl with a blue ribbon,

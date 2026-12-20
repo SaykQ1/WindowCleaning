@@ -40,10 +40,15 @@ for _n, _t, _d in [("GoalZone", "int", "0"),      # zone being worked, 0-based; 
                    ("LiftCap", "float", "0.0"),   # highest gondola offset allowed right now, cm (0 = not set)
                    ("LitZ", "float", "0.0"),      # world Z below which the tower's floors are lit (top of the finished zones)
                    ("NoteTitle", "FString", ""), ("NoteText", "FString", ""),   # last story note (owner / finale), HUD card
-                   ("NoteSerial", "int", "0")]:   # bumped per note: HUDs show the card when it changes
+                   ("NoteSerial", "int", "0"),    # bumped per note: HUDs show the card when it changes
+                   ("FoundTotal", "int", "0")]:   # mystery windows in DT_Mystery (finds log, roadmap 3.4)
+    var(gs, _n, _t, _d)
+var(gs, "FoundList", "int", "", array=True)        # found mystery rows (DT_Mystery order), saved + replicated
+for _n, _t, _d in []:
     var(gs, _n, _t, _d)
 compile_bp(gs)
-for _n in ("GoalZone", "GoalZones", "GoalDone", "GoalNeed", "GoalTotal", "LiftCap", "LitZ", "NoteTitle", "NoteText", "NoteSerial"):
+for _n in ("GoalZone", "GoalZones", "GoalDone", "GoalNeed", "GoalTotal", "LiftCap", "LitZ", "NoteTitle", "NoteText", "NoteSerial",
+           "FoundTotal", "FoundList"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)
 _ok = compile_bp(gs)
 print("gamestate goal vars", _ok)
@@ -52,7 +57,7 @@ if _ok[0]:
 # save file layout: team state on the GameState (GS_SAVE) and on the manager (MG_SAVE), same names in BP_TowerSave
 SAVE, SVC, PSC = f"{BPD}/BP_TowerSave", "BP_TowerSave_C", "BP_CleanerPlayerState_C"
 GS_SAVE = [("Money", "float", False), ("TotalCleanedM2", "float", False), ("LiftLvl", "int", False),
-           ("PaidSections", "int", True), ("SectionDone", "int", True)]
+           ("PaidSections", "int", True), ("SectionDone", "int", True), ("FoundList", "int", True)]
 MG_SAVE = [("CurZone", "int", False), ("bOpened", "bool", False), ("PaneDone", "bool", True), ("SaveIndex", "int", True), ("SaveDone", "bool", True),
            ("SavePool", "byte", True),
            # per player, by name: tool + Trolley / Winch / Push levels (BP_CleanerPlayerState)
@@ -88,6 +93,7 @@ for n, t, d, arr, ed in [
     ("S_First", "int", "0", False, False), ("S_Last", "int", "0", False, False), ("S_Total", "int", "0", False, False),
     ("S_Zone", "int", "0", False, False), ("S_I", "int", "0", False, False), ("S_Changed", "bool", "false", False, False),
     ("NagAt", "float", "-100.0", False, False),    # game time of the last "gondola is locked" notice
+    ("MysPanel", "int", "", True, False), ("MysTitle", "FString", "", True, False),   # DT_Mystery rows (finds log)
     ("FinaleText", "FString", "On the roof the party is laid out exactly as it was ten years ago. The blue ribbon is "
      "waiting, and so is Victor Lund. \"Every window shines,\" he says. June cuts the ribbon. Skyline Tower is open.",
      False, True),                                 # story finale card (docs/story.md, AI pending review)
@@ -441,6 +447,56 @@ g.exec_((loop, "Completed"), pub)
 g.flush()
 compile_bp(bp)
 
+# ------------------------------------------------------------------ finds log (roadmap 3.4, server)
+# LoadMystery: DT_Mystery -> MysPanel / MysTitle, GameState.FoundTotal. CheckFind(Pane): a finished pane that is a
+# mystery window and not found yet joins GameState.FoundList (replicated, saved) and shows on every HUD's note card.
+DT_MYSTERY = "/Game/WindowCleaning/Data/DT_Mystery.DT_Mystery"
+func(bp, "LoadMystery")
+entry, _ = entry_result(bp, "LoadMystery")
+g = G(bp, "LoadMystery")
+gsc, gsr = gs_cast(g)
+clears = [g.call(KAL, "Array_Clear", TargetArray=R(g.get(a_), a_)) for a_ in ("MysPanel", "MysTitle")]
+names = g.call("DataTableFunctionLibrary", "GetDataTableRowNames", Table=DT_MYSTERY)
+loop = g.macro("ForEachLoop")
+g.link((names, "OutRowNames"), (loop, "Array"))
+row, f = dt_row(g, DT_MYSTERY, (loop, "Array Element"))
+adds = [g.call(KAL, "Array_Add", TargetArray=R(g.get("MysPanel"), "MysPanel"), NewItem=(row, f["PanelIndex"])),
+        g.call(KAL, "Array_Add", TargetArray=R(g.get("MysTitle"), "MysTitle"), NewItem=(row, f["Title"]))]
+stot = g.node("member_set", {"member": "FoundTotal", "class": GSC}, {"self": gsr, "FoundTotal": alen(g, "MysPanel")}, "ms")
+g.exec_((entry, "then"), *clears, names, (loop, "execute"))
+g.exec_((loop, "LoopBody"), (row, "execute"))
+g.exec_((row, "then"), *adds)
+g.exec_((loop, "Completed"), (gsc, "execute"))
+g.exec_((gsc, "then"), stot)
+g.flush()
+compile_bp(bp)
+
+func(bp, "CheckFind", inputs=[("Pane", "int")])
+entry, _ = entry_result(bp, "CheckFind")
+g = G(bp, "CheckFind")
+gsc, gsr = gs_cast(g)
+SL = "KismetStringLibrary"
+idx = g.call(KAL, "Array_Find", TargetArray=R(g.get("MysPanel"), "MysPanel"), ItemToFind=(entry, "Pane"))
+flist = lambda: (g.node("member_get", {"member": "FoundList", "class": GSC}, {"self": gsr}, "mg"), "FoundList")
+isnew = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "GreaterEqual_IntInt", A=(idx, "ReturnValue"), B=0)),
+                          B=R(g.call(KML, "Not_PreBool", A=R(g.call(KAL, "Array_Contains", TargetArray=flist(), ItemToFind=(idx, "ReturnValue"))))))))
+addf = g.call(KAL, "Array_Add", TargetArray=flist(), NewItem=(idx, "ReturnValue"))
+# re-set the array on the GameState so it replicates even if the in-place add is not seen as a change
+resend = g.node("member_set", {"member": "FoundList", "class": GSC}, {"self": gsr, "FoundList": flist()}, "ms")
+cnt = R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KAL, "Array_Length", TargetArray=flist()))))
+tot = R(g.call(SL, "Conv_IntToString", InInt=alen(g, "MysPanel")))
+cat = lambda a_, b_: R(g.call(SL, "Concat_StrStr", A=a_, B=b_))
+gset = lambda m, v: g.node("member_set", {"member": m, "class": GSC}, {"self": gsr, m: v}, "ms")
+nT = gset("NoteTitle", cat(cat(cat("Found on the inside of the glass  -  ", cnt), " / "), tot))
+nX = gset("NoteText", cat(aget(g, "MysTitle", (idx, "ReturnValue")), "  (someone wrote this from inside the sealed tower)"))
+nS = gset("NoteSerial", R(g.call(KML, "Add_IntInt", A=gsm(g, gsr, "NoteSerial"), B=1)))
+soon = g.set("SaveAt", -1000.0)
+g.exec_((entry, "then"), (gsc, "execute"))
+g.exec_((gsc, "then"), (isnew, "execute"))
+g.exec_((isnew, "then"), addf, resend, nT, nX, nS, soon)
+g.flush()
+compile_bp(bp)
+
 # ------------------------------------------------------------------ CountDone (server, 2 Hz): newly finished panes
 func(bp, "CountDone")
 entry, _ = entry_result(bp, "CountDone")
@@ -466,7 +522,8 @@ g.exec_((entry, "then"), (any_, "execute"))
 g.exec_((any_, "then"), sC, (loop, "execute"))
 g.exec_((loop, "LoopBody"), (valid, "execute"))
 g.exec_((valid, "then"), (fresh, "execute"))
-g.exec_((fresh, "then"), mark, zr, sI, inc, ch)
+find = g.key("FUNC BP_GlassManager_C::CheckFind", Pane=pm(g, "PanelIndex", el))
+g.exec_((fresh, "then"), mark, find, zr, sI, inc, ch)
 g.exec_((loop, "Completed"), (after, "execute"))
 g.exec_((after, "then"), adv)
 g.flush()
@@ -742,7 +799,8 @@ g.exec_(ensg, (okg, "execute"))
 g.exec_((okg, "then"), sMax, size)
 g.exec_((okg, "else"), size)
 now = lambda: R(g.call(KSL, "GetGameTimeInSeconds"))
-g.exec_(size, loadz, g.key("FUNC BP_GlassManager_C::LoadGame"), g.set("SaveAt", now()), pub, upd, tmr)
+g.exec_(size, loadz, g.key("FUNC BP_GlassManager_C::LoadMystery"), g.key("FUNC BP_GlassManager_C::LoadGame"),
+        g.set("SaveAt", now()), pub, upd, tmr)
 g.exec_((auth, "else"), tmr)            # clients: only the gondola cap
 tauth = g.branch(R(g.call("Actor", "HasAuthority")))
 capS, capC = g.key("FUNC BP_GlassManager_C::ApplyCap"), g.key("FUNC BP_GlassManager_C::ApplyCap")

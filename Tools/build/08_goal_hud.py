@@ -16,7 +16,7 @@ WS = unreal.WidgetService
 GSC = "BP_CleaningGameState_C"
 hud = "/Game/WindowCleaning/UI/WBP_HUD"
 eg = "EventGraph"
-assert BS.variable_exists("/Game/WindowCleaning/Blueprints/BP_CleaningGameState", "GoalZones"), "goal variables missing (run 04b_glass first)"
+assert BS.variable_exists("/Game/WindowCleaning/Blueprints/BP_CleaningGameState", "FoundTotal"), "goal / finds variables missing (run 04b_glass first)"
 
 # ------------------------------------------------------------------ widget
 if not WS.widget_exists(hud, "GoalText"):
@@ -26,7 +26,14 @@ WS.set_property(hud, "GoalText", "Font.Size", "26")
 WS.set_property(hud, "GoalText", "ShadowOffset", "(X=2.0,Y=2.0)")
 WS.set_property(hud, "GoalText", "ShadowColorAndOpacity", "(R=0.0,G=0.0,B=0.0,A=0.8)")
 WS.set_property(hud, "GoalText", "ColorAndOpacity", "(SpecifiedColor=(R=1.0,G=0.85,B=0.2,A=1.0),ColorUseRule=UseColor_Specified)")
-WS.set_property(hud, "InfoBox", "Size Y", "205")      # four lines now (04_state_hud sets 160 for three)
+WS.set_property(hud, "InfoBox", "Size Y", "240")      # five lines now (04_state_hud sets 160 for three)
+# finds log (roadmap 3.4): "Mysteries found: 2 / 7" from GameState.FoundList / FoundTotal
+if not WS.widget_exists(hud, "FindsText"):
+    assert WS.add_component(hud, "TextBlock", "FindsText", "InfoBox", True), "FindsText"
+WS.set_property(hud, "FindsText", "Text", "")
+WS.set_property(hud, "FindsText", "Font.Size", "20")
+WS.set_property(hud, "FindsText", "ShadowOffset", "(X=2.0,Y=2.0)")
+WS.set_property(hud, "FindsText", "ColorAndOpacity", "(SpecifiedColor=(R=0.75,G=0.9,B=1.0,A=1.0),ColorUseRule=UseColor_Specified)")
 compile_bp(hud)
 
 # ------------------------------------------------------------------ UpdateGoal: GameState goal -> GoalText
@@ -44,8 +51,12 @@ line = g.call(KML, "SelectString", A="", bPickA=R(g.call(KML, "LessEqual_IntInt"
               B=R(g.call(KML, "SelectString", A="Tower clean - ride to the roof!", B=work,
                          bPickA=R(g.call(KML, "GreaterEqual_IntInt", A=mg("GoalZone"), B=mg("GoalZones"))))))
 st = g.call("TextBlock", "SetText", target=R(g.get("GoalText"), "GoalText"), InText=R(g.call(TL, "Conv_StringToText", InString=R(line))))
+nf = R(g.call("KismetArrayLibrary", "Array_Length", TargetArray=mg("FoundList")))
+finds = g.call(KML, "SelectString", A="", bPickA=R(g.call(KML, "LessEqual_IntInt", A=mg("FoundTotal"), B=0)),
+               B=cat(cat(cat("Mysteries found: ", istr(nf)), " / "), istr(mg("FoundTotal"))))
+sf = g.call("TextBlock", "SetText", target=R(g.get("FindsText"), "FindsText"), InText=R(g.call(TL, "Conv_StringToText", InString=R(finds))))
 g.exec_((entry, "then"), (gsc, "execute"))
-g.exec_((gsc, "then"), st)
+g.exec_((gsc, "then"), st, sf)
 g.flush()
 compile_bp(hud)
 
@@ -255,9 +266,10 @@ g.flush()
 # same look as the other info lines when the cartoon skin is there (helpers only; ui_step2 itself is not run)
 if EAL.does_asset_exist("/Game/WindowCleaning/UI/Fonts/F_LilitaOne") and WS.widget_exists(hud, "InfoBg"):
     exec(open(WC_ROOT + "/Tools/ui/ui_step2.py", encoding="utf-8").read().split("try:\n    # ----")[0])
-    place(hud, "InfoBg", 0, 0, 22, 18, 540, 200)
-    place(hud, "InfoBox", 0, 0, 52, 30, 500, 182)
+    place(hud, "InfoBg", 0, 0, 22, 18, 540, 236)
+    place(hud, "InfoBox", 0, 0, 52, 30, 500, 218)
     font(hud, "GoalText", 28, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
+    font(hud, "FindsText", 22, color="(R=0.75,G=0.9,B=1.0,A=1.0)")
     print("skin", out)
 ok = compile_bp(hud)
 print("goal hud", ok, [(n.node_type, (n.node_title or "").splitlines()[0]) for n in BS.get_nodes_in_graph(hud, eg, 0, "", False)

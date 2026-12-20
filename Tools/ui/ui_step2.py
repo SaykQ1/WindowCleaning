@@ -173,15 +173,18 @@ try:
     if not WS.widget_exists(hud, "InfoBg"):
         log("add InfoBg", WS.add_component(hud, "Border", "InfoBg", "Root", False))
     goal = WS.widget_exists(hud, "GoalText")     # fourth info line (Tools/build/08_goal_hud.py)
-    place(hud, "InfoBg", 0, 0, 22, 18, 540, 200 if goal else 158)
+    finds = WS.widget_exists(hud, "FindsText")   # fifth: mysteries found (08_goal_hud.py)
+    place(hud, "InfoBg", 0, 0, 22, 18, 540, 236 if finds else 200 if goal else 158)
     panel_bg(hud, "InfoBg", "T_Panel_Dark", margin=0.3, tint="(R=1.0,G=1.0,B=1.0,A=0.88)")
     sp(hud, "InfoBg", "ZOrder", "0")
     sp(hud, "InfoBox", "ZOrder", "5")
-    place(hud, "InfoBox", 0, 0, 52, 30, 500, 182 if goal else 140)
+    place(hud, "InfoBox", 0, 0, 52, 30, 500, 218 if finds else 182 if goal else 140)
     for n in ("MoneyText", "CleanText", "RopeText"):
         font(hud, n, 28)
     if goal:
         font(hud, "GoalText", 28, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
+    if finds:
+        font(hud, "FindsText", 22, color="(R=0.75,G=0.9,B=1.0,A=1.0)")
     font(hud, "NoticeText", 36, color="(R=1.0,G=0.78,B=0.1,A=1.0)", outline=3)
     font(hud, "HelpText", 18, outline=2)
     font(hud, "CodeText", 26, outline=2)
