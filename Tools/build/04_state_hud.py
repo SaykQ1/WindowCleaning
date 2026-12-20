@@ -1,4 +1,5 @@
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 KML = "KismetMathLibrary"
 PANEL = "BP_GlassPanel_C"
 BPD = "/Game/WindowCleaning/Blueprints"
@@ -146,7 +147,7 @@ for n, t, d, e in [("LiftZ", "float", "0.0", False),        # height above Start
 compile_bp(gd)
 for _n in ("LiftZ", "LiftVel", "LiftStamp"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gd), _n, unreal.BlueprintVariableReplication.REPLICATED)
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/tuning.py", encoding="utf-8").read())
+exec(open(WC_ROOT + "/Tools/build/tuning.py", encoding="utf-8").read())
 build_load_tuning(gd, "gondola")
 
 # ChangeHold(Old, New): a player's panel press changed from Old to New (-1 down, 0 none, 1 up); server only
@@ -221,8 +222,8 @@ gs = f"{BPD}/BP_CleaningGameState"
 ensure_bp(gs, unreal.GameStateBase)
 var(gs, "Money", "float", "0.0")
 unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), "Money", unreal.BlueprintVariableReplication.REPLICATED)  # server-owned, HUD reads it on clients
-var(gs, "PricePerM2", "float", "25.0", editable=True)      # $ per m2 of glass cleaned
-var(gs, "SectionBonus", "float", "500.0", editable=True)   # one-time bonus per finished section
+var(gs, "PricePerM2", "float", "4.0", editable=True)       # $ per m2 of glass cleaned
+var(gs, "SectionBonus", "float", "120.0", editable=True)   # one-time bonus per finished section
 var(gs, "PaidSections", "int", "", array=True)
 var(gs, "S_AllDone", "bool", "true")
 var(gs, "S_Sum", "float", "0.0")
@@ -249,7 +250,7 @@ compile_bp(gs)
 for _n in ("LastNotice", "NoticeSerial"):
     unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(gs), _n, unreal.BlueprintVariableReplication.REPLICATED)
 compile_bp(gs)
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/tuning.py", encoding="utf-8").read())
+exec(open(WC_ROOT + "/Tools/build/tuning.py", encoding="utf-8").read())
 build_load_tuning(gs, "gamestate")
 clear_graph(gs, "EventGraph")
 g = G(gs, "EventGraph")

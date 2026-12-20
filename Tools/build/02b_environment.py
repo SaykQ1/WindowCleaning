@@ -3,12 +3,13 @@ and build the city / tower / ground materials. Re-runnable: meshes are re-import
 import os
 import unreal
 MEL = unreal.MaterialEditingLibrary
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/interior.py", encoding="utf-8").read())
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/stylize.py", encoding="utf-8").read())   # shared stylized look
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/interior.py", encoding="utf-8").read())
+exec(open(WC_ROOT + "/Tools/build/stylize.py", encoding="utf-8").read())   # shared stylized look
 EAL = unreal.EditorAssetLibrary
 if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
-OUT = r"C:/Dev/Unreal/WindowCleaning/Tools/scad/out"
+OUT = WC_ROOT + "/Tools/scad/out"
 MD, MATD = "/Game/WindowCleaning/Environment/Meshes", "/Game/WindowCleaning/Environment/Materials"
 
 # ---------------------------------------------------------------- meshes
@@ -154,6 +155,17 @@ def building_material():
     winc = E(unreal.MaterialExpressionLinearInterpolate, -250, 900)
     MEL.connect_material_expressions(glass, "", winc, "A"); MEL.connect_material_expressions(rtint, "", winc, "B")
     MEL.connect_material_expressions(iamt, "", winc, "Alpha")
+    # zone lights (interior.py zone_light): dark windows above the finished zones, lit + warm glow below. Applied
+    # after the distance fade, so far floors glow with the flat window colour (no shimmer).
+    winc, win_glow = zone_light(mat, winc, wp, -250, 1300)
+    glow_w = E(unreal.MaterialExpressionMultiply, 0, 1350)
+    MEL.connect_material_expressions(win_glow, "", glow_w, "A"); MEL.connect_material_expressions(win, "", glow_w, "B")
+    no_glow = E(unreal.MaterialExpressionConstant3Vector, 0, 1500)
+    glow_sw = E(unreal.MaterialExpressionStaticSwitchParameter, 150, 1400)
+    glow_sw.set_editor_property("parameter_name", "UseInterior")
+    glow_sw.set_editor_property("default_value", False)
+    MEL.connect_material_expressions(glow_w, "", glow_sw, "True")
+    MEL.connect_material_expressions(no_glow, "", glow_sw, "False")
     # only OUR tower shows rooms (MI_TowerShaft turns UseInterior on); city windows compile without the interior code
     sw = E(unreal.MaterialExpressionStaticSwitchParameter, -150, 900)
     sw.set_editor_property("parameter_name", "UseInterior")
@@ -169,7 +181,7 @@ def building_material():
         MEL.connect_material_expressions(win, "", e, "Alpha")
         return e
 
-    stylize(mat, base)
+    stylize(mat, base, extra_emissive=glow_sw)
     MEL.connect_material_property(lerp_const(0.0, 0.0, 100), "", unreal.MaterialProperty.MP_METALLIC)
     MEL.connect_material_property(lerp_const(0.9, 0.65, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)
@@ -406,7 +418,7 @@ NYC["Land"] = distant_city()
 
 # extra flat materials declared by the city generators: Tools/city/palette_*.json {"Slot": [r, g, b, roughness]}
 import glob as _glob, json as _json
-for _pf in sorted(_glob.glob(r"C:/Dev/Unreal/WindowCleaning/Tools/city/palette_*.json")):
+for _pf in sorted(_glob.glob(WC_ROOT + "/Tools/city/palette_*.json")):
     for _n, _v in _json.load(open(_pf)).items():
         if isinstance(_v, dict):   # facade with windows: {"wall": [r,g,b], "window": [r,g,b], "floor": cm, "bay": cm, "spandrel": 0-1, "mullion": 0-1}
             NYC[_n] = instance("MI_" + _n, m_bld, {"WallColor": tuple(_v["wall"]), "WindowColor": tuple(_v["window"])},

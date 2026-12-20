@@ -69,3 +69,62 @@ def interior_node(mat, wp, cp, cell, off, x=-800, y=900, fallback=None):
     to.set_editor_property("texture", unreal.load_asset("/Game/WindowCleaning/Interiors/TCA_Rooms"))
     MEL.connect_material_expressions(to, "", n, "TA")
     return n
+
+
+# ---------------------------------------------------------------- zone lights (the Grand Opening, roadmap Phase 1.4)
+# The tower has been closed for years: behind the glass everything is dark. When a zone is finished its floors light
+# up. Everything below MPC_Stylize.LitZ (world Z, cm; set at runtime by BP_GlassManager.ApplyCap from the replicated
+# GameState.LitZ) is shown at full brightness plus a warm glow in emissive; everything above is dimmed to LitDark.
+LIT_MPC = "/Game/WindowCleaning/Environment/Materials/MPC_Stylize"
+LIT_SCALARS = [("LitZ", 0.0), ("LitDark", 0.32), ("LitGlow", 0.9)]
+
+
+def zone_light(mat, inner, wp, x=-500, y=-1100):
+    """inner = float3 colour seen through the window (room or lobby glazing). Returns (shown, glow) expressions:
+    shown replaces `inner` in the base colour, glow goes to emissive (multiply it by the window / clean mask)."""
+    import unreal
+    MEL, EAL_ = unreal.MaterialEditingLibrary, unreal.EditorAssetLibrary
+    if not EAL_.does_asset_exist(LIT_MPC):
+        d, n = LIT_MPC.rsplit("/", 1)
+        unreal.AssetToolsHelpers.get_asset_tools().create_asset(n, d, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    mpc = unreal.load_asset(LIT_MPC)
+    sc = list(mpc.get_editor_property("scalar_parameters"))
+    have = {str(q.get_editor_property("parameter_name")) for q in sc}
+    for k, v in LIT_SCALARS:
+        if k not in have:
+            q = unreal.CollectionScalarParameter()
+            q.set_editor_property("parameter_name", k)
+            q.set_editor_property("default_value", v)
+            sc.append(q)
+    if len(sc) != len(have):
+        mpc.set_editor_property("scalar_parameters", sc)
+        EAL_.save_asset(LIT_MPC)
+
+    def cp(name, dy):
+        e = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, x - 300, y + dy)
+        e.set_editor_property("collection", mpc)
+        e.set_editor_property("parameter_name", name)
+        return e
+
+    def custom(code, names, dy, desc):
+        n = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, x, y + dy)
+        n.set_editor_property("code", code)
+        n.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        n.set_editor_property("description", desc)
+        ins = []
+        for nm in names:
+            ci = unreal.CustomInput()
+            ci.set_editor_property("input_name", nm)
+            ins.append(ci)
+        n.set_editor_property("inputs", ins)
+        return n
+
+    litz = cp("LitZ", 0)
+    shown = custom("return C * (WP.z < LitZ ? 1.0 : Dark);", ["C", "WP", "LitZ", "Dark"], 0, "ZoneLightShown")
+    glow = custom("return C * float3(1.0, 0.86, 0.62) * (WP.z < LitZ ? Glow : 0.0);", ["C", "WP", "LitZ", "Glow"], 160, "ZoneLightGlow")
+    for n, extra in ((shown, ("Dark", "LitDark")), (glow, ("Glow", "LitGlow"))):
+        MEL.connect_material_expressions(inner, "", n, "C")
+        MEL.connect_material_expressions(wp, "", n, "WP")
+        MEL.connect_material_expressions(litz, "", n, "LitZ")
+        MEL.connect_material_expressions(cp(extra[1], 60 if n is shown else 220), "", n, extra[0])
+    return shown, glow

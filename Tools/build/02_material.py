@@ -7,13 +7,14 @@ and half-cleaned areas show wipe smears instead of an even fade. Rebuilt in plac
 import os
 import unreal
 MEL = unreal.MaterialEditingLibrary
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/interior.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/interior.py", encoding="utf-8").read())
 EAL = unreal.EditorAssetLibrary
 if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
 D = "/Game/WindowCleaning/Materials"
 TD = "/Game/WindowCleaning/Textures"
-TEX_SRC = r"C:/Dev/Unreal/WindowCleaning/Tools/textures/out"
+TEX_SRC = WC_ROOT + "/Tools/textures/out"
 
 # ---------------------------------------------------------------- textures
 tasks = []
@@ -174,9 +175,12 @@ icell = E(unreal.MaterialExpressionConstant3Vector, -1100, -700)
 icell.set_editor_property("constant", unreal.LinearColor(320.0, 320.0, 270.0, 0))
 ioff = vparam("InteriorOffset", (-200.0, 0.0, 0.0), -1100, -600)   # side-face pane joints at x = 200 + 320k
 room = interior_node(mat, iwp, icp, icell, ioff, -800, -850, fallback=glass)
+room, room_glow = zone_light(mat, room, iwp, -650, -1250)   # dark behind the glass until the zone is finished
 behind = lerp(room, glass, sparam("GlassTint", 0.3, -650, -950), -500, -850)
 base = lerp(behind, dcol, cover, 450, -400)
 MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+# lit floors glow through the clean part of the pane (dirt hides the light)
+MEL.connect_material_property(op(MUL, room_glow, op(SUB, 1.0, cover, 250, -1150), 450, -1200), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 MEL.connect_material_property(lerp(sparam("GlassMetallic", 0.3, 250, 100), 0.0, cover, 450, 100), "", unreal.MaterialProperty.MP_METALLIC)
 MEL.connect_material_property(lerp(sparam("GlassRoughness", 0.12, 250, 250), 0.78, cover, 450, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
 MEL.connect_material_property(lerp(0.5, 0.25, cover, 450, 400), "", unreal.MaterialProperty.MP_SPECULAR)

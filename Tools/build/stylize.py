@@ -77,8 +77,9 @@ def _custom(mat, code, names, x, y, desc):
     return n
 
 
-def stylize(mat, src, x=200, y=-400):
-    """Connects stylized base colour + rim emissive for the float3 expression `src`. Returns the base colour node."""
+def stylize(mat, src, x=200, y=-400, extra_emissive=None):
+    """Connects stylized base colour + rim emissive for the float3 expression `src`. Returns the base colour node.
+    extra_emissive: a float3 expression added to the rim (the tower's lit zones)."""
     mpc = ensure_mpc()
 
     def cp(name, dy):
@@ -105,6 +106,11 @@ def stylize(mat, src, x=200, y=-400):
     for i, (pin, par) in enumerate((("Pw", "RimPower"), ("Fade", "RimFade"), ("S", "RimStrength"), ("RimC", "RimColor"))):
         _MEL.connect_material_expressions(cp(par, 300 + i * 50), "", rim, pin)
     _MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    if extra_emissive is not None:
+        add = _MEL.create_material_expression(mat, unreal.MaterialExpressionAdd, x + 450, y + 250)
+        _MEL.connect_material_expressions(rim, "", add, "A")
+        _MEL.connect_material_expressions(extra_emissive, "", add, "B")
+        rim = add
     _MEL.connect_material_property(rim, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     return base
 
