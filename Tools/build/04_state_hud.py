@@ -440,7 +440,7 @@ ensure_bp(lib, unreal.BlueprintFunctionLibrary)
 # ToolInfo(Index) -> row of DT_Tools by order (index clamped), plus the tool count
 func(lib, "ToolInfo", inputs=[("Index", "int")],
      outputs=[("DisplayName", "FString"), ("Price", "float"), ("Radius", "float"), ("Power", "float"), ("Thickness", "float"),
-              ("Grip", "FVector"), ("GripRot", "FRotator"), ("HandOpen", "float"), ("Count", "int")])
+              ("Grip", "FVector"), ("GripRot", "FRotator"), ("HandOpen", "float"), ("Count", "int"), ("UnlockZone", "int")])
 entry, result = entry_result(lib, "ToolInfo")
 g = G(lib, "ToolInfo")
 names = g.call("DataTableFunctionLibrary", "GetDataTableRowNames", Table=DT_TOOLS)
@@ -453,7 +453,7 @@ g.exec_((entry, "then"), names, (row, "execute"))
 g.exec_((row, "then"), (result, "execute"))
 g.exec_((row, "RowNotFound"), (result, "execute"))
 for out, fld in [("DisplayName", "DisplayName"), ("Price", "Price"), ("Radius", "Radius"), ("Power", "Power"), ("Thickness", "Thickness"),
-                 ("Grip", "Grip"), ("GripRot", "GripRot"), ("HandOpen", "HandOpen")]:
+                 ("Grip", "Grip"), ("GripRot", "GripRot"), ("HandOpen", "HandOpen"), ("UnlockZone", "UnlockZone")]:
     g.link((row, f[fld]), (result, out))
 g.link(R(cnt), (result, "Count"))
 g.flush()
@@ -487,7 +487,8 @@ shop = "/Game/WindowCleaning/UI/WBP_Shop"
 if not EAL.does_asset_exist(shop):
     f_ = unreal.WidgetBlueprintFactory(); f_.set_editor_property("parent_class", unreal.UserWidget)
     unreal.AssetToolsHelpers.get_asset_tools().create_asset("WBP_Shop", "/Game/WindowCleaning/UI", unreal.WidgetBlueprint, f_)
-SHOP_ROWS = [f"Tool{i}" for i in range(5)] + ["UpTrolley", "UpWinch", "UpPush", "UpLift"]
+N_TOOLS = len(unreal.DataTableFunctionLibrary.get_data_table_row_names(unreal.load_asset(DT_TOOLS)))   # 7 since 2026-12-20
+SHOP_ROWS = [f"Tool{i}" for i in range(N_TOOLS)] + ["UpTrolley", "UpWinch", "UpPush", "UpLift"]
 
 
 def wadd(kind, name, parent, is_var=False):
@@ -503,7 +504,7 @@ for k, v in {"Anchor Min X": "0.5", "Anchor Max X": "0.5", "Anchor Min Y": "0.5"
 WS.set_property(shop, "Panel", "BrushColor", "(R=0.02,G=0.03,B=0.05,A=0.92)")
 WS.set_property(shop, "Panel", "Padding", "(Left=30,Top=24,Right=30,Bottom=24)")
 wadd("VerticalBox", "List", "Panel")
-for name, text, size in [("Title", "GONDOLA SHOP", 30), ("MoneyText", "Team money: $0", 22), ("ToolsHeader", "Tools (for you, replaces your current tool)", 18)]:
+for name, text, size in [("Title", "GONDOLA SHOP", 30), ("MoneyText", "Team money: $0", 22), ("ToolsHeader", "Tools (for you; better ones unlock zone by zone)", 18)]:
     wadd("TextBlock", name, "List", name == "MoneyText")
     WS.set_property(shop, name, "Text", text)
     WS.set_property(shop, name, "Font.Size", str(size))
@@ -524,6 +525,11 @@ wadd("Button", "Btn_Close", "List", True)
 wadd("TextBlock", "BtnTxt_Close", "Btn_Close")
 WS.set_property(shop, "BtnTxt_Close", "Text", "Close")
 WS.set_property(shop, "Btn_Close", "Padding", "(Left=0,Top=18,Right=0,Bottom=0)")
+# rows added later (new tools) were appended at the end of the list: put everything back in reading order
+_order = ["Title", "MoneyText", "ToolsHeader"] + [f"Row_Tool{i}" for i in range(N_TOOLS)] + ["UpHeader"] + \
+         [f"Row_{r}" for r in SHOP_ROWS if r.startswith("Up")] + ["Btn_Close"]
+for _i, _n in enumerate(_order):
+    WS.reorder_component(shop, _n, _i)
 BS.set_property(shop, "bIsFocusable", "True")   # UIOnly input mode focuses it
 print("shop widget", compile_bp(shop)); EAL.save_asset(shop)
 

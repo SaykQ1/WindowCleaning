@@ -14,6 +14,11 @@ Authored at the DT_Tools sizes at scale 1 (NOMINAL below): the BP scales by Radi
                   glove, red trigger, blue hose stub. Nothing in x > -10.5 so the disc can spin in front of it.
   BrushDisc       60 cm bristle disc (Radius 30), origin on its axis, bristle face at x = 0, 16 radial stripes in two
                   colours, orange backing plate and dark hub (x -10..0). The BP rotates it about X.
+  ElectricCleaner 100 cm motor roller (Radius 50, Thickness 8): striped bristle roller in a teal hood with a dark motor
+                  pod and red power lamp, two orange arms to a crossbar grip, blue cable trailing back. (2026-12-20, tier 6)
+  FoamJet         prototype foam wand (Radius 50 nominal, round, no blade): a wide oval dish (100 x 64) with a ring of blue foam
+                  nozzles round a cream emitter, a teal reactor can and fins behind it, red/blue lamps, orange grip
+                  stick. "Futuristic / experimental" (GDD 8.2, tier 7, 2026-12-20).
 Gloves (exported apart as SM_Tool_<name>_Glove, same frame; the BP shows them to the owner only, other players see
 the avatar's own hand holding the tool): orange rubber mitt made of four finger rings around the grip (hammer grip), a thumb along the top, a knuckle
 block (no cuff band: the gloves are unused now and their cream wrist ring floated by the avatar's hand), so the hand reads from the first-person camera (looking +X at the back of the hand).
@@ -261,11 +266,59 @@ def brush_disc():
     return b
 
 
+def electric_cleaner():
+    b = Builder()
+    n = 14
+    for k in range(n):                                                   # roller: 14 bristle bands in two colours
+        y0 = -50 + k * (100.0 / n)
+        b.cyl(BRISTLE_A if k % 2 == 0 else BRISTLE_B, "y", -8, 0, 8, y0, y0 + 100.0 / n, 12, "roller")
+    b.cyl(DARK, "y", -8, 0, 3, -52, 52, 8, "axle")
+    b.box(TEAL, -20, -53, 6, -4, 53, 10, "hood")                         # hood over the roller
+    b.box(TEAL, -20, -53, -10, -16, 53, 10, "hood_back")
+    for s in (-1, 1):
+        b.box(ORANGE, -18, s * 53, -9, -2, s * 55, 9, "end_plate")
+    b.cyl(DARK, "x", 0, 2, 7, -34, -20, 12, "motor")                     # motor pod behind the hood
+    b.sphere(RED, -27, 0, 9.5, 2.0, "power_lamp")
+    for s in (-1, 1):                                                    # two arms to a crossbar grip
+        b.bar(ORANGE, (-20, s * 16, 0), (-46, s * 9, 0), 3.4, "arm")
+    gx = -48
+    b.cyl(CREAM, "y", gx, 0, 3.0, -10, 10, 10, "grip")
+    b.sphere(ORANGE, gx, -10, 0, 3.4, "grip_end")
+    b.sphere(ORANGE, gx, 10, 0, 3.4, "grip_end")
+    b.cyl(WATER, "x", 0, -6, 1.8, -58, -34, 8, "cable")                  # power cable out of the back
+    return b
+
+
+def foam_jet():
+    b = Builder()
+    ell = lambda ry, rz, n: [(ry * math.cos(2 * math.pi * k / n), rz * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    b.extrude(CREAM, ell(50, 32, 24), "x", -5, -2, "dish")              # wide oval dish facing the glass (z within the frame)
+    b.extrude(TEAL, ell(50, 32, 24), "x", -7, -5, "dish_back")
+    for k in range(12):                                                  # oval ring of foam nozzles
+        a = 2 * math.pi * k / 12
+        b.cyl(WATER, "x", 36 * math.cos(a), 21 * math.sin(a), 3.2, -2, -0.2, 8, "nozzle")
+    b.cyl(WATER, "x", 0, 0, 10, -2, -0.2, 12, "emitter")                 # centre emitter
+    b.cyl(TEAL, "x", 0, 0, 13, -24, -5, 14, "reactor")                   # reactor can behind the dish
+    b.ring(ORANGE, "x", 0, 0, 13, 14.5, -18, -14, 14, "reactor_band")
+    for k in range(4):                                                   # cooling fins
+        a = 2 * math.pi * (k + 0.5) / 4
+        b.bar(DARK, (-22, 13 * math.cos(a), 13 * math.sin(a)), (-22, 24 * math.cos(a), 24 * math.sin(a)), 2.0, "fin", h=10)
+    b.sphere(RED, -24, 0, 13.5, 2.2, "lamp")
+    b.sphere(WATER, -24, 0, -13.5, 2.2, "lamp")
+    b.cyl(ORANGE, "x", 0, 0, 2.8, -40, -24, 10, "stem")                   # grip stick straight back
+    b.cyl(CREAM, "x", 0, 0, 3.0, -54, -40, 10, "grip")
+    b.sphere(ORANGE, -54, 0, 0, 3.4, "grip_end")
+    return b
+
+
 NOMINAL = {"SM_Tool_Sponge": (12.0, 8.0), "SM_Tool_SqueegeeSmall": (15.0, 3.0), "SM_Tool_SqueegeeLarge": (25.0, 3.0),
-           "SM_Tool_SqueegeeDouble": (25.0, 6.0), "SM_Tool_BrushBody": (30.0, 0.0), "SM_Tool_BrushDisc": (30.0, 0.0)}
+           "SM_Tool_SqueegeeDouble": (25.0, 6.0), "SM_Tool_BrushBody": (30.0, 0.0), "SM_Tool_BrushDisc": (30.0, 0.0),
+           "SM_Tool_ElectricCleaner": (50.0, 8.0), "SM_Tool_FoamJet": (50.0, 0.0)}
 MESHES = {"SM_Tool_Sponge": sponge(), "SM_Tool_SqueegeeSmall": squeegee_small(), "SM_Tool_SqueegeeLarge": squeegee_large(),
-          "SM_Tool_SqueegeeDouble": squeegee_double(), "SM_Tool_BrushBody": brush_body(), "SM_Tool_BrushDisc": brush_disc()}
-BUDGET = {"SM_Tool_Sponge": 1200, "SM_Tool_SqueegeeSmall": 1200, "SM_Tool_SqueegeeLarge": 1200, "SM_Tool_SqueegeeDouble": 1200}
+          "SM_Tool_SqueegeeDouble": squeegee_double(), "SM_Tool_BrushBody": brush_body(), "SM_Tool_BrushDisc": brush_disc(),
+          "SM_Tool_ElectricCleaner": electric_cleaner(), "SM_Tool_FoamJet": foam_jet()}
+BUDGET = {"SM_Tool_Sponge": 1200, "SM_Tool_SqueegeeSmall": 1200, "SM_Tool_SqueegeeLarge": 1200, "SM_Tool_SqueegeeDouble": 1200,
+          "SM_Tool_ElectricCleaner": 2500, "SM_Tool_FoamJet": 2500}
 
 # ================================================================================================ self-check
 bad = []

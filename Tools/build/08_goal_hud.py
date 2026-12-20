@@ -459,21 +459,22 @@ if EAL.does_asset_exist(WIND):
     g.flush()
     compile_bp(hud)
 
-# ================================================================== the Grand Opening on the roof (12_ceremony.py): one
-# local BP_Ceremony per player screen; it reads the replicated GameState.OpenedAt itself
-CER = "/Game/WindowCleaning/Blueprints/BP_Ceremony"
-HAS_CER = EAL.does_asset_exist(CER)
-if HAS_CER:
-    ccls = f"{CER}.BP_Ceremony_C"
-    func(hud, "EnsureCeremony")
-    entry, _ = entry_result(hud, "EnsureCeremony")
-    g = G(hud, "EnsureCeremony")
+# ================================================================== more local, per-screen actors, spawned once like the
+# wind streaks: BP_Ceremony (12_ceremony.py, the Grand Opening on the roof, reads GameState.OpenedAt) and BP_CloudMist
+# (13_cloud_mist.py, low visibility inside the cloud deck). Each gets an Ensure<Name> function run from Construct.
+LOCAL_ACTORS = [(fn, f"/Game/WindowCleaning/Blueprints/{bpn}") for fn, bpn in (("EnsureCeremony", "BP_Ceremony"), ("EnsureMist", "BP_CloudMist"))
+                if EAL.does_asset_exist(f"/Game/WindowCleaning/Blueprints/{bpn}")]
+for fn, path in LOCAL_ACTORS:
+    ccls = f"{path}.{path.rsplit('/', 1)[1]}_C"
+    func(hud, fn)
+    entry, _ = entry_result(hud, fn)
+    g = G(hud, fn)
     gac = g.call("GameplayStatics", "GetActorOfClass", ActorClass=ccls)
     have = g.branch(R(g.call(KSL, "IsValid", Object=R(gac))))
     sp = g.spawn("SPAWN K2Node_SpawnActorFromClass|Spawn Actor from Class")
-    assert BS.set_node_pin_value(hud, "EnsureCeremony", sp, "Class", ccls), "ceremony spawn class"
-    g.link(R(g.call(KML, "MakeTransform")), (sp, "SpawnTransform"))     # BeginPlay parks it at the top of the run
-    BS.set_node_pin_value(hud, "EnsureCeremony", sp, "CollisionHandlingOverride", "AlwaysSpawn")
+    assert BS.set_node_pin_value(hud, fn, sp, "Class", ccls), f"{fn} spawn class"
+    g.link(R(g.call(KML, "MakeTransform")), (sp, "SpawnTransform"))     # each one places itself
+    BS.set_node_pin_value(hud, fn, sp, "CollisionHandlingOverride", "AlwaysSpawn")
     g.exec_((entry, "then"), gac, (have, "execute"))
     g.exec_((have, "else"), (sp, "execute"))
     g.flush()
@@ -482,7 +483,7 @@ if HAS_CER:
 for n in BS.get_nodes_in_graph(hud, eg, 0, "", False):
     t = (n.node_title or "").splitlines()[0] if n.node_title else ""
     if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note", "Update Sounds", "Ensure Wind",
-             "Update Feel", "Ensure Ceremony"):
+             "Update Feel", "Ensure Ceremony", "Ensure Mist"):
         BS.delete_node(hud, eg, n.node_id)
 g = G(hud, eg)
 con = g.event("Construct")
@@ -496,8 +497,8 @@ if EAL.does_asset_exist("/Game/WindowCleaning/Blueprints/BP_WindStreaks"):
     _ew = g.key("FUNC WBP_HUD_C::EnsureWind")
     g.exec_(con, _ew)
     con = _ew                         # Construct -> EnsureWind -> the rest
-if HAS_CER:
-    _ec = g.key("FUNC WBP_HUD_C::EnsureCeremony")
+for _fn, _p in LOCAL_ACTORS:              # Construct -> EnsureWind -> EnsureCeremony -> EnsureMist -> the rest
+    _ec = g.key(f"FUNC WBP_HUD_C::{_fn}")
     g.exec_(con, _ec)
     con = _ec
 if HAS_AUDIO:

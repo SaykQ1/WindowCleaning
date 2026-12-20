@@ -7,6 +7,25 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — D1: late-game money + zone hazards + security rescan — BUILT, partly AI-checked in PIE
+- Decisions (docs/decisions.md, AI pending review). Money: tools unlock zone by zone (DT_Tools UnlockZone: large
+  squeegee zone 2, double 4, brush 6) and two new tiers: Electric cleaner ($25,000, 110 cm roller, zone 8) and
+  Foam-jet prototype ($70,000, 140 cm, zone 10). Meshes from `Tools/city/build_tools.py`, imported by the new
+  `02h_tool_meshes.py` (the city .glb tiles are not needed). Shop: one row per DT_Tools row (04_state_hud re-orders the
+  list), "unlocks in zone N", grouped prices, Buy buttons only enabled when the buy can go through, compact rows (panel
+  870 px; it ran off a 720p screen). Server: ServerBuyTool also checks the zone.
+- Hazards: gust push x1 at 15 m .. x2 at the roof (GustHighMult / GustHeightRamp, CheckWind); cloud mist inside the
+  deck (13_cloud_mist.py: BP_CloudMist, a 2 m translucent sphere on the camera; SceneDepth ramp 18 -> 120 m, Mist* in
+  DA_Tuning, spawned by WBP_HUD.EnsureMist).
+- Big tools resting in front of the camera filled the view (foam-jet: the whole screen) -> they rest lower and a bit
+  further out (ToolRestBigDrop 1.1 cm per cm of radius above 20).
+- PIE: all zones finished with DebugFinishZone, fast lift to 1.14 km -> mist Amount 1.0, tower and gondola fade with
+  distance (outside shot); shop shows the 7 tools with their zones; bought Electric cleaner (ToolIndex 5, radius 55,
+  scale 1.1) and Foam-jet (6, radius 70, scale 1.4). NOT yet seen in PIE: the lower rest pose, the enabled/disabled Buy
+  buttons, the stronger high gusts (left for the play-through).
+- trufflehog 3.100.2 over the whole history: 0 verified secrets, 2 unverified matches that are not secrets (EOS
+  SandboxId, an example GUID in VibeUE's docs) -> docs/security.md.
+
 ## 2026-12-20 — C1: the Grand Opening on the roof (roadmap 1.5 "opening moment") — BUILT + AI-checked in PIE (screenshots)
 - `12_ceremony.py`: BP_Ceremony (local, one per screen, spawned by WBP_HUD.EnsureCeremony) parks at the top of the
   gondola's run and reads the replicated GameState.OpenedAt (04b_glass: 0 not yet, server time of the opening, -1 opened

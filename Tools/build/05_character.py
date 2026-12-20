@@ -20,7 +20,8 @@ BS.set_component_property(bp, "Tool", "StaticMesh", "None")       # holder: orig
 BS.set_component_property(bp, "Tool", "RelativeScale3D", "(X=1,Y=1,Z=1)")
 # held tool meshes (Tools/city/build_tools.py), one per DT_Tools row; ApplyLoadout shows the equipped one at Radius / nominal
 TOOL_MESHES = [("Tool_0", "SM_Tool_Sponge", 12.0), ("Tool_1", "SM_Tool_SqueegeeSmall", 15.0), ("Tool_2", "SM_Tool_SqueegeeLarge", 25.0),
-               ("Tool_3", "SM_Tool_SqueegeeDouble", 25.0), ("Tool_4", "SM_Tool_BrushBody", 30.0)]
+               ("Tool_3", "SM_Tool_SqueegeeDouble", 25.0), ("Tool_4", "SM_Tool_BrushBody", 30.0),
+               ("Tool_5", "SM_Tool_ElectricCleaner", 50.0), ("Tool_6", "SM_Tool_FoamJet", 50.0)]   # 2026-12-20 tiers 6-7
 for _i, (_c, _m, _nom) in enumerate(TOOL_MESHES + [("ToolDisc", "SM_Tool_BrushDisc", 0)]):
     if not BS.component_exists(bp, _c):
         assert BS.add_component(bp, "StaticMeshComponent", _c, "Tool_4" if _c == "ToolDisc" else "Tool"), _c
@@ -181,6 +182,10 @@ for n, t, d, e in [
     var(bp, n, t, d, editable=e)
 print("vars", compile_bp(bp)[0])
 exec(open(WC_ROOT + "/Tools/build/tuning.py", encoding="utf-8").read())
+for _n, _d, _c in TUNING["character"]:          # fields added to tuning.py later (e.g. GustHighMult) get their variable
+    if not BS.variable_exists(bp, _n):
+        var(bp, _n, "float", str(_d), editable=True)
+compile_bp(bp)
 build_load_tuning(bp, "character")   # numbers above are fallbacks; DA_Tuning wins at BeginPlay
 
 # ------------------------------------------------------------------ CDO: movement setup (client-authoritative rope movement)
@@ -266,8 +271,15 @@ active = g.call(KML, "BooleanAND", A=on(), B=R(g.call(KML, "BooleanAND", A=R(g.c
                                                          B=R(g.call(KML, "Less_DoubleDouble", A=now(), B=mg("GustEndAt"))))))
 sAct = g.set("S_Tmp_Gust", R(active))
 act = lambda: R(g.get("S_Tmp_Gust"), "S_Tmp_Gust")
+# zone hazard (roadmap 4.4, AI pending review): the push grows with height, x1 at GustMinHeight .. GustHighMult
+# GustHeightRamp higher (the roof at the default 1.5 km ramp)
+hk = R(g.call(KML, "FClamp", Min=0.0, Max=1.0, Value=R(g.call(KML, "Divide_DoubleDouble",
+         A=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.call(KML, "BreakVector", InVec=vec_get(g)), "Z"), B=R(g.get("GustMinHeight"), "GustMinHeight"))),
+         B=R(g.call(KML, "FMax", A=R(g.get("GustHeightRamp"), "GustHeightRamp"), B=1.0))))))
+hmult = R(g.call(KML, "Add_DoubleDouble", A=1.0, B=R(g.call(KML, "Multiply_DoubleDouble", A=hk,
+             B=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.get("GustHighMult"), "GustHighMult"), B=1.0))))))
 sPush = g.set("S_GustPush", R(g.call(KML, "SelectFloat", B=0.0, bPickA=act(),
-                                     A=R(g.call(KML, "Multiply_DoubleDouble", A=mg("GustDir"), B=R(g.get("GustAccel"), "GustAccel"))))))
+                                     A=R(g.call(KML, "Multiply_DoubleDouble", A=R(g.call(KML, "Multiply_DoubleDouble", A=mg("GustDir"), B=R(g.get("GustAccel"), "GustAccel"))), B=hmult)))))
 offg = g.call(KML, "BooleanAND", A=act(), B=R(g.call(KML, "Not_PreBool", A=R(g.get("bOnWall"), "bOnWall"))))
 sOff = g.set("S_GustOff", R(g.call(KML, "SelectFloat", B=0.0, bPickA=R(offg),
                                     A=R(g.call(KML, "Add_DoubleDouble", A=R(g.get("S_GustOff"), "S_GustOff"), B=(entry, "DeltaTime"))))))
@@ -618,6 +630,13 @@ def istr(g, value):
     return R(g.call("KismetStringLibrary", "Conv_IntToString", InInt=R(g.call(KML, "Round", A=value))))
 
 
+def gstr(g, value):
+    """whole number with the locale's digit grouping ("25.000" in Turkish, "25,000" in English), like the HUD money line"""
+    return R(g.call("KismetTextLibrary", "Conv_TextToString", InText=R(g.call("KismetTextLibrary", "Conv_IntToText",
+             Value=R(g.call(KML, "Round", A=value)), bAlwaysSign="false", bUseGrouping="true", MinimumIntegralDigits=1,
+             MaximumIntegralDigits=324))))
+
+
 def cat(g, *parts):
     out = parts[0]
     for p in parts[1:]:
@@ -712,8 +731,11 @@ cr = g.key(CR)
 ok = g.branch((cr, "bOk"))
 ti = g.call(LIB, "ToolInfo", Index=(entry, "Index"))
 cur = psg(g, "ToolIndex")
+locked = R(g.call(KML, "Greater_IntInt", A=(ti, "UnlockZone"), B=gsg(g, "GoalZone")))   # zones are 0-based, shown 1-based
+price = g.call(KML, "SelectString", B=cat(g, "$", gstr(g, (ti, "Price"))), bPickA=locked,
+               A=cat(g, "unlocks in zone ", istr(g, R(g.call(KML, "Add_IntInt", A=(ti, "UnlockZone"), B=1)))))
 status = g.call(KML, "SelectString", A="EQUIPPED", bPickA=R(g.call(KML, "EqualEqual_IntInt", A=(entry, "Index"), B=cur)),
-                B=R(g.call(KML, "SelectString", A="-", B=cat(g, "$", istr(g, (ti, "Price"))),
+                B=R(g.call(KML, "SelectString", A="-", B=R(price),
                            bPickA=R(g.call(KML, "Less_IntInt", A=(entry, "Index"), B=psg(g, "ToolIndex"))))))
 g.exec_((entry, "then"), cr, (ok, "execute"))
 g.exec_((ok, "then"), ti, (result, "execute"))
@@ -728,7 +750,7 @@ g = G(bp, "ShopUpgradeLabel")
 ul = g.key(UL, Row=(entry, "Row"))
 ui = g.call(LIB, "UpgradeInfo", RowName=(entry, "Row"), Level=(ul, "Level"))
 team = g.call(KML, "SelectString", A=" (team)", B="", bPickA=(ui, "bTeamWide"))
-nxt = g.call(KML, "SelectString", A="MAX", B=cat(g, "$", istr(g, (ui, "NextPrice"))), bPickA=(ui, "bMaxed"))
+nxt = g.call(KML, "SelectString", A="MAX", B=cat(g, "$", gstr(g, (ui, "NextPrice"))), bPickA=(ui, "bMaxed"))
 lvls = R(g.call("KismetStringLibrary", "Conv_IntToString", InInt=(ul, "Level")))
 g.exec_((entry, "then"), ul, ui, (result, "execute"))
 g.link(cat(g, (ui, "DisplayName"), R(team), "      Lv ", lvls, "/3      ", R(nxt)), (result, "Label"))
@@ -1512,14 +1534,15 @@ ti = g.call(LIB, "ToolInfo", Index=(ev_t, "Index"))
 can = g.branch(R(g.call(KML, "BooleanAND",
         A=R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Greater_IntInt", A=(ev_t, "Index"), B=psg(g, "ToolIndex"))),
                    B=R(g.call(KML, "Less_IntInt", A=(ev_t, "Index"), B=(ti, "Count"))))),
-        B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=money(), B=(ti, "Price"))))))
+        B=R(g.call(KML, "BooleanAND", A=R(g.call(KML, "GreaterEqual_DoubleDouble", A=money(), B=(ti, "Price"))),
+                   B=R(g.call(KML, "LessEqual_IntInt", A=(ti, "UnlockZone"), B=gsg(g, "GoalZone"))))))))
 pay = g.node("member_set", {"member": "Money", "class": GSC},
              {"self": R(g.get("S_GS"), "S_GS"), "Money": R(g.call(KML, "Subtract_DoubleDouble", A=money(), B=(ti, "Price")))}, "ms")
 give = g.node("member_set", {"member": "ToolIndex", "class": PSC}, {"self": R(g.get("S_PS"), "S_PS"), "ToolIndex": (ev_t, "Index")}, "ms")
 g.exec_((ev_t, "then"), cr, (ok, "execute"))
 g.exec_((ok, "then"), ti, (can, "execute"))
 okmsg = g.call("BP_CleanerCharacter_C", "ClientNotice", Msg=R(g.call("KismetStringLibrary", "Concat_StrStr", A="Purchased: ", B=(ti, "DisplayName"))))
-nomsg = g.call("BP_CleanerCharacter_C", "ClientNotice", Msg="Can't buy that tool (need a later tool and enough team money)")
+nomsg = g.call("BP_CleanerCharacter_C", "ClientNotice", Msg="Can't buy that tool (need a later tool, its zone and enough team money)")
 g.exec_((can, "then"), pay, give, okmsg)
 g.exec_((can, "else"), nomsg)
 
@@ -1637,6 +1660,13 @@ cdir = g.call(KML, "GetForwardVector", InRot=R(g.call(KML, "MakeRotator", Roll=0
 rest = g.call(KML, "Add_VectorVector", A=shoulder(), B=R(g.call(KML, "GreaterGreater_VectorRotator", B=torso(),
               A=R(g.call(KML, "Multiply_VectorFloat", A=R(cdir),
                          B=R(g.call(KML, "FClamp", Value=R(g.call(KML, "VSize", A=R(lv))), Min=tget("ToolRestReachMin"), Max=tget("ToolRestReachMax"))))))))
+# big tools (Electric cleaner, Foam-jet: radius 55-70) would fill the first-person view at the arm's rest distance:
+# they rest lower and a little further out, by ToolRestBigDrop per cm of radius above 20 (sponge .. brush unchanged)
+big = R(g.call(KML, "FMax", A=0.0, B=R(g.call(KML, "Subtract_DoubleDouble", A=tget("ToolRadius"), B=20.0))))
+rest = g.call(KML, "Add_VectorVector", A=R(rest), B=R(g.call(KML, "Add_VectorVector",
+              A=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("SceneComponent", "GetUpVector", target=camc)),
+                         B=R(g.call(KML, "Multiply_DoubleDouble", A=big, B=R(g.call(KML, "Multiply_DoubleDouble", A=tget("ToolRestBigDrop"), B=-1.0)))))),
+              B=R(g.call(KML, "Multiply_VectorFloat", A=cfwd, B=R(g.call(KML, "Multiply_DoubleDouble", A=big, B=0.3)))))))
 sOn = g.set("S_ToolLoc", R(g.call(KML, "SelectVector", A=R(onloc), B=R(rest), bPickA=R(g.get("bCleaning"), "bCleaning"))))
 # rest rotation: the view direction, clamped to the same cone relative to the chest (no wrist twisted backwards)
 _cr = lambda: R(g.call("SceneComponent", "K2_GetComponentRotation", target=R(g.get("Camera"), "Camera")))

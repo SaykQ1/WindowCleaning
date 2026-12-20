@@ -24,5 +24,17 @@ The real secret, the EOS client secret in `Config/UserEngine.ini`, is git-ignore
   MCP port and the local ACE-Step server).
 - No finding in `Source/` (C++: EOS sessions / login).
 
+## 2026-12-20 (master @ the C1 commit) — trufflehog
+
+`trufflehog git file://. --only-verified` and the same without `--only-verified` (trufflehog 3.100.2, official GitHub
+release, SHA-256 checked; installed in `D:\AI\tools\trufflehog`, script `Saved/claude/trufflehog.ps1`).
+
+**Verified secrets: 0.** Unverified matches: 2, both not secrets:
+- `Config/DefaultEngine.ini` `[EOSSDK.Platform.WindowCleaning] SandboxId` (Box detector, a 32-character id). EOS
+  product / sandbox / deployment ids are public identifiers that ship in every client; the secret part (client
+  secret) is in the git-ignored `Config/UserEngine.ini`.
+- `Plugins/VibeUE/Content/Skills/blueprint-graphs/build-graph.md` line 62 (Wit detector): an example node GUID in the
+  vendored plugin's documentation.
+
 Not run yet: a scan of a packaged build, dependency audit of the engine plugins (none added besides VibeUE, MIT,
 editor-only).

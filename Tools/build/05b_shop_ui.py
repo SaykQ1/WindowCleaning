@@ -5,7 +5,8 @@ exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 KML = "KismetMathLibrary"
 shop = "/Game/WindowCleaning/UI/WBP_Shop"
 CH, GSC = "BP_CleanerCharacter_C", "BP_CleaningGameState_C"
-TOOLS = [f"Tool{i}" for i in range(5)]
+TOOLS = [f"Tool{i}" for i in range(len(unreal.DataTableFunctionLibrary.get_data_table_row_names(
+    unreal.load_asset("/Game/WindowCleaning/Data/DT_Tools"))))]      # one shop row per DT_Tools row (04_state_hud)
 UPS = [("UpTrolley", "Trolley"), ("UpWinch", "Winch"), ("UpPush", "Push"), ("UpLift", "Lift")]
 eg = "EventGraph"
 clear_graph(shop, eg)
@@ -32,14 +33,37 @@ for r, row in UPS:
                 InText=R(g.call("KismetTextLibrary", "Conv_StringToText", InString=(lab, "Label"))))
     steps += [lab, st]
 gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
-mon = g.node("member_get", {"member": "Money", "class": GSC}, {"self": (gsc, "AsBP Cleaning Game State")}, "mg")
-mstr = g.call("KismetStringLibrary", "Concat_StrStr", A="Team money: $",
-              B=R(g.call("KismetStringLibrary", "Conv_IntToString", InInt=R(g.call(KML, "Round", A=(mon, "Money"))))))
+gsr = (gsc, "AsBP Cleaning Game State")
+gm = lambda m: (g.node("member_get", {"member": m, "class": GSC}, {"self": gsr}, "mg"), m)
+# grouped like the HUD money line ("$87.219" in Turkish): the shop used to print "$87219"
+grouped = R(g.call("KismetTextLibrary", "Conv_TextToString", InText=R(g.call("KismetTextLibrary", "Conv_IntToText",
+            Value=R(g.call(KML, "Round", A=gm("Money"))), bAlwaysSign="false", bUseGrouping="true",
+            MinimumIntegralDigits=1, MaximumIntegralDigits=324))))
+mstr = g.call("KismetStringLibrary", "Concat_StrStr", A="Team money: $", B=grouped)
 mset = g.call("TextBlock", "SetText", target=R(g.get("MoneyText"), "MoneyText"),
               InText=R(g.call("KismetTextLibrary", "Conv_StringToText", InString=R(mstr))))
+# a Buy button is only enabled when the purchase would go through (the server checks the same): later tool than the
+# equipped one, its zone reached, affordable / upgrade not maxed and affordable. Disabled = the skin's grey style.
+psc = g.node("cast", {"target_class": "BP_CleanerPlayerState"},
+             {"Object": (g.node("member_get", {"member": "PlayerState", "class": "Pawn"}, {"self": chr_}, "mg"), "PlayerState")}, "cast")
+psr = (psc, "AsBP Cleaner Player State")
+cur = (g.node("member_get", {"member": "ToolIndex", "class": "BP_CleanerPlayerState_C"}, {"self": psr}, "mg"), "ToolIndex")
+AND = lambda a, b: R(g.call(KML, "BooleanAND", A=a, B=b))
+ens = []
+for i, r in enumerate(TOOLS):
+    ti = g.call("BP_ShopLib_C", "ToolInfo", Index=i)
+    ok = AND(AND(R(g.call(KML, "Greater_IntInt", A=i, B=cur)), R(g.call(KML, "LessEqual_IntInt", A=(ti, "UnlockZone"), B=gm("GoalZone")))),
+             R(g.call(KML, "GreaterEqual_DoubleDouble", A=gm("Money"), B=(ti, "Price"))))
+    ens += [ti, g.call("Widget", "SetIsEnabled", target=R(g.get(f"Btn_{r}"), f"Btn_{r}"), bInIsEnabled=ok)]
+for r, row in UPS:
+    ul = g.call(CH, "UpgradeLevel", target=chr_, Row=row)
+    ui = g.call("BP_ShopLib_C", "UpgradeInfo", RowName=row, Level=(ul, "Level"))
+    ok = AND(R(g.call(KML, "Not_PreBool", A=(ui, "bMaxed"))), R(g.call(KML, "GreaterEqual_DoubleDouble", A=gm("Money"), B=(ui, "NextPrice"))))
+    ens += [ul, ui, g.call("Widget", "SetIsEnabled", target=R(g.get(f"Btn_{r}"), f"Btn_{r}"), bInIsEnabled=ok)]
 g.exec_((tick, "then"), (ch, "execute"))
 g.exec_((ch, "then"), *steps, (gsc, "execute"))
-g.exec_((gsc, "then"), mset)
+g.exec_((gsc, "then"), mset, (psc, "execute"))
+g.exec_((psc, "then"), *ens)
 g.flush()
 
 # Buy / Close buttons

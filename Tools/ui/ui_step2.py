@@ -44,9 +44,10 @@ def font(w, comp, size, color=WHITE, outline=2, outline_color=NAVY, shadow=True)
 CLICK = (',PressedSlateSound=(ResourceObject="/Game/WindowCleaning/Audio/S_UIClick.S_UIClick")'
          if EAL.does_asset_exist("/Game/WindowCleaning/Audio/S_UIClick") else "")
 
-def style_button(w, comp, color, text_comp=None, size=24):
-    pad_n = "(Left=22,Top=10,Right=22,Bottom=18)"
-    pad_p = "(Left=22,Top=14,Right=22,Bottom=14)"
+def style_button(w, comp, color, text_comp=None, size=24, compact=False):
+    # compact: the shop's eleven Buy buttons (the full padding made the list taller than a 720p screen)
+    pad_n = "(Left=16,Top=3,Right=16,Bottom=8)" if compact else "(Left=22,Top=10,Right=22,Bottom=18)"
+    pad_p = "(Left=16,Top=6,Right=16,Bottom=5)" if compact else "(Left=22,Top=14,Right=22,Bottom=14)"
     st = (f"(Normal={brush(f'T_Btn_{color}_normal')},Hovered={brush(f'T_Btn_{color}_hover')},"
           f"Pressed={brush(f'T_Btn_{color}_pressed')},Disabled={brush(f'T_Btn_{color}_normal', tint='(R=0.6,G=0.6,B=0.6,A=0.6)')},"
           f"NormalPadding={pad_n},PressedPadding={pad_p}{CLICK})")
@@ -164,7 +165,8 @@ try:
 
     # ------------------------------------------------------------ shop
     shop = f"{UI}/WBP_Shop"
-    place(shop, "Panel", 0.5, 0.5, 0, 0, 900, 800)
+    n_tools = len(unreal.DataTableFunctionLibrary.get_data_table_row_names(unreal.load_asset("/Game/WindowCleaning/Data/DT_Tools")))
+    place(shop, "Panel", 0.5, 0.5, 0, 0, 960, 760 + 55 * max(0, n_tools - 5))   # 7 tools since 2026-12-20: 870 px, compact rows
     panel_bg(shop, "Panel")
     sp(shop, "Panel", "Padding", "(Left=44,Top=32,Right=44,Bottom=36)")
     font(shop, "Title", 46, color=NAVY, outline=0)
@@ -173,9 +175,10 @@ try:
     sp(shop, "MoneyText", "Justification", "Center")
     for h in ("ToolsHeader", "UpHeader"):
         font(shop, h, 22, color="(R=0.80,G=0.30,B=0.02,A=1.0)", outline=0)
-    for r in [f"Tool{i}" for i in range(5)] + ["UpTrolley", "UpWinch", "UpPush", "UpLift"]:
+    for r in [f"Tool{i}" for i in range(n_tools)] + ["UpTrolley", "UpWinch", "UpPush", "UpLift"]:
         font(shop, f"Txt_{r}", 20, color=NAVY, outline=0)
-        style_button(shop, f"Btn_{r}", "Green", f"BtnTxt_{r}", 18)
+        style_button(shop, f"Btn_{r}", "Green", f"BtnTxt_{r}", 18, compact=True)
+        sp(shop, f"Txt_{r}", "Slot.Padding", "(Left=0,Top=2,Right=12,Bottom=2)")
     style_button(shop, "Btn_Close", "Red", "BtnTxt_Close", 24)
     finish(shop)
 

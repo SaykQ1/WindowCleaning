@@ -13,7 +13,8 @@ STRUCTS = {
                  ("Thickness", "float", "0.0"),    # >0: squeegee blade, Radius = half blade length
                  ("Grip", "FVector", "(X=0,Y=0,Z=0)"),    # hand position on the tool mesh (cm, nominal size)
                  ("GripRot", "FRotator", "(Pitch=0,Yaw=0,Roll=0)"),   # tool rotation in the palm frame (see below)
-                 ("HandOpen", "float", "0.0")],   # 0 = fist round a handle, 1 = flat open hand (fingers to the ref pose)
+                 ("HandOpen", "float", "0.0"),    # 0 = fist round a handle, 1 = flat open hand (fingers to the ref pose)
+                 ("UnlockZone", "int", "0")],     # 0-based zone the team must have reached before the shop sells it
     "FUpgradeRow": [("DisplayName", "FString", ""), ("bTeamWide", "bool", "false"),
                      ("Price1", "float", "0.0"), ("Price2", "float", "0.0"), ("Price3", "float", "0.0"),
                      ("Mult1", "float", "1.25"), ("Mult2", "float", "1.5"), ("Mult3", "float", "1.75")],
@@ -32,7 +33,14 @@ for sname, fields in STRUCTS.items():
 # tool order = upgrade order; each replaces the previous one (GDD 8.1). Radius cm, Power = cleanliness per tool-diameter moved
 TOOLS = [("Sponge", "Sponge", 0, 12, 0.6, 0), ("SmallSqueegee", "Small squeegee", 400, 15, 1.0, 3),
          ("LargeSqueegee", "Large squeegee", 1500, 25, 1.0, 3), ("DoubleSqueegee", "Double-headed squeegee", 4000, 35, 1.8, 6),
-         ("RotaryBrush", "Rotating brush", 9000, 45, 2.5, 0)]
+         ("RotaryBrush", "Rotating brush", 9000, 45, 2.5, 0),
+         ("ElectricCleaner", "Electric cleaner", 25000, 55, 3.0, 8), ("FoamJet", "Foam-jet prototype", 70000, 70, 4.0, 0)]
+# 2026-12-20 (AI, pending review, docs/decisions.md): money had no use after the first hour (every tool after $14.9k),
+# so tools unlock zone by zone and two more tiers sit high up the tower (GDD 8.2: electric cleaner, futuristic tools).
+# UNLOCK = 0-based zone (GameState.GoalZone) from which the shop sells the tool.
+UNLOCK = {"Sponge": 0, "SmallSqueegee": 0, "LargeSqueegee": 1, "DoubleSqueegee": 3, "RotaryBrush": 5,
+          "ElectricCleaner": 7, "FoamJet": 9}
+NEW_TOOL_GRIP = {"ElectricCleaner": (-48.0, 0.0, 0.0), "FoamJet": (-47.0, 0.0, 0.0)}   # grip centres on the meshes (build_tools.py)
 # 2026-12-19: Double 25 -> 35, Brush 30 -> 45. A blade already cleans a cell in one pass (Power >= 1 is capped at clean),
 # so with the Large squeegee's width the Double cleaned no faster; width is what makes a tool better.
 UPGRADES = [("Trolley", "Trolley speed", False, 300, 900, 2500), ("Winch", "Rope winch speed", False, 300, 900, 2500),
@@ -108,6 +116,48 @@ if not any(float(x) for x in unreal.DataTableFunctionLibrary.get_data_table_colu
     assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(rows))
     EAL.save_asset(f"{D}/DT_Tools", False)
     print("migrated DT_Tools HandOpen")
+# migration (2026-12-20): append tool rows added to TOOLS later (keeps every edited value of the existing rows), then
+# fill UnlockZone once while the whole column is still 0
+def _key(r, base):
+    return next(k for k in r if k == base or k.startswith(base + "_"))
+
+
+def _rows(dt):
+    return json.loads(dt.export_to_json_string() if hasattr(dt, "export_to_json_string")
+                      else unreal.DataTableFunctionLibrary.export_data_table_to_json_string(dt))
+
+
+_names = [str(n) for n in unreal.DataTableFunctionLibrary.get_data_table_row_names(dt_tools)]
+_missing = [t for t in TOOLS if t[0] not in _names]
+if _missing:
+    rows = _rows(dt_tools)
+    tmpl = rows[-1]
+    for k, n, p, r, w, t in _missing:
+        nr = {kk: vv for kk, vv in tmpl.items()}
+        nr["Name"] = k
+        nr[_key(nr, "DisplayName")], nr[_key(nr, "Price")], nr[_key(nr, "Radius")] = n, p, r
+        nr[_key(nr, "Power")], nr[_key(nr, "Thickness")] = w, t
+        x, y, z = NEW_TOOL_GRIP.get(k, (0.0, 0.0, 0.0))
+        nr[_key(nr, "Grip")] = {"X": x, "Y": y, "Z": z}
+        nr[_key(nr, "GripRot")] = {"Pitch": 0.0, "Yaw": 0.0, "Roll": 0.0}
+        nr[_key(nr, "HandOpen")] = 0.0
+        if any(kk == "UnlockZone" or kk.startswith("UnlockZone_") for kk in nr):
+            nr[_key(nr, "UnlockZone")] = UNLOCK.get(k, 0)
+        rows.append(nr)
+    assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(rows))
+    EAL.save_asset(f"{D}/DT_Tools", False)
+    print("migrated DT_Tools: added", [t[0] for t in _missing])
+_ucol = next(c for c in unreal.DataTableFunctionLibrary.get_data_table_column_names(dt_tools) if str(c).startswith("UnlockZone"))
+_names = [str(n) for n in unreal.DataTableFunctionLibrary.get_data_table_row_names(dt_tools)]
+_uz = dict(zip(_names, (int(float(x)) for x in unreal.DataTableFunctionLibrary.get_data_table_column_as_string(dt_tools, _ucol))))
+# once: while none of the tools that existed before the column has a zone yet (the new rows came with theirs)
+if not any(_uz.get(n, 0) for n in ("LargeSqueegee", "DoubleSqueegee", "RotaryBrush")):
+    rows = _rows(dt_tools)
+    for r in rows:
+        r[_key(r, "UnlockZone")] = UNLOCK.get(r["Name"], 0)
+    assert unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt_tools, json.dumps(rows))
+    EAL.save_asset(f"{D}/DT_Tools", False)
+    print("migrated DT_Tools UnlockZone")
 dt_up = table("DT_Upgrades", "FUpgradeRow",
               [{"Name": k, "DisplayName": n, "bTeamWide": t, "Price1": a, "Price2": b, "Price3": c, "Mult1": 1.25, "Mult2": 1.5, "Mult3": 1.75}
                for k, n, t, a, b, c in UPGRADES])
