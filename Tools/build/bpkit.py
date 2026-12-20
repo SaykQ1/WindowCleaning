@@ -1,12 +1,19 @@
 """Tiny helper layer over VibeUE BlueprintService for building Blueprint graphs from Python.
 
 Loaded inside the editor with:
-    exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+    exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())   # WC_ROOT: see any 0*.py
 """
 import unreal
 
 BS = unreal.BlueprintService
 EAL = unreal.EditorAssetLibrary
+
+# Node spawner keys ("SPAWN K2Node_GetArrayItem|Get (a copy)") and node titles ("Executes On Server") carry the
+# editor's display names: with the editor in another language (e.g. Turkish) they are not found. Build in English;
+# this lasts for the editor session only and is not written to the editor preferences.
+_IL = unreal.InternationalizationLibrary
+if not _IL.get_current_language().startswith("en"):
+    print("bpkit: editor language", _IL.get_current_language(), "-> en for this session:", _IL.set_current_language("en", False))
 
 # never edit while the developer is play-testing: BlueprintService refuses, saves fail, create_asset can pop modal dialogs
 if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():

@@ -1,4 +1,5 @@
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 
 if EAL.does_asset_exist("/Game/WindowCleaning/Blueprints/BP_Probe"):
     EAL.delete_asset("/Game/WindowCleaning/Blueprints/BP_Probe")

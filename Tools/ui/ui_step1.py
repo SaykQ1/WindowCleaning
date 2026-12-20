@@ -1,6 +1,6 @@
 """UI art step 1: import textures + Lilita One font, then probe WidgetService brush slots (log -> Saved/claude_out.txt)."""
 import unreal, os, glob, traceback
-ROOT = r"C:/WC"
+ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine
 ART, FONTS = "/Game/WindowCleaning/UI/Art", "/Game/WindowCleaning/UI/Fonts"
 EAL, WS = unreal.EditorAssetLibrary, unreal.WidgetService
 out = []

@@ -1,6 +1,6 @@
 """UI step 3: menu background fills the screen (stretched canvas slot: Position/Size map to the offsets)."""
 import unreal, os, traceback
-exec(open(r"C:/WC/Tools/ui/ui_step2.py", encoding="utf-8").read().split("try:\n    # ----")[0])   # helpers only
+exec(open(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/") + "/Tools/ui/ui_step2.py", encoding="utf-8").read().split("try:\n    # ----")[0])   # helpers only
 out.clear()
 try:
     mm = f"{UI}/WBP_MainMenu"

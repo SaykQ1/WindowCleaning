@@ -11,9 +11,10 @@ import os
 
 import unreal
 
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/stylize.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/stylize.py", encoding="utf-8").read())
 
-SRC = r"C:/Dev/Unreal/WindowCleaning/Tools/character/out"
+SRC = WC_ROOT + "/Tools/character/out"
 DST = "/Game/WindowCleaning/Characters/Cleaner"
 TMP = DST + "/_import"
 EAL = unreal.EditorAssetLibrary

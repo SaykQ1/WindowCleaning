@@ -1,7 +1,8 @@
 """BP_CloudField: the stylized cloud deck around the tower. One ISM per cloud mesh variant (Tools/city/build_clouds.py,
 material M_ToonCloud); 06_level places one actor and fills the instances (seeded scatter). Purely visual: no collision,
 no shadows, not replicated (every machine has the same placed instances)."""
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 bp = "/Game/WindowCleaning/Blueprints/BP_CloudField"
 ensure_bp(bp, unreal.Actor)
 if not BS.component_exists(bp, "Root"):

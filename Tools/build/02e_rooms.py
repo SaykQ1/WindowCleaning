@@ -9,7 +9,8 @@ MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
 if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
-SRC = r"C:/Dev/Unreal/WindowCleaning/Tools/city/out/rooms"
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+SRC = WC_ROOT + "/Tools/city/out/rooms"
 D = "/Game/WindowCleaning/Interiors"
 ROOMS = sorted(f[8:-4] for f in os.listdir(SRC) if f.startswith("SM_Room_") and f.endswith(".glb"))   # every room built by build_rooms.py
 CAP_Z = -50000.0

@@ -8,7 +8,8 @@ import unreal
 EAL = unreal.EditorAssetLibrary
 if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor():
     raise RuntimeError("PIE is running - stop Play-In-Editor before running build scripts")
-SRC = r"C:/Dev/Unreal/WindowCleaning/Tools/city/out"
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+SRC = WC_ROOT + "/Tools/city/out"
 DST = "/Game/WindowCleaning/Environment/City"
 MATD = "/Game/WindowCleaning/Environment/Materials"
 BATCH = 30

@@ -1,5 +1,158 @@
 # Progress
 
+> **PLAN (2026-12-19):** the order of work is now in `docs/roadmap.md` (goal: the Grand Opening, zones, then the
+> mystery). Phase 0, zones 1.1-1.6, 2.1 (stroke batching) and 2.3 (shop loop) built + AI-tested in PIE (developer to
+> play-test and to LOOK at the zone lights). Next: 2.4 open tests (two PCs, 3+ players), then Phase 3 (mystery: story
+> text first). The test save was deleted: a fresh "Host" starts at zone 1.
+> 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
+> are logged as "(AI, pending review)".
+
+## 2026-12-20 — G1: start-of-game guidance (welcome card + step line) — BUILT + AI-checked in PIE
+- Developer play-test: gondola stops at floor 1 (zone lock works), but nothing told the player what to do, and the
+  top-left zone line sat under the editor's yellow "[VSM] ... Job Queue overflow" debug message (editor-only on-screen
+  message, not our HUD; not shown in a packaged build; hide it in the editor with `DisableAllScreenMessages`).
+- `08_goal_hud.py` (WBP_HUD): welcome card in the centre (title, two-line story hook, the zone rule, first step),
+  shown for `WelcomeSeconds` (16, editable) or until the player is on the gondola; a step line above the key help
+  that follows the character: on foot -> walk to the gondola and press E; on the gondola -> hold E on UP / E
+  elsewhere for the rope; on the rope -> hold left mouse on the glass, W/S, A/D. Local only (owning pawn), no network.
+  Gondola is checked before on-foot (SpawnInGondola leaves bOnFoot set). Step text wraps inside its bar.
+- Checked in PIE (screenshots): card + "walk" line at start; card gone and the gondola line shown after
+  SpawnInGondola. The rope line was not seen on screen (same SelectString branch).
+
+## 2026-12-19 — F2: restored panes no longer trip the runaway-loop guard; unknown upgrade row no longer loops — FIXED + AI-tested in PIE
+- Found while testing the save: loading a tower with 25 touched panes stopped PIE's scripts with "Infinite loop
+  detected ... BP_GlassPanel" (log: runaway loop over 1,000,000 iterations in `SyncFromServer`). Every restored pane
+  rebuilt its mask inside the same script call as the manager's spawn, and the iterations add up. This was already
+  latent before saving: coming back to a fully cleaned floor restores 24 panes at once.
+  Fix (`04b_glass.py`): SpawnRow queues restored panes (`SyncQueue`) and the manager's Tick rebuilds `SyncPerFrame`
+  (2) per frame (`PopSync`); LoadGame recounts zones over the saved panes only (was all 16,896). Clients were never
+  affected (each pane syncs in its own OnRep). Checked: the same save loads, 23 full + 2 partial panes come back
+  right, queue empty within a second, no runaway warning.
+- 2.3 (`05_character.py`): `ServerBuyUpgrade` only accepts Trolley / Winch / Push / Lift; the last branch no longer
+  leads back into the pay chain. Checked: "Bogus" -> money unchanged, nothing set; "Trolley" -> -$300, level 1.
+- The rebuild prints two "success=False" lines half-way (the EventGraph is cleared while FlushStroke still calls
+  ServerStroke); the final compile is clean. Harmless, expected on every re-run of 05_character.
+
+## 2026-12-19 — N1: cleaning strokes batched (20 / s instead of every frame) — BUILT + AI-tested in 2-player PIE
+- `05_character.py`: the owner still predicts every frame, but `ServerStroke` (reliable) now goes out at most every
+  `StrokeSendInterval` (DA_Tuning, Network, 0.05 s) as one swept stroke over the batch's chord, plus when the panel
+  changes, scrubbing stops or the tool leaves the glass (`FlushStroke`). Amount = CleanPower x min(1, chord / tool
+  diameter), the same rule as per frame. Before: one reliable RPC per frame per scrubbing player, each multicast again
+  (8 players at 60 fps ~ 480 / s); now at most 20 per player. The host batches too (it does not predict; ~50 ms delay).
+- First full run of `00_tuning` + `05_character` + `05b_shop_ui` on this PC: 49 graphs, no errors, `rpc flags ok 15`;
+  WBP_Shop, WBP_HUD, BP_CleanerPC, BP_GlassManager recompile clean. Backup of the old BP_CleanerCharacter.uasset in
+  `Saved/claude/backup/`. One warning that came with the script as it was: `IsBoneHiddenByName` pruned (UpdateAvatar).
+- AI test (2-player PIE, scripted input on the CLIENT: IA_Clean held + IA_Look swinging for 6 s, from the gondola):
+  two panes partly cleaned, CleanSum server 67.0 / 43.2 = client 67.0 / 43.2, money identical on both. The RPC rate
+  itself was not measured (it follows from the code: one send per 0.05 s).
+- Test kit note: input can be injected from Python with `EnhancedInputLocalPlayerSubsystem.inject_input_vector_for_action`
+  every tick from a slate post-tick callback (find the subsystem with `unreal.ObjectIterator`, match `get_world()`).
+
+## 2026-12-19 — Z3: saving + the Grand Opening finale — BUILT + AI-tested in PIE (2 players for saving)
+- All in `04b_glass.py` (BP_GlassManager, server) + new `BP_TowerSave` (SaveGame), slot "Tower" (host's
+  `Saved/SaveGames/Tower.sav`, ~90 kB after one floor; grows ~3 kB per touched pane).
+- Saved: Money, TotalCleanedM2, LiftLvl, PaidSections, SectionDone (GameState); CurZone, bOpened, PaneDone, the
+  cleaned-pane pool (SaveIndex / SaveDone / SavePool, live panes stashed first) and every player's tool / Trolley /
+  Winch / Push levels by player name. When: every 60 s, right after a zone is finished, at the Grand Opening, and at
+  the host's EndPlay (leave to menu, quit, PIE stop). Nothing is written before anything was earned or cleaned.
+- Loaded once at BeginPlay after LoadZones; zone counts are recounted from PaneDone, so a changed DT_Zones keeps the
+  save usable; the lift level is re-applied to the gondola. `RestorePlayers` (2 Hz) gives a player their saved
+  loadout the first time they appear, then keeps their record current (PlayerStates are already gone at EndPlay).
+- Console: `ke * WipeSave` deletes the save and stops saving for this session (start over next time);
+  `ke * DebugFinishZone` counts the current zone as done (tests).
+- Finale (1.5): every zone done -> "The whole tower is clean! Ride to the roof ..." and the lift cap is the real top;
+  the gondola at the top -> `CheckOpening`: "THE GRAND OPENING! Skyline Tower is open ... N m2 of glass cleaned.",
+  bOpened saved, free play goes on. AI test: `DebugFinishZone` x14 -> "The whole tower is clean!", lift cap 1907 m,
+  gondola held UP (about 9 minutes) -> at 1907 m the Grand Opening notice appeared. (The real save was backed up
+  before and put back after.)
+- AI test (2-player PIE): cleaned 23 panes + bought a squeegee -> stop -> `Tower.sav` written -> new PIE session:
+  Money 440, zone 2, 23 panes clean (fraction 1.0, pane 24 at 0), on host and client. Player loadout: recorded
+  (PTool 1 for the buyer) but the restore itself cannot be shown in PIE, where player names change every session
+  (261, 263, 265 ...); in a real game the name is the PC / account name. Finale: see the line below.
+- Known: one save per PC (the host's); a client's purchases are saved on the host. PIE runs leave names in the save.
+## 2026-12-19 — Z2: zone lights, "locked" notice, zone table v2, economy pass — BUILT + AI-tested in PIE (values); lights NOT judged by eye
+- Build order: `02_material` -> `02b_environment` (only its M_Building part was run here: header + the materials
+  section up to `m_ground`) -> `04b_glass`. Data edits were applied to the assets by hand-run Python (below).
+- Zone lights (1.4): `interior.py zone_light(mat, inner, wp)` -> (shown, glow). Behind every tower window: dimmed to
+  `LitDark` (0.32) above `MPC_Stylize.LitZ`, full brightness + warm emissive `LitGlow` (0.9) below it. Used by M_Glass
+  (glow through the clean part of the pane only) and M_Building (after the distance fade, behind UseInterior, so only
+  our tower; `stylize(..., extra_emissive=)`). The manager publishes `GameState.LitZ` (replicated) = top of the last
+  finished zone and every machine copies it into the collection in `ApplyCap`. The tower starts dark and lights up
+  from the street. Knobs: MPC_Stylize LitDark / LitGlow.
+  Checked: both materials compile; in PIE after zone 1 GameState.LitZ = 820 and the collection reads 820. One editor
+  view with LitZ 2440 showed bright floors 1-7 and darker floors above; the matching dark frame could not be captured
+  (editor window minimised, viewport not redrawn), so brightness / colour still need a human look.
+- "Locked" notice (rest of 1.2): `NagLocked` (server, 2 Hz): UP held at the cap of a locked zone -> team notice "The
+  gondola is locked above zone N: clean X more windows here first", at most every 5 s. The last zone's completion says
+  "The whole tower is clean! Ride to the roof ...". Checked in PIE.
+- Zone table v2 (`DT_Zones` refilled): 14 zones of 1 / 2 / 3 / 5 / 8 / 12 / 20 / 32 / 48 / 64 / 96 / 128 / 144 / 141
+  floors, bonus $150 .. $25,000. Zone 1 = one floor, 21 of 24 windows (the 3-floor first zone was about an hour solo).
+- Economy (`DA_Tuning`, `DT_Tools` edited + script defaults): PricePerM2 25 -> 4, SectionBonus 500 -> 120; Double
+  squeegee Radius 25 -> 35, Rotating brush 30 -> 45 (the Double had the Large's width and a blade already cleans in
+  one pass, so it cleaned no faster). At $4 / m2 a floor pays $612; one player's full kit ($32,000) lasts to about
+  zone 7-8. Checked in PIE: zone 1 = 21 panes x 7.5 m2 x $4 + $150 = $780.
+- Not done: tool tiers beyond the brush (money has no use again once everything is bought), finale, saving.
+
+## 2026-12-19 — Z1: zones lock the tower (goal: the Grand Opening) — BUILT + AI-tested in 2-player PIE (developer to play-test)
+- Design: docs/decisions.md 2026-12-19. The tower is cleaned zone by zone; the gondola and the glass stop at the top
+  of the zone being worked until enough of its windows are clean.
+- Build order for this step: `00_zone_data` -> `04b_glass` -> `08_goal_hud` (after `07_menu`; it styles its own line,
+  `Tools/ui/ui_step2.py` knows it too). Nothing in the character, 03_panel, 04_state_hud or 07_menu changed.
+- `00_zone_data.py`: `FZoneRow` (Floors, Share, Bonus, Note) + `DT_Zones`, 12 zones of 3 / 5 / 8 / 12 / 20 / 32 / 48 /
+  64 / 96 / 128 / 144 / 144 floors, Share 0.85, bonus $300 .. $25,000. Provisional (AI, pending review): edit the
+  table. The last row always runs to the roof.
+- `04b_glass.py`, BP_GlassManager (it already owns every pane's lifetime): `LoadZones` (table -> ZoneLast / ZoneNeed /
+  ZoneTotal / ZoneBonus / ZoneNote), `CountDone` (server, 2 Hz: panes that just became bCompleted, remembered in
+  PaneDone[PanelIndex] so a pane streamed out and back is not counted twice), `Advance` (zone done: bonus to the pool,
+  team notice "Zone N is clean!", next zone), `Publish` (goal state onto the GameState, replicated: GoalZone / GoalZones /
+  GoalDone / GoalNeed / GoalTotal / LiftCap), `ApplyCap` (every machine copies LiftCap onto its gondola's MaxOffset).
+  `UpdateWindow` never spawns rows above the zone being worked (HiCap), so locked glass does not exist.
+- `08_goal_hud.py`: WBP_HUD gets a fourth info line `GoalText` ("Zone 2 / 12:  41 / 103 windows") from `UpdateGoal`,
+  refreshed 4 Hz by the widget's own timer; reads only the replicated GameState values.
+- AI test, PIE listen server + 1 client, values read on both worlds: start "Zone 1 / 12: 0 / 62 windows", LiftCap 1360,
+  only rows 0-2 exist; lift held UP stops at 1350 (one frame step under the cap; the test ran at 3 fps unfocused).
+  61 panes cleaned through the character's real ServerStroke -> "61 / 62", still locked. 62nd pane -> zone 2 on both
+  ("Zone 2 / 12: 0 / 103 windows"), +$300 bonus, notice on the GameState, LiftCap 2710, the held lift rises to 2707 and
+  stops, rows 0-7 exist. Not tested by hand; not tested: late join, 3+ players, the last zone / roof.
+- Not in this step: "Zone locked" notice when R is held at the cap (the goal line shows what is missing), zone lights
+  (1.4), finale (1.5), saving (1.6): zone progress is lost when the session ends.
+- Seen in the test: one 3-floor zone pays about $13,500 at $25 / m2, more than every tool for one player. The
+  economy question in docs/roadmap.md Phase 1 is real.
+
+## 2026-12-19 — P0.3: character script runs on a fresh clone; build scripts work in a non-English editor — DONE (not run: 05_character itself)
+- `05_character.py` read three clip speeds from the git-ignored `Tools/character/out/looks.json`. They are now mirrored
+  in the tracked `Tools/character/clip_speeds.json` (Run_F_H 272.2, Walk_F_H 157.3, Walk_L_H 80.8, read back from the
+  existing Blueprint's graph); the script uses looks.json when it is there and refreshes the mirror, else the mirror.
+- `bpkit.py` switches the editor to English for the session (not saved): node spawner keys such as
+  "SPAWN K2Node_GetArrayItem|Get (a copy)" and titles such as "Executes On Server" are display names and were not
+  found with the editor in Turkish (04b_glass failed on its first array node). Restart the editor to get the old
+  language back, or `unreal.InternationalizationLibrary.set_current_language("tr", False)`.
+- Editor access without a shell on the PC (this session): `Saved/claude/watch.py`, started once from the editor
+  console, runs `Saved/claude/job.py` when one appears and writes its prints to `Saved/claude/out.txt`.
+
+## 2026-12-19 — P0.2: fresh clone opens and builds on a second PC (UE 5.8.4) — DONE
+- Clone at `D:\DGD727\WindowCleaning` (GitHub Desktop, Git LFS initialised), UE 5.8.4 installed next to 5.9 from the
+  Epic Games Launcher (`D:\UE_5.8`). Opening the project built the game module + the vendored VibeUE from source
+  (about 2.5 minutes) and the editor came up on L_P0_Facade.
+- Checked in the editor console (read-only): `WC_ROOT` = `D:/DGD727/WindowCleaning`, bpkit loads through it, VibeUE
+  `BlueprintService` is there; BP_CleanerCharacter's EventGraph has 15 custom events, the 12 RPCs carry their
+  replication flags (RefreshRemote / RefreshHUD / DebugFall are plain events, as intended).
+- Not run on this PC: any full build script. `05_character` would stop at the missing `looks.json` after its first
+  edits, so it must not be run on a clone without that file. No EOS credentials here (LAN mode).
+- The team stays on 5.8: assets saved in 5.9 do not open in 5.8, and 5.8 / 5.9 builds cannot join each other.
+
+## 2026-12-19 — P0.1: build scripts find the project folder themselves — BUILT (path lookup + bpkit load verified in the editor; no full script run yet)
+- Every `Tools/build/*.py` that named `C:/Dev/Unreal/WindowCleaning` (17 files) now starts with
+  `WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")` and builds its
+  paths from it (bpkit / tuning / interior / stylize loads, city + character + texture + scad source folders).
+  `Tools/ui/ui_step1.py` and `ui_step3.py` (were `C:/WC`) do the same. No logic changed.
+- To check on any machine: editor open, `python -I Tools/run_build.py 00_tuning` -> "compiled".
+- Found while reading, not fixed here: `Tools/character/out/looks.json` is git-ignored but `05_character.py` needs
+  it (a fresh clone cannot rebuild the character); no save game exists; `ServerBuyUpgrade` loops on an unknown row
+  name. All three are steps in docs/roadmap.md.
+- CLAUDE.md "Paths & build" and docs/decisions.md updated (any plain-ASCII path); docs/roadmap.md added.
+
+> Earlier note:
 > **STOPPED HERE (2026-11-09):** W1 wind gusts + F1 fall / safety line / gondola rescue BUILT + AI-tested (single
 > player). Next: rope tangling (T2), then a 2-player test of falls and gusts. R1 soft rope: developer to feel-test.
 > **C++ was patched with Live Coding only: run the UBT build the next time the editor is closed**, otherwise the

@@ -10,7 +10,8 @@ Builds:
   L_MainMenu        empty map with the menu game mode (GameDefaultMap in DefaultEngine.ini)
 Run after 01_input (IA_Menu), 04_state_hud (WBP_HUD) and 06_level (BP_CleanerGameMode).
 """
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 KML, KSL, SL, TL = "KismetMathLibrary", "KismetSystemLibrary", "KismetStringLibrary", "KismetTextLibrary"
 WS = unreal.WidgetService
 UI, BPD, IN = "/Game/WindowCleaning/UI", "/Game/WindowCleaning/Blueprints", "/Game/WindowCleaning/Input"

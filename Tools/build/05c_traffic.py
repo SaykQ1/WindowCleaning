@@ -6,7 +6,8 @@ locally on every machine (not replicated: purely visual, no network cost); signa
 Per car (StepCar): follow the car ahead in the lane (fixed cyclic order, no overtaking), brake for the next stop line
 while the signal is red / yellow (unless too close to stop on yellow), wrap to the lane start at the lane end.
 """
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 KML, KSL, KAL = "KismetMathLibrary", "KismetSystemLibrary", "KismetArrayLibrary"
 BPD = "/Game/WindowCleaning/Blueprints"
 bp = f"{BPD}/BP_Traffic"

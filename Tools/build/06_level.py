@@ -1,4 +1,5 @@
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 BPD = "/Game/WindowCleaning/Blueprints"
 
 # ------------------------------------------------------------------ GameMode
@@ -162,7 +163,7 @@ for k, v in {"text": unreal.Text("SKYLINE  TOWER"), "world_size": 55.0, "horizon
 import json
 box("Water", (0, 0, -350), (40000000, 40000000, 100), folder="P0/City", mat=f"{ENV}/Materials/M_Water")   # 400 km
 CITY = f"{ENV}/City"
-manifest = json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/city/out/manifest.json"))["tiles"]
+manifest = json.load(open(WC_ROOT + "/Tools/city/out/manifest.json"))["tiles"]
 missing = [t for t in manifest if not EAL.does_asset_exist(f"{CITY}/{t}")]
 assert not missing, f"run 02c_city until 'remaining 0' first ({len(missing)} tiles missing)"
 for t in manifest:
@@ -171,13 +172,13 @@ for t in manifest:
 print("city blocks", len(manifest), "tiles")
 
 # street traffic (cosmetic, local on every machine): lanes from Tools/city traffic.json, cars placed here
-traffic = json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/city/out/traffic.json"))
+traffic = json.load(open(WC_ROOT + "/Tools/city/out/traffic.json"))
 import random as _random
 trng = _random.Random(5)
 tr = spawn(unreal.load_class(None, f"{BPD}/BP_Traffic.BP_Traffic_C"), (0, 0, 0), folder="P0/City", label="Traffic")
 L = {"LaneStart": [], "LaneDir": [], "LaneLen": [], "LaneGroup": [], "LaneStopFirst": [], "LaneStopCount": [], "StopS": []}
 C = {"CarLane": [], "CarS": [], "CarV": [], "CarLeader": [], "CarNext": [], "CarType": [], "CarHalf": [], "CarColor": [], "CarInst": []}
-HALF = json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/city/out/manifest.json"))["vehicles"]
+HALF = json.load(open(WC_ROOT + "/Tools/city/out/manifest.json"))["vehicles"]
 TYPE_MESH = ["SM_Car", "SM_Taxi", "SM_Suv", "SM_Van", "SM_Bus"]
 PAINT = [(0.75, 0.10, 0.08), (0.10, 0.22, 0.55), (0.92, 0.92, 0.90), (0.08, 0.08, 0.09), (0.55, 0.57, 0.60), (0.12, 0.40, 0.25), (0.85, 0.45, 0.10)]
 for li, ln in enumerate(traffic["lanes"]):
