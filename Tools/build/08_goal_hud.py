@@ -1,0 +1,201 @@
+"""HUD goal line for the Grand Opening (docs/roadmap.md Phase 1.3): "Zone 2 / 14:  41 / 102 windows", plus the
+start-of-game guidance (welcome card + "next step" line, see the guidance section below).
+
+Adds GoalText as a fourth line of WBP_HUD's info box and UpdateGoal, which reads the replicated goal state from the
+GameState (GoalZone / GoalZones / GoalDone / GoalNeed, written by BP_GlassManager on the server, 04b_glass.py), so the
+line is right on the host, on clients and after a late join. The widget refreshes itself four times a second from its
+own timer (Construct -> RefreshGoal): nothing in the character or in UpdateHUD changes.
+
+Additive: touches only its own widget, function and event nodes. Run after 04_state_hud (WBP_HUD), 04b_glass (goal
+variables) and 07_menu; re-run it after any of those. The cartoon skin (Tools/ui/ui_step2.py) knows GoalText too.
+"""
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
+KML, KSL, SL, TL = "KismetMathLibrary", "KismetSystemLibrary", "KismetStringLibrary", "KismetTextLibrary"
+WS = unreal.WidgetService
+GSC = "BP_CleaningGameState_C"
+hud = "/Game/WindowCleaning/UI/WBP_HUD"
+eg = "EventGraph"
+assert BS.variable_exists("/Game/WindowCleaning/Blueprints/BP_CleaningGameState", "GoalZones"), "goal variables missing (run 04b_glass first)"
+
+# ------------------------------------------------------------------ widget
+if not WS.widget_exists(hud, "GoalText"):
+    assert WS.add_component(hud, "TextBlock", "GoalText", "InfoBox", True), "GoalText"
+WS.set_property(hud, "GoalText", "Text", "")
+WS.set_property(hud, "GoalText", "Font.Size", "26")
+WS.set_property(hud, "GoalText", "ShadowOffset", "(X=2.0,Y=2.0)")
+WS.set_property(hud, "GoalText", "ShadowColorAndOpacity", "(R=0.0,G=0.0,B=0.0,A=0.8)")
+WS.set_property(hud, "GoalText", "ColorAndOpacity", "(SpecifiedColor=(R=1.0,G=0.85,B=0.2,A=1.0),ColorUseRule=UseColor_Specified)")
+WS.set_property(hud, "InfoBox", "Size Y", "205")      # four lines now (04_state_hud sets 160 for three)
+compile_bp(hud)
+
+# ------------------------------------------------------------------ UpdateGoal: GameState goal -> GoalText
+func(hud, "UpdateGoal")
+entry, _ = entry_result(hud, "UpdateGoal")
+g = G(hud, "UpdateGoal")
+gsc = g.node("cast", {"target_class": "BP_CleaningGameState"}, {"Object": R(g.call("GameplayStatics", "GetGameState"))}, "cast")
+gsr = (gsc, "AsBP Cleaning Game State")
+mg = lambda m: (g.node("member_get", {"member": m, "class": GSC}, {"self": gsr}, "mg"), m)
+istr = lambda v: R(g.call(SL, "Conv_IntToString", InInt=v))
+cat = lambda a, b: R(g.call(SL, "Concat_StrStr", A=a, B=b))
+work = cat(cat(cat(cat(cat(cat(cat("Zone ", istr(R(g.call(KML, "Add_IntInt", A=mg("GoalZone"), B=1)))), " / "), istr(mg("GoalZones"))),
+                       ":  "), istr(mg("GoalDone"))), " / "), cat(istr(mg("GoalNeed")), " windows"))
+line = g.call(KML, "SelectString", A="", bPickA=R(g.call(KML, "LessEqual_IntInt", A=mg("GoalZones"), B=0)),
+              B=R(g.call(KML, "SelectString", A="Tower clean - ride to the roof!", B=work,
+                         bPickA=R(g.call(KML, "GreaterEqual_IntInt", A=mg("GoalZone"), B=mg("GoalZones"))))))
+st = g.call("TextBlock", "SetText", target=R(g.get("GoalText"), "GoalText"), InText=R(g.call(TL, "Conv_StringToText", InString=R(line))))
+g.exec_((entry, "then"), (gsc, "execute"))
+g.exec_((gsc, "then"), st)
+g.flush()
+compile_bp(hud)
+
+# ================================================================== start-of-game guidance (developer, 2026-12-20:
+# "no guidance at game start"). Welcome card (centre): story + goal, shown WelcomeSeconds after the HUD appears and gone
+# at once when the player first steps onto the gondola. Step line (bottom centre): the next thing to do, from the
+# owning character's state (street -> gondola -> rope). Both refreshed by the same 4 Hz timer (UpdateGuide).
+CHC = "BP_CleanerCharacter_C"
+TITLE = "SKYLINE TOWER  -  THE GRAND OPENING"
+BODY = ("Ten years ago the tower's opening was cancelled the night before. Now the owner wants it open, "
+        "and your crew has the job of a lifetime: every window, from the street to the roof.")
+GOAL = ("Clean zone by zone. The gondola only rises once a zone is clean enough, "
+        "and every finished zone lights up.")
+STEP_FOOT = "Walk to the gondola and press E to step on"
+STEP_GONDOLA = "Hold E on the UP button to ride up   -   E anywhere else: step onto your rope"
+STEP_ROPE = "Hold left mouse on the glass to clean   -   W/S: rope   -   A/D: slide"
+
+# ------------------------------------------------------------------ guide widgets (welcome card + step line)
+def add(kind, name, parent):
+    if not WS.widget_exists(hud, name):
+        assert WS.add_component(hud, kind, name, parent, True), name
+    WS.set_property(hud, name, "bIsVariable", "True")     # the graph reads them (SetVisibility / SetText)
+
+
+def lay(name, ax, ay, px, py, sx, sy):
+    for k, v in {"Anchor Min X": ax, "Anchor Max X": ax, "Anchor Min Y": ay, "Anchor Max Y": ay,
+                 "Alignment X": ax, "Alignment Y": ay, "Position X": px, "Position Y": py, "Size X": sx, "Size Y": sy}.items():
+        WS.set_property(hud, name, k, str(v))
+
+
+add("Border", "WelcomeBg", "Root")
+add("VerticalBox", "WelcomeBox", "Root")
+for n in ("WelcomeTitle", "WelcomeBody", "WelcomeGoal", "WelcomeStart"):
+    add("TextBlock", n, "WelcomeBox")
+add("Border", "StepBg", "Root")
+add("TextBlock", "StepText", "Root")
+lay("WelcomeBg", 0.5, 0.42, 0, 0, 900, 360)
+lay("WelcomeBox", 0.5, 0.42, 0, 0, 820, 300)
+lay("StepBg", 0.5, 1, 0, -58, 1120, 56)
+lay("StepText", 0.5, 1, 0, -66, 1080, 40)
+for n, z in (("WelcomeBg", 20), ("WelcomeBox", 21), ("StepBg", 10), ("StepText", 11)):
+    WS.set_property(hud, n, "ZOrder", str(z))
+for n, t in (("WelcomeTitle", TITLE), ("WelcomeBody", BODY), ("WelcomeGoal", GOAL), ("WelcomeStart", "Start: " + STEP_FOOT + ".")):
+    WS.set_property(hud, n, "Text", t)
+    WS.set_property(hud, n, "Justification", "Center")
+    WS.set_property(hud, n, "AutoWrapText", "True")
+WS.set_property(hud, "StepText", "Justification", "Center")
+WS.set_property(hud, "StepText", "Text", "")
+WS.set_property(hud, "StepText", "AutoWrapText", "True")   # never spill past the bar
+for n in ("WelcomeBg", "WelcomeBox", "StepBg"):
+    WS.set_property(hud, n, "Visibility", "HitTestInvisible")
+# plain look first (works without the skin)
+WS.set_property(hud, "WelcomeBg", "BrushColor", "(R=0.02,G=0.03,B=0.08,A=0.85)")
+WS.set_property(hud, "StepBg", "BrushColor", "(R=0.02,G=0.03,B=0.08,A=0.7)")
+for n, size in (("WelcomeTitle", 34), ("WelcomeBody", 22), ("WelcomeGoal", 22), ("WelcomeStart", 24), ("StepText", 24)):
+    WS.set_property(hud, n, "Font.Size", str(size))
+    WS.set_property(hud, n, "ShadowOffset", "(X=2.0,Y=2.0)")
+YELLOW = "(SpecifiedColor=(R=1.0,G=0.78,B=0.1,A=1.0),ColorUseRule=UseColor_Specified)"
+for n in ("WelcomeTitle", "WelcomeStart", "StepText"):
+    WS.set_property(hud, n, "ColorAndOpacity", YELLOW)
+compile_bp(hud)
+
+# cartoon skin, when it is there (helpers only; ui_step2 itself is not run)
+if EAL.does_asset_exist("/Game/WindowCleaning/UI/Fonts/F_LilitaOne"):
+    exec(open(WC_ROOT + "/Tools/ui/ui_step2.py", encoding="utf-8").read().split("try:\n    # ----")[0])
+    panel_bg(hud, "WelcomeBg", "T_Panel_Dark", margin=0.3, tint="(R=1.0,G=1.0,B=1.0,A=0.94)")
+    panel_bg(hud, "StepBg", "T_Panel_Dark", margin=0.3, tint="(R=1.0,G=1.0,B=1.0,A=0.82)")
+    font(hud, "WelcomeTitle", 38, color="(R=1.0,G=0.78,B=0.1,A=1.0)", outline=3)
+    font(hud, "WelcomeBody", 24)
+    font(hud, "WelcomeGoal", 24)
+    font(hud, "WelcomeStart", 26, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
+    font(hud, "StepText", 24, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
+    print("skin", out)
+for n, pad in (("WelcomeTitle", "(Left=0,Top=0,Right=0,Bottom=14)"), ("WelcomeBody", "(Left=0,Top=0,Right=0,Bottom=12)"),
+               ("WelcomeGoal", "(Left=0,Top=0,Right=0,Bottom=18)")):
+    WS.set_property(hud, n, "Slot.Padding", pad)
+compile_bp(hud)
+
+# ------------------------------------------------------------------ variables
+var(hud, "WelcomeUntil", "float", "-1.0")       # game time the welcome card hides at (-1 = not started)
+var(hud, "WelcomeSeconds", "float", "16.0", editable=True)
+var(hud, "bWelcomeDone", "bool", "false")
+compile_bp(hud)
+
+# ------------------------------------------------------------------ UpdateGuide: welcome card + step line
+func(hud, "UpdateGuide")
+entry, _ = entry_result(hud, "UpdateGuide")
+g = G(hud, "UpdateGuide")
+gv = lambda n: R(g.get(n), n)
+now = lambda: R(g.call(KSL, "GetGameTimeInSeconds"))
+vis = lambda w, v: g.call("Widget", "SetVisibility", target=R(g.get(w), w), InVisibility=v)
+pawn = g.call("UserWidget", "GetOwningPlayerPawn")
+cast = g.node("cast", {"target_class": "BP_CleanerCharacter"}, {"Object": R(pawn)}, "cast")
+ch = (cast, "AsBP Cleaner Character")
+cm = lambda m: (g.node("member_get", {"member": m, "class": CHC}, {"self": ch}, "mg"), m)
+# welcome: start the clock on the first update; done after WelcomeSeconds or once the player is on the gondola
+first = g.branch(R(g.call(KML, "Less_DoubleDouble", A=gv("WelcomeUntil"), B=0.0)))
+sUntil = g.set("WelcomeUntil", R(g.call(KML, "Add_DoubleDouble", A=now(), B=gv("WelcomeSeconds"))))
+over = g.branch(R(g.call(KML, "BooleanOR", A=cm("bOnGondola"),
+                         B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=now(), B=gv("WelcomeUntil"))))))
+sDone = g.set("bWelcomeDone", "true")
+hideW = [vis("WelcomeBg", "Collapsed"), vis("WelcomeBox", "Collapsed")]
+showW = [vis("WelcomeBg", "HitTestInvisible"), vis("WelcomeBox", "HitTestInvisible")]
+done = g.branch(gv("bWelcomeDone"))
+# step line from the character's state
+# gondola wins over on-foot: SpawnInGondola leaves bOnFoot set, so check it first
+step = g.call(KML, "SelectString", A=STEP_GONDOLA, bPickA=cm("bOnGondola"),
+              B=R(g.call(KML, "SelectString", A=STEP_FOOT, B=STEP_ROPE, bPickA=cm("bOnFoot"))))
+st = g.call("TextBlock", "SetText", target=gv("StepText"), InText=R(g.call(TL, "Conv_StringToText", InString=R(step))))
+showS = [vis("StepBg", "HitTestInvisible"), vis("StepText", "HitTestInvisible")]
+hideS = [vis("StepBg", "Collapsed"), vis("StepText", "Collapsed")]
+g.exec_((entry, "then"), (cast, "execute"))      # GetOwningPlayerPawn is pure
+g.exec_((cast, "CastFailed"), *hideS, *hideW)
+g.exec_((cast, "then"), (first, "execute"))
+g.exec_((first, "then"), sUntil, (done, "execute"))
+g.exec_((first, "else"), (done, "execute"))
+g.exec_((done, "else"), (over, "execute"))
+g.exec_((over, "then"), sDone, *hideW, st)
+g.exec_((over, "else"), *showW, st)
+g.exec_((done, "then"), *hideW, st)
+g.exec_(st, *showS)
+g.flush()
+compile_bp(hud)
+
+# ------------------------------------------------------------------ EventGraph: Construct -> 4 Hz timer -> UpdateGoal
+# our own nodes from an earlier run go first (07_menu's Tick chain for the crew code is left alone)
+for n in BS.get_nodes_in_graph(hud, eg, 0, "", False):
+    t = (n.node_title or "").splitlines()[0] if n.node_title else ""
+    if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide"):
+        BS.delete_node(hud, eg, n.node_id)
+g = G(hud, eg)
+con = g.event("Construct")
+tmr = g.call(KSL, "K2_SetTimerDelegate", Time=0.25, bLooping="true")
+ev = g.node("custom_event", {"name": "RefreshGoal"}, {}, "ce")
+g.link((ev, "OutputDelegate"), (tmr, "Delegate"))
+upd0, upd1 = g.key("FUNC WBP_HUD_C::UpdateGoal"), g.key("FUNC WBP_HUD_C::UpdateGoal")
+gd0, gd1 = g.key("FUNC WBP_HUD_C::UpdateGuide"), g.key("FUNC WBP_HUD_C::UpdateGuide")
+g.exec_(con, upd0, gd0, tmr)
+g.exec_(ev, upd1, gd1)
+g.flush()
+
+# same look as the other info lines when the cartoon skin is there (helpers only; ui_step2 itself is not run)
+if EAL.does_asset_exist("/Game/WindowCleaning/UI/Fonts/F_LilitaOne") and WS.widget_exists(hud, "InfoBg"):
+    exec(open(WC_ROOT + "/Tools/ui/ui_step2.py", encoding="utf-8").read().split("try:\n    # ----")[0])
+    place(hud, "InfoBg", 0, 0, 22, 18, 540, 200)
+    place(hud, "InfoBox", 0, 0, 52, 30, 500, 182)
+    font(hud, "GoalText", 28, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
+    print("skin", out)
+ok = compile_bp(hud)
+print("goal hud", ok, [(n.node_type, (n.node_title or "").splitlines()[0]) for n in BS.get_nodes_in_graph(hud, eg, 0, "", False)
+                       if (n.node_title or "").splitlines()[0] in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal")])
+if ok[0]:
+    EAL.save_asset(hud)
