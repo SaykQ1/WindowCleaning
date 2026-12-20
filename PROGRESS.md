@@ -7,6 +7,16 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — R1: LICENSES.md (0.5) + release security scan (Phase 5) — DONE
+- `LICENSES.md`: what ships (ithappy City Characters, Lilita One OFL, UE / EOS), what is ours (textures, mystery
+  drawings, sound, music, UI art, meshes, texts) and tools only (VibeUE MIT editor-only, ACE-Step MIT, Blender,
+  OpenSCAD, Python libs, gitleaks, semgrep). **Open: VERIFY the ithappy pack's licence covers an Unreal game and a
+  commercial release** (it came through the team's Unity repo); nothing marked VERIFY may ship.
+- gitleaks 8.30.1 (winget) over 105 commits: 1 finding, the Android File Server SecurityToken in DefaultEngine.ini
+  (editor-generated LAN token, not shipped): accepted in `.gitleaksignore`, rescan clean. The EOS secret
+  (Config/UserEngine.ini) was never committed. semgrep (p/default, metrics off): 12 findings, all in dev tools
+  (exec in the job runner, globals in test scripts, http to 127.0.0.1); none in Source/. Report: `docs/security.md`.
+
 ## 2026-12-20 — P2: panel CPU measured (roadmap 2.2) — MEASURED in PIE, one change
 - Server side, Blueprint, timed from Python around single calls (median of 5; RTX 4070 laptop, editor + PIE running):
   ApplyStroke sponge 20 cm 0.40 ms, squeegee 80 cm 1.33 ms; SyncFromServer (whole pane, 3000 cells) 7.55 ms;

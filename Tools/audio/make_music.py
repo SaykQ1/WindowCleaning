@@ -17,14 +17,16 @@ API = os.environ.get("ACESTEP_API", "http://127.0.0.1:8001")
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "Saved", "music")
 
+# (name, seconds, seed, bpm, key, prompt). The language model step is skipped (use_cot_* off, metas given): with the
+# editor sharing an 8 GB GPU it sat at "Generating CoT metadata" for 7+ minutes; DiT-only text2music is enough here.
 TRACKS = [
-    ("M_Work", 120, 4111,
+    ("M_Work", 120, 4111, 88, "F major",
      "calm cheerful work music loop, soft electric piano, mellow bass, gentle brush drums, light glockenspiel, warm "
      "sunny city afternoon, relaxed, cozy, cartoon game soundtrack, 88 BPM, instrumental"),
-    ("M_Theme", 90, 2207,
+    ("M_Theme", 90, 2207, 104, "C major",
      "playful cartoon city theme, ukulele, pizzicato strings, glockenspiel, whistled melody, light hand percussion, "
      "bouncy and warm, a little mischievous, video game title music, 104 BPM, instrumental"),
-    ("M_Opening", 45, 909,
+    ("M_Opening", 45, 909, 96, "D major",
      "triumphant grand opening celebration fanfare, brass section, strings, timpani, cymbals, joyful, emotional, "
      "ribbon cutting ceremony, orchestral, instrumental"),
 ]
@@ -59,13 +61,16 @@ def find(obj, key):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for name, dur, seed, prompt in TRACKS:
+    for name, dur, seed, bpm, key, prompt in TRACKS:
         dst = os.path.join(OUT, name + ".flac")
         if os.path.exists(dst):
             print(name, "already there"); continue
         t0 = time.time()
         ans = post("/release_task", {"prompt": prompt, "lyrics": "[Instrumental]", "audio_duration": dur,
-                                     "audio_format": "flac", "use_random_seed": False, "seed": seed, "batch_size": 1})
+                                     "audio_format": "flac", "use_random_seed": False, "seed": seed, "batch_size": 1,
+                                     "thinking": False, "use_cot_caption": False, "use_cot_language": False,
+                                     "use_format": False, "bpm": bpm, "key_scale": key, "time_signature": "4",
+                                     "inference_steps": 8})
         tid = find(ans, "task_id")
         print(name, "task", tid, flush=True)
         while True:

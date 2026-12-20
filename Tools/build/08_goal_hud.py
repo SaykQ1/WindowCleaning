@@ -248,7 +248,18 @@ if HAS_AUDIO:   # a found mystery sparkles, a finished zone / the opening gets t
     pzone = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/S_ZoneClear.S_ZoneClear")
     g.exec_((fresh, "then"), seen, tH, tB, until, (isfind, "execute"))
     g.exec_((isfind, "then"), pfind, (showing, "execute"))
-    g.exec_((isfind, "else"), pzone, (showing, "execute"))
+    if EAL.does_asset_exist(f"{AUD}/Music/M_Opening"):
+        for _n, _t, _d in (("MusicAC", "UAudioComponent", ""), ("MusicStage", "int", "0")):
+            var(hud, _n, _t, _d)          # also declared with UpdateSounds below; UpdateNote is built first
+        isopen = g.branch(R(g.call(KML, "EqualEqual_IntInt", A=mg("NoteKind"), B=2)))
+        fade = g.call("AudioComponent", "FadeOut", target=R(g.get("MusicAC"), "MusicAC"), FadeOutDuration=2.0, FadeVolumeLevel=0.0)
+        popen = g.call("GameplayStatics", "PlaySound2D", Sound=f"{AUD}/Music/M_Opening.M_Opening", VolumeMultiplier=0.8)
+        sOpen = g.set("MusicStage", 3)
+        g.exec_((isfind, "else"), (isopen, "execute"))
+        g.exec_((isopen, "then"), fade, popen, sOpen, (showing, "execute"))
+        g.exec_((isopen, "else"), pzone, (showing, "execute"))
+    else:
+        g.exec_((isfind, "else"), pzone, (showing, "execute"))
 else:
     g.exec_((fresh, "then"), seen, tH, tB, until, (showing, "execute"))
 g.exec_((fresh, "else"), (showing, "execute"))
@@ -262,9 +273,32 @@ compile_bp(hud)
 # starts (GameState.GustStartAt, server clock); S_Locked with the team notice "The gondola is locked ...".
 if HAS_AUDIO:
     var(hud, "ScrubAC", "UAudioComponent")
+    var(hud, "MusicAC", "UAudioComponent")
+    var(hud, "MusicStage", "int", "0")          # 0 nothing yet, 1 theme playing, 2 work loop, 3 opening
+    var(hud, "MusicVolume", "float", "0.35", editable=True)
     var(hud, "SeenGust", "float", "0.0")
     var(hud, "SeenNotice", "int", "-1")
     compile_bp(hud)
+    MUS = AUD + "/Music"
+    HAS_MUSIC = EAL.does_asset_exist(f"{MUS}/M_Work") and EAL.does_asset_exist(f"{MUS}/M_Theme")
+    if HAS_MUSIC:
+        func(hud, "UpdateMusic")
+        entry, _ = entry_result(hud, "UpdateMusic")
+        g = G(hud, "UpdateMusic")
+        gv = lambda n: R(g.get(n), n)
+        st0 = g.branch(R(g.call(KML, "EqualEqual_IntInt", A=gv("MusicStage"), B=0)))
+        st1 = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "EqualEqual_IntInt", A=gv("MusicStage"), B=1)),
+                                 B=R(g.call(KML, "Not_PreBool", A=R(g.call("AudioComponent", "IsPlaying", target=gv("MusicAC"))))))))
+        th = g.call("GameplayStatics", "SpawnSound2D", Sound=f"{MUS}/M_Theme.M_Theme", VolumeMultiplier=gv("MusicVolume"), bAutoDestroy="false")
+        s1 = [g.set("MusicAC", (th, "ReturnValue")), g.set("MusicStage", 1)]
+        wk = g.call("GameplayStatics", "SpawnSound2D", Sound=f"{MUS}/M_Work.M_Work", VolumeMultiplier=gv("MusicVolume"), bAutoDestroy="false")
+        s2 = [g.set("MusicAC", (wk, "ReturnValue")), g.set("MusicStage", 2)]
+        g.exec_((entry, "then"), (st0, "execute"))
+        g.exec_((st0, "then"), th, *s1)
+        g.exec_((st0, "else"), (st1, "execute"))
+        g.exec_((st1, "then"), wk, *s2)
+        g.flush()
+        compile_bp(hud)
     func(hud, "UpdateSounds")
     entry, _ = entry_result(hud, "UpdateSounds")
     g = G(hud, "UpdateSounds")
@@ -308,6 +342,10 @@ if HAS_AUDIO:
     g.exec_((first, "else"), (newn, "execute"))
     g.exec_((newn, "then"), seenN, lplay)
     g.exec_((newn, "else"), seenO)
+    if HAS_MUSIC:   # stage 0 -> theme once; theme over -> work loop (stage 3, the opening, is set by UpdateNote)
+        tail = g.key("FUNC WBP_HUD_C::UpdateMusic")
+        for src in (sync, lplay, seenO):
+            g.exec_(src, tail)
     g.flush()
     compile_bp(hud)
 

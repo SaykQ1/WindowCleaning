@@ -1,0 +1,3 @@
+# gitleaks: accepted findings (docs/security.md says why). One fingerprint per line.
+# AndroidFileServer SecurityToken: an editor-generated local token for pushing builds to an Android device over the LAN; not a cloud or account secret, not shipped (bIncludeInShipping=False)
+d8c71810ca88a59d70411122a23dcea2585664b7:Config/DefaultEngine.ini:generic-api-key:50
