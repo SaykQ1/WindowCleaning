@@ -31,3 +31,9 @@
   an absolute machine path back into this file.
 - Optional personal MCP servers (e.g. OpenSCAD for `Tools/scad/`) go in your user scope
   (`claude mcp add --scope user ...`), not in `.mcp.json`: their paths differ per machine.
+
+## Checks
+- `python Tools/check.py` (seconds): compiles every `Tools/` script, validates the JSON configs, rejects hard-coded
+  machine paths in `Tools/` and a tracked `Config/UserEngine.ini`. Runs as a Stop hook (`.claude/settings.json`).
+- `Config/UserEngine.ini` holds the EOS client secret: agents may not read it (deny rule), and it must stay
+  git-ignored, because a leaked secret cannot be taken back.

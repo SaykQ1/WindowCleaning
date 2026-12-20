@@ -23,5 +23,18 @@
     "ask": [
       "Bash(git push*)"
     ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python Tools/check.py --hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
   }
 }
