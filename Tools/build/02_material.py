@@ -38,6 +38,15 @@ for name in ("T_GlassDirt", "T_BrushRound", "T_BrushBlade"):
     EAL.save_asset(f"{TD}/{name}")
     print("texture", name, tex.blueprint_get_size_x(), tex.blueprint_get_size_y())
 
+if EAL.does_asset_exist(f"{TD}/T_MysteryAtlas"):     # Victor's dust drawings (make_mystery.py): colour, sRGB, with alpha
+    tex = unreal.load_asset(f"{TD}/T_MysteryAtlas")
+    tex.set_editor_property("srgb", True)
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+    tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+    tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    EAL.save_asset(f"{TD}/T_MysteryAtlas")
+    print("texture T_MysteryAtlas", tex.blueprint_get_size_x(), tex.blueprint_get_size_y())
+
 
 def material(name):
     path = f"{D}/{name}"
@@ -177,10 +186,34 @@ ioff = vparam("InteriorOffset", (-200.0, 0.0, 0.0), -1100, -600)   # side-face p
 room = interior_node(mat, iwp, icp, icell, ioff, -800, -850, fallback=glass)
 room, room_glow = zone_light(mat, room, iwp, -650, -1250)   # dark behind the glass until the zone is finished
 behind = lerp(room, glass, sparam("GlassTint", 0.3, -650, -950), -500, -850)
+# mystery drawing on the inside of the glass (roadmap 3.3): atlas cell MysteryIdx (-1 = none, set per pane by
+# BP_GlassPanel from DT_Mystery). It sits behind the dirt, so cleaning the outside reveals it; a little glow keeps it
+# readable in the dark, unfinished zones. MysteryFlipU mirrors it if the pane's U runs the other way.
+midx = sparam("MysteryIdx", -1.0, -1100, -1500)
+mflip = sparam("MysteryFlipU", 0.0, -1100, -1420)
+muv = E(unreal.MaterialExpressionCustom, -900, -1460)
+muv.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+muv.set_editor_property("code", "float i = max(Idx, 0.0); float u = lerp(UV.x, 1.0 - UV.x, Flip);"
+                                " return float2((u + fmod(i, 4.0)) * 0.25, (saturate(UV.y) + floor(i / 4.0)) * 0.5);")
+_ins = []
+for _n in ("UV", "Idx", "Flip"):
+    _ci = unreal.CustomInput(); _ci.set_editor_property("input_name", _n); _ins.append(_ci)
+muv.set_editor_property("inputs", _ins)
+link(tc, muv, "UV"); link(midx, muv, "Idx"); link(mflip, muv, "Flip")
+mtex = E(unreal.MaterialExpressionTextureSample, -700, -1460)
+mtex.set_editor_property("texture", unreal.load_asset(f"{TD}/T_MysteryAtlas"))
+mtex.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+link(muv, mtex, "UVs")
+mon = unary(SAT, op(MUL, op(ADD, midx, 0.5, -900, -1600), 1000.0, -750, -1600), -600, -1600)
+mink = op(MUL, (mtex, "A"), mon, -450, -1500)
+mrgb = (mtex, "RGB")
+behind = lerp(behind, mrgb, mink, -300, -1000)
+mglow = op(MUL, op(MUL, mrgb, mink, -300, -1600), sparam("MysteryGlow", 0.35, -450, -1700), -150, -1600)
 base = lerp(behind, dcol, cover, 450, -400)
 MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
 # lit floors glow through the clean part of the pane (dirt hides the light)
-MEL.connect_material_property(op(MUL, room_glow, op(SUB, 1.0, cover, 250, -1150), 450, -1200), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+MEL.connect_material_property(op(MUL, op(ADD, room_glow, mglow, 250, -1300), op(SUB, 1.0, cover, 250, -1150), 450, -1200), "",
+                              unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 MEL.connect_material_property(lerp(sparam("GlassMetallic", 0.3, 250, 100), 0.0, cover, 450, 100), "", unreal.MaterialProperty.MP_METALLIC)
 MEL.connect_material_property(lerp(sparam("GlassRoughness", 0.12, 250, 250), 0.78, cover, 450, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
 MEL.connect_material_property(lerp(0.5, 0.25, cover, 450, 400), "", unreal.MaterialProperty.MP_SPECULAR)

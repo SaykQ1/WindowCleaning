@@ -48,7 +48,10 @@ def clean_panes(first, count):
     todo = [p for p in ps if p.get_editor_property("PanelIndex") >= first][:count]
     for p in todo:
         loc = p.get_actor_location()
-        ch.call_method("ServerStroke", (p, loc, loc, 400.0, 400.0, 1.0))
+        # a real swipe (From != To): the clean mask is painted with stamps ALONG the stroke, so a zero-length stroke
+        # cleans the gameplay grid but leaves the picture dirty
+        a, b = unreal.Vector(loc.x, loc.y, loc.z - 120.0), unreal.Vector(loc.x, loc.y, loc.z + 120.0)
+        ch.call_method("ServerStroke", (p, a, b, 400.0, 400.0, 1.0))
     print("stroked", len(todo), "panes from index", first, "| completed now:",
           sum(1 for p in ps if p.get_editor_property("bCompleted")), "of", len(ps), "| char", ch.get_name())
 

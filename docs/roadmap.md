@@ -59,7 +59,7 @@ CLAUDE.md, and the scratch test scripts in `Tools/ui/` (`pie_*`, `pres_*`, `tail
 | 1.6 | Save and continue (host): money, tools / upgrades, zone state, the cleaned-pane pool. There is no save at all today and the game is tens of hours long | Quit, host again, continue from the same state |
 | 1.7 | Start-of-game guidance: welcome card (story hook + zone rule) and a step line that follows the player (foot / gondola / rope) | A new player knows the first three actions without asking |
 
-Status 2026-12-20: 1.7 built (PROGRESS.md "G1"); 3.1 + 3.2 built (PROGRESS.md "M1", story in docs/story.md, pending review). Status 2026-12-19: 1.1-1.6 built and AI-tested in PIE (PROGRESS.md "Z1", "Z2", "Z3"); the zone lights still need
+Status 2026-12-20: 1.7 built (PROGRESS.md "G1"); 3.1 + 3.2 built (PROGRESS.md "M1", story in docs/story.md, pending review); 3.3 built (PROGRESS.md "M2"). Status 2026-12-19: 1.1-1.6 built and AI-tested in PIE (PROGRESS.md "Z1", "Z2", "Z3"); the zone lights still need
 a human look. Zone table and economy were revised (docs/decisions.md). The finale is a team notice only so far (no
 ceremony scene on the roof); end summary = m2 cleaned.
 

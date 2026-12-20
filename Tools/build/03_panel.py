@@ -45,6 +45,8 @@ var(bp, "MID", "UMaterialInstanceDynamic")
 var(bp, "CleanBytes", "byte", "", array=True)        # server-written 0..255 copy of Clean; replicated for late join / lost strokes
 var(bp, "S_Tx", "int", "0")
 unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(bp), "CleanBytes", unreal.BlueprintVariableReplication.REP_NOTIFY)
+# PanelIndex replicates (once, at spawn) so clients know which pane this is: the mystery drawing (3.3) depends on it
+unreal.BlueprintEditorLibrary.set_blueprint_variable_replication(unreal.load_asset(bp), "PanelIndex", unreal.BlueprintVariableReplication.REP_NOTIFY)
 print("compile vars", compile_bp(bp))
 
 KML = "KismetMathLibrary"
@@ -115,6 +117,35 @@ g = G(bp, "OnRep_CleanBytes")
 g.exec_((entry, "then"), g.key("FUNC BP_GlassPanel_C::SyncFromServer"))
 g.flush()
 
+# --- ApplyMystery: this pane's dust drawing from DT_Mystery (roadmap 3.3) -----------------
+# Runs from InitPanel (MID made), OnRep_PanelIndex (client learns its index) and BP_GlassManager.SpawnRow (server sets
+# the index after the spawn); whichever comes last finds both the MID and the index. 7 rows: a short loop, once a pane.
+DT_MYSTERY = "/Game/WindowCleaning/Data/DT_Mystery.DT_Mystery"
+func(bp, "ApplyMystery")
+entry, _ = entry_result(bp, "ApplyMystery")
+g = G(bp, "ApplyMystery")
+ready = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call("KismetSystemLibrary", "IsValid", Object=R(g.get("MID"), "MID"))),
+                          B=R(g.call(KML, "GreaterEqual_IntInt", A=R(g.get("PanelIndex"), "PanelIndex"), B=0)))))
+names = g.call("DataTableFunctionLibrary", "GetDataTableRowNames", Table=DT_MYSTERY)
+loop = g.macro("ForEachLoop")
+g.link((names, "OutRowNames"), (loop, "Array"))
+row, f = dt_row(g, DT_MYSTERY, (loop, "Array Element"))
+mine = g.branch(R(g.call(KML, "EqualEqual_IntInt", A=(row, f["PanelIndex"]), B=R(g.get("PanelIndex"), "PanelIndex"))))
+setp = g.call("MaterialInstanceDynamic", "SetScalarParameterValue", target=R(g.get("MID"), "MID"), ParameterName="MysteryIdx",
+              Value=R(g.call(KML, "Conv_IntToDouble", InInt=(row, f["Image"]))))
+g.exec_((entry, "then"), (ready, "execute"))
+g.exec_((ready, "then"), names, (loop, "execute"))
+g.exec_((loop, "LoopBody"), (row, "execute"))
+g.exec_((row, "then"), (mine, "execute"))
+g.exec_((mine, "then"), setp)
+g.flush()
+compile_bp(bp)
+entry, _ = entry_result(bp, "OnRep_PanelIndex")
+clear_graph(bp, "OnRep_PanelIndex")
+g = G(bp, "OnRep_PanelIndex")
+g.exec_((entry, "then"), g.key("FUNC BP_GlassPanel_C::ApplyMystery"))
+g.flush()
+
 # --- InitPanel: grid, mask render target, dynamic material -------------------------
 func(bp, "InitPanel")
 entry, _ = entry_result(bp, "InitPanel")
@@ -139,7 +170,8 @@ s0 = g.set("CleanSum", 0.0)
 isauth = g.branch(R(g.call("Actor", "HasAuthority")))
 rsb = g.call("KismetArrayLibrary", "Array_Resize", TargetArray=R(g.get("CleanBytes"), "CleanBytes"), Size=R(size))
 sync = g.key("FUNC BP_GlassPanel_C::SyncFromServer")
-g.exec_((entry, "then"), sgx, sgy, resize, rt, srt, mid, smid, tp, s0, (isauth, "execute"))
+am = g.key("FUNC BP_GlassPanel_C::ApplyMystery")
+g.exec_((entry, "then"), sgx, sgy, resize, rt, srt, mid, smid, tp, am, s0, (isauth, "execute"))
 g.exec_((isauth, "then"), rsb)
 g.exec_((isauth, "else"), sync)
 g.flush()

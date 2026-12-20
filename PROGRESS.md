@@ -7,6 +7,26 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-20 — M2: mystery windows, Victor's dust drawings behind the dirt (roadmap 3.3) — BUILT + AI-checked in PIE
+- `Tools/textures/make_mystery.py` -> `T_MysteryAtlas.png` (2048 x 1024, 4 x 2 cells, sRGB + alpha): a child's tower
+  drawing "OPENING SOON!", a crossed-out fish "NO FISH", tally marks, a hand print, a girl with a blue ribbon,
+  "I'M SORRY", "SOON" + heart. Own single-stroke finger alphabet, dusty broken strokes, squeezed 1 / 1.2 for the pane.
+- `00_mystery_data.py`: FMysteryRow (PanelIndex, Image, Title) + DT_Mystery, 7 panes from zone 1 to the roof
+  (zone 1: pane 4 = Front face, col 4, beside the parked gondola; col 3 is hidden behind it).
+- `02_material.py` (M_Glass): `MysteryIdx` (-1 none) picks the atlas cell (Custom node), drawn on the inside of the
+  glass under the dirt (so cleaning reveals it, a faint hint shows through gaps), `MysteryGlow` keeps it readable in
+  dark zones, `MysteryFlipU` spare (not needed: text reads right from outside).
+- `03_panel.py`: PanelIndex replicates (RepNotify) so clients know which pane they hold; `ApplyMystery` looks the
+  pane up in DT_Mystery and sets MysteryIdx on its MID; called from InitPanel, OnRep_PanelIndex and the manager's
+  SpawnRow (04b_glass.py, the index is set after the spawn). Same pane = same drawing on every machine, again after
+  streaming out and back.
+- Checked in PIE: pane 4 MysteryIdx 0, others -1; after a real swipe the pane is clean and the drawing reads well
+  ("OPENING SOON!" left to right from outside). Not checked: a client (the index now replicates; same lookup).
+- Two lessons: (1) a zero-length test stroke (From == To) cleans the grid but paints nothing on the mask, because the
+  mask is stamped along the stroke: `Tools/agent/pie_kit.py` clean_panes now swipes. Earlier "clean" checks by
+  number were right, their pictures would not have been. (2) Deleting DT_Mystery to refill it broke BP_GlassPanel's
+  Get Data Table Row (reference cleared) and PIE asked to play with compile errors: refill tables in place instead.
+
 ## 2026-12-20 — M1: story bible + owner's notes per zone + note card (roadmap 3.1, 3.2) — BUILT + AI-checked in PIE
 - `docs/story.md` (AI, pending review): Victor Lund built the tower, the opening was called off the night before,
   his daughter June (now the owner) hires the crew; her notes are the chapters; the writing on the glass (3.3) is
