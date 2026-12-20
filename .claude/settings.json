@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./Config/UserEngine.ini)",
+      "Read(**/Config/UserEngine.ini)",
+      "Edit(./Config/UserEngine.ini)",
+      "Bash(*UserEngine.ini*)",
+      "Bash(git reset --hard*)",
+      "Bash(git * --hard*)",
+      "Bash(git clean*)",
+      "Bash(git checkout -- *)",
+      "Bash(git restore*)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Edit(./.claude/settings.json)",
+      "Edit(./.claude/hooks/**)",
+      "Edit(./Tools/check.py)"
+    ],
+    "ask": [
+      "Bash(git push*)"
+    ]
+  }
+}

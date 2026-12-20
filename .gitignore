@@ -32,3 +32,6 @@ Tools/character/out/
 
 # EOS client id / secret (never commit)
 Config/UserEngine.ini
+
+# personal Claude Code settings (the shared ones are .claude/settings.json)
+.claude/settings.local.json
