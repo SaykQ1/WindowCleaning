@@ -1,6 +1,7 @@
 """WBP_Shop graph: refresh labels every tick while open, Buy buttons -> character RPCs, Close.
 Runs after 05_character.py (calls its ShopToolLabel / ShopUpgradeLabel / ServerBuy* / CloseShop)."""
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 KML = "KismetMathLibrary"
 shop = "/Game/WindowCleaning/UI/WBP_Shop"
 CH, GSC = "BP_CleanerCharacter_C", "BP_CleaningGameState_C"

@@ -42,6 +42,7 @@ TUNING = {
         ("StrokeTurnMin", 1.0, "Tool|cm moved per frame before the tool turns to the scrub direction"),
         ("StrokeTurnSpeed", 8.0, "Tool|how fast the tool turns to the scrub direction"),
         ("ToolHover", 10.0, "Tool|sponge gap to glass while LMB is up"),
+        ("StrokeSendInterval", 0.05, "Network|seconds of scrubbing batched into one stroke sent to the server (0.05 = 20 / s)"),
         ("AvatarWalkMin", 30.0, "Avatar|cm/s: other players' bodies switch from standing to a walk clip above this"),
         ("AvatarHandMin", 20.0, "Avatar|cm: the hand IK target is kept at least this far from the shoulder"),
         ("AvatarHandFwd", 15.0, "Avatar|cm: ... and at least this far in front of the body (no arm folded through the chest)"),
@@ -69,8 +70,8 @@ TUNING = {
         ("LiftAccel", 150.0, "Gondola|vertical speed-up / slow-down, cm/s2"),
     ],
     "gamestate": [
-        ("PricePerM2", 25.0, "Economy|$ per m2 cleaned"),
-        ("SectionBonus", 500.0, "Economy|one-time $ per finished section"),
+        ("PricePerM2", 4.0, "Economy|$ per m2 cleaned (one floor = 180 m2)"),
+        ("SectionBonus", 120.0, "Economy|one-time $ per finished section (8 floors x half a face)"),
         ("GustIntervalMin", 40.0, "Wind|seconds between gusts (random between min and max)"),
         ("GustIntervalMax", 80.0, "Wind|seconds between gusts, max"),
         ("GustWarnTime", 3.0, "Wind|warning seconds before a gust hits"),

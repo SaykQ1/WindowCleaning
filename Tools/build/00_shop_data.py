@@ -31,8 +31,10 @@ for sname, fields in STRUCTS.items():
 
 # tool order = upgrade order; each replaces the previous one (GDD 8.1). Radius cm, Power = cleanliness per tool-diameter moved
 TOOLS = [("Sponge", "Sponge", 0, 12, 0.6, 0), ("SmallSqueegee", "Small squeegee", 400, 15, 1.0, 3),
-         ("LargeSqueegee", "Large squeegee", 1500, 25, 1.0, 3), ("DoubleSqueegee", "Double-headed squeegee", 4000, 25, 1.8, 6),
-         ("RotaryBrush", "Rotating brush", 9000, 30, 2.5, 0)]
+         ("LargeSqueegee", "Large squeegee", 1500, 25, 1.0, 3), ("DoubleSqueegee", "Double-headed squeegee", 4000, 35, 1.8, 6),
+         ("RotaryBrush", "Rotating brush", 9000, 45, 2.5, 0)]
+# 2026-12-19: Double 25 -> 35, Brush 30 -> 45. A blade already cleans a cell in one pass (Power >= 1 is capped at clean),
+# so with the Large squeegee's width the Double cleaned no faster; width is what makes a tool better.
 UPGRADES = [("Trolley", "Trolley speed", False, 300, 900, 2500), ("Winch", "Rope winch speed", False, 300, 900, 2500),
             ("Push", "Push-off power", False, 300, 900, 2500), ("Lift", "Gondola speed", True, 500, 1500, 4000)]
 

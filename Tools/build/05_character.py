@@ -1,4 +1,5 @@
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/bpkit.py", encoding="utf-8").read())
+import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
+exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
 KML, KSL = "KismetMathLibrary", "KismetSystemLibrary"
 BPD = "/Game/WindowCleaning/Blueprints"
 IN = "/Game/WindowCleaning/Input"
@@ -49,7 +50,17 @@ CLIPS = ["Idle_H", "Walk_F_H", "Walk_B_H", "Walk_L_H", "Walk_R_H", "Sit_Rope", "
          "Run_F_H", "Run_B_H", "Run_L_H", "Run_R_H"]
 RUN0 = CLIPS.index("Run_F_H")               # run ids = walk ids (1..4) + RUN0 - 1, same F/B/L/R order
 import json as _json
-SPEED = {k: v.get("speed") for k, v in _json.load(open(r"C:/Dev/Unreal/WindowCleaning/Tools/character/out/looks.json"))["clips"].items()}
+# ground speeds the walk / run clips were authored for. Blender writes them to Tools/character/out/looks.json, which is
+# git-ignored; the three the graph needs are mirrored in the tracked clip_speeds.json so a fresh clone can run this script.
+import os as _os
+_LOOKS, _SPEEDS = WC_ROOT + "/Tools/character/out/looks.json", WC_ROOT + "/Tools/character/clip_speeds.json"
+if _os.path.exists(_LOOKS):
+    SPEED = {k: v.get("speed") for k, v in _json.load(open(_LOOKS))["clips"].items()}
+    _keep = {k: SPEED[k] for k in ("Run_F_H", "Walk_F_H", "Walk_L_H")}
+    if not _os.path.exists(_SPEEDS) or _json.load(open(_SPEEDS)) != _keep:
+        _json.dump(_keep, open(_SPEEDS, "w"), indent=1)
+else:
+    SPEED = _json.load(open(_SPEEDS))
 MESH_WALK = "(X=0,Y=0,Z=-88)"               # feet on the capsule bottom (half height 88)
 # on the rope the capsule (radius 34) rests against the glass, and Sit_Rope's toes are 69 cm ahead of the hips:
 # hips at X -40 put the soles on the glass. Chair + rope hang 5 cm behind the hips (seat top 58 below them, Z 30).
@@ -162,10 +173,14 @@ for n, t, d, e in [
     ("ToolRestYawMin", "float", "-30.0", True), ("ToolRestYawMax", "float", "70.0", True),
     ("ToolRestPitchMin", "float", "-60.0", True), ("ToolRestPitchMax", "float", "0.0", True),
     ("ToolRestReachMin", "float", "42.0", True), ("ToolRestReachMax", "float", "52.0", True),
+    # stroke batching (2.1): the owner predicts every frame but sends one swept stroke per StrokeSendInterval
+    ("bPend", "bool", "false", False), ("PendPanel", "BP_GlassPanel", "", False),
+    ("PendFrom", "FVector", "", False), ("PendTo", "FVector", "", False), ("PendAt", "float", "0.0", False),
+    ("StrokeSendInterval", "float", "0.05", True),
 ]:
     var(bp, n, t, d, editable=e)
 print("vars", compile_bp(bp)[0])
-exec(open(r"C:/Dev/Unreal/WindowCleaning/Tools/build/tuning.py", encoding="utf-8").read())
+exec(open(WC_ROOT + "/Tools/build/tuning.py", encoding="utf-8").read())
 build_load_tuning(bp, "character")   # numbers above are fallbacks; DA_Tuning wins at BeginPlay
 
 # ------------------------------------------------------------------ CDO: movement setup (client-authoritative rope movement)
@@ -1514,8 +1529,13 @@ ok = g.branch((cr, "bOk"))
 ul = g.key(UL, Row=(ev_p, "Row"))
 sL = g.set("S_Lvl", (ul, "Level"))
 ui = g.call(LIB, "UpgradeInfo", RowName=(ev_p, "Row"), Level=R(g.get("S_Lvl"), "S_Lvl"))
-can = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Not_PreBool", A=(ui, "bMaxed"))),
-                        B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=money(), B=(ui, "NextPrice"))))))
+# a known row only (2.3: an unknown row name used to loop: the last branch's "else" led back into the pay chain)
+known = R(g.call(KML, "BooleanOR", A=R(g.call(KML, "BooleanOR", A=R(g.call(KML, "EqualEqual_NameName", A=(ev_p, "Row"), B="Trolley")),
+                                                B=R(g.call(KML, "EqualEqual_NameName", A=(ev_p, "Row"), B="Winch")))),
+                 B=R(g.call(KML, "BooleanOR", A=R(g.call(KML, "EqualEqual_NameName", A=(ev_p, "Row"), B="Push")),
+                            B=R(g.call(KML, "EqualEqual_NameName", A=(ev_p, "Row"), B="Lift"))))))
+can = g.branch(R(g.call(KML, "BooleanAND", A=known, B=R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Not_PreBool", A=(ui, "bMaxed"))),
+                        B=R(g.call(KML, "GreaterEqual_DoubleDouble", A=money(), B=(ui, "NextPrice"))))))))
 pay = g.node("member_set", {"member": "Money", "class": GSC},
              {"self": R(g.get("S_GS"), "S_GS"), "Money": R(g.call(KML, "Subtract_DoubleDouble", A=money(), B=(ui, "NextPrice")))}, "ms")
 new = lambda: R(g.call(KML, "Add_IntInt", A=R(g.get("S_Lvl"), "S_Lvl"), B=1))
@@ -1541,9 +1561,33 @@ for row, member, owner in [("Trolley", "TrolleyLvl", "ps"), ("Winch", "WinchLvl"
         g.exec_(st, eg_, (gv, "execute"))
         g.exec_((gv, "then"), al)
     prev = (b, "else")
-g.exec_(prev, upmsg)
 g.flush()
 print("shop rpcs", compile_bp(bp))
+
+# ------------------------------------------------------------------ FlushStroke (owner): send the pending batched stroke
+# 2.1: scrubbing used to send a reliable ServerStroke every frame (8 players at 60 fps = ~480 reliable RPCs / s, each
+# multicast again by the server). The owner still predicts every frame; the server gets one swept stroke (the chord
+# From -> To of the frames in the batch) at most every StrokeSendInterval, or when the panel changes or scrubbing stops.
+# Amount over the chord = CleanPower x min(1, chord / tool diameter), the same rule as per frame, so a straight pass
+# cleans the same; a curved one is approximated by its chord on the server (late-join sync keeps max(local, server)).
+func(bp, "FlushStroke")
+entry, _ = entry_result(bp, "FlushStroke")
+g = G(bp, "FlushStroke")
+gv = lambda n: R(g.get(n), n)
+ok = g.branch(R(g.call(KML, "BooleanAND", A=gv("bPend"), B=R(g.call(KSL, "IsValid", Object=gv("PendPanel"))))))
+chord = g.call(KML, "Vector_Distance", V1=gv("PendFrom"), V2=gv("PendTo"))
+amt = g.call(KML, "Multiply_DoubleDouble", A=gv("CleanPower"),
+             B=R(g.call(KML, "FMin", B=1.0, A=R(g.call(KML, "Divide_DoubleDouble", A=R(chord),
+                 B=R(g.call(KML, "FMax", B=0.1, A=R(g.call(KML, "Multiply_DoubleDouble", A=gv("StampRadius"), B=2.0)))))))))
+send = g.call("BP_CleanerCharacter_C", "ServerStroke", Panel=gv("PendPanel"), From=gv("PendFrom"), To=gv("PendTo"),
+              Radius=gv("StampRadius"), HalfWidth=gv("StampHalfWidth"), Amount=R(amt))
+off = g.set("bPend", "false")
+g.exec_((entry, "then"), (ok, "execute"))
+g.exec_((ok, "then"), send, off)
+g.exec_((ok, "else"), off)
+g.flush()
+compile_bp(bp)
+FS = "FUNC BP_CleanerCharacter_C::FlushStroke"
 
 # ------------------------------------------------------------------ UpdateTool(DeltaTime) body (owning client only)
 # The sponge sits where the crosshair meets the glass (within ArmReach); holding LMB presses it on and scrubs.
@@ -1633,8 +1677,20 @@ hw = R(g.get("StampHalfWidth"), "StampHalfWidth")
 auth = g.branch(R(g.call("Actor", "HasAuthority")))
 last = R(g.get("LastToolLoc"), "LastToolLoc")
 predict = g.call(PANEL, "ApplyStroke", target=panel, From=last, To=(hit, "Location"), Radius=rad, HalfWidth=hw, Amount=R(amount))
-rpc = g.call("BP_CleanerCharacter_C", "ServerStroke", Panel=panel, From=R(g.get("LastToolLoc"), "LastToolLoc"), To=(hit, "Location"),
-             Radius=R(g.get("StampRadius"), "StampRadius"), HalfWidth=R(g.get("StampHalfWidth"), "StampHalfWidth"), Amount=R(amount))
+# batching (FlushStroke): another panel -> send what is pending first; start a batch at last frame's contact point;
+# extend it to this frame's; send when it is StrokeSendInterval old
+other = g.branch(R(g.call(KML, "BooleanAND", A=R(g.get("bPend"), "bPend"),
+                          B=R(g.call(KML, "NotEqual_ObjectObject", A=R(g.get("PendPanel"), "PendPanel"), B=panel)))))
+fl1 = g.key(FS)
+fresh = g.branch(R(g.call(KML, "Not_PreBool", A=R(g.get("bPend"), "bPend"))))
+st = [g.set("bPend", "true"), g.set("PendPanel", panel), g.set("PendFrom", R(g.get("LastToolLoc"), "LastToolLoc")),
+      g.set("PendAt", R(g.call(KSL, "GetGameTimeInSeconds")))]
+ext = g.set("PendTo", (hit, "Location"))
+old = g.branch(R(g.call(KML, "GreaterEqual_DoubleDouble",
+                        A=R(g.call(KML, "Subtract_DoubleDouble", A=R(g.call(KSL, "GetGameTimeInSeconds")), B=R(g.get("PendAt"), "PendAt"))),
+                        B=R(g.get("StrokeSendInterval"), "StrokeSendInterval"))))
+fl2 = g.key(FS)
+rpc = ext   # the chain below continues from here (was: the per-frame ServerStroke call)
 glassT = g.set("bToolOnGlass", "true")
 sLast = g.set("LastToolLoc", (hit, "Location"))
 # not on glass: hold the sponge in front of the camera
@@ -1651,10 +1707,17 @@ place = g.call("SceneComponent", "K2_SetWorldLocation", target=toolc(), bSweep="
 g.exec_((entry, "then"), trace, (cast, "execute"))
 g.exec_((cast, "then"), sOn, sDir, sOnR, (stroke, "execute"))
 g.exec_((stroke, "then"), (auth, "execute"))
-g.exec_((auth, "else"), predict, rpc)
-g.exec_((auth, "then"), rpc)
-g.exec_(rpc, glassT)
-g.exec_((stroke, "else"), glassT)
+g.exec_((auth, "else"), predict, (other, "execute"))
+g.exec_((auth, "then"), (other, "execute"))     # the host is the server: no prediction, its batches apply directly
+g.exec_((other, "then"), fl1, (fresh, "execute"))
+g.exec_((other, "else"), (fresh, "execute"))
+g.exec_((fresh, "then"), *st, ext)
+g.exec_((fresh, "else"), ext)
+g.exec_(ext, (old, "execute"))
+g.exec_((old, "then"), fl2, glassT)
+g.exec_((old, "else"), glassT)
+fl3 = g.key(FS)                                  # not scrubbing this frame: send what is pending
+g.exec_((stroke, "else"), fl3, glassT)
 turn = g.call("SceneComponent", "K2_SetWorldRotation", target=toolc(), bSweep="false", bTeleport="true",
               NewRotation=R(g.call(KML, "RInterpTo", Current=R(g.call("SceneComponent", "K2_GetComponentRotation", target=toolc())),
                                    Target=R(g.get("S_ToolRot"), "S_ToolRot"), DeltaTime=(entry, "DeltaTime"), InterpSpeed=18.0)))
@@ -1663,7 +1726,8 @@ spin = g.call("SceneComponent", "K2_AddLocalRotation", target=R(g.get("ToolDisc"
                   Roll=R(g.call(KML, "Multiply_DoubleDouble", A=(entry, "DeltaTime"),
                                 B=R(g.call(KML, "SelectFloat", A=R(g.get("BrushSpin"), "BrushSpin"), B=60.0, bPickA=R(g.get("bCleaning"), "bCleaning"))))))))
 g.exec_(glassT, sLast, place)
-g.exec_((cast, "CastFailed"), sOff, sOffR, glassF, place)
+fl4 = g.key(FS)                                  # off the glass: send what is pending
+g.exec_((cast, "CastFailed"), fl4, sOff, sOffR, glassF, place)
 g.exec_(place, turn, spin)
 g.flush()
 
