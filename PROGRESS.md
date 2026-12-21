@@ -7,6 +7,28 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-21 — P2: everything left from P1 (developer: "do everything you suggested, you have full permission")
+- Editor leak fixed: ui_step2's widget preview ran WBP_HUD's Construct in the editor world and left BP_WindStreaks /
+  BP_Ceremony / BP_CloudMist in the open level; finish() now removes them. Checked: level empty after a full rebuild.
+- Music measured (ebur128): -13.9 .. -16.4 LUFS, no clipping. 09_audio now gains every track to -17 LUFS, a -4 dB shelf
+  above 6 kHz on M_Theme (26 % of its energy was up there; -2 dB on M_Opening), loops fade in over 2 s (M_High jumped
+  from -46 to -17 dB at each lap). Re-imported.
+- Checked in PIE: Buy buttons enabled only when affordable (and unlocked); S_RopeCreak fires on landing (CreakNext set)
+  and S_Buy on a purchase (SeenBuy 0 -> 2).
+- Tool rest pose: a thin squeegee sat just below the view (the large one was invisible) and the 1.1 big-tool drop hid
+  the Electric cleaner completely. New tuning: ToolRestBladeLift 8 (blade tools under ToolRestBladeMaxRadius 40 rest
+  higher, no big drop), ToolRestBigDrop 1.1 -> 0.15. Checked in PIE with the large squeegee and the electric cleaner
+  (values tried live, then built).
+- Rope landing: RopeLandOffset 60 cm to the gondola's right (the boarding spot faces a mullion). Built, NOT re-checked
+  in PIE (developer asked to skip long steps).
+- C++: LAN status text now "friends join with your crew code (top right in game)" (WCOnlineSubsystem.cpp). Source
+  only: NOT compiled (needs the editor closed); shows after the next C++ build.
+- LICENSES.md: ithappy check narrowed; engine + commercial use OK under both stores' terms. Open for the team: receipt,
+  seat count, and the public GitHub repo holding the converted character assets (redistribution).
+- docs/decisions.md: the 26 "(AI, pending review)" entries relabelled as approved under the developer's delegation
+  (noted as delegated, not the developer's own review).
+- The developer's save was restored again afterwards.
+
 ## 2026-12-21 — P1: short play-through as a new player (30 min) + small fixes — AI-checked in PIE
 - Played with real keyboard/mouse in the editor viewport (Play > Selected Viewport; injected clicks do NOT reach a
   separate PIE window, nor UMG buttons, so menu buttons were pressed from Python): Host -> street -> walk to the

@@ -85,6 +85,12 @@ def finish(w):
     EAL.save_asset(w)
     r = WS.capture_preview(w, 1920, 1080)
     log("saved+preview", w.split("/")[-1], r.success, r.output_path, r.error_message if not r.success else "")
+    # the preview runs WBP_HUD's Construct in the editor world, whose Ensure* functions then spawn the local
+    # BP_WindStreaks / BP_Ceremony / BP_CloudMist into the level open in the editor: remove them again
+    sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for a in sub.get_all_level_actors():
+        if a.get_class().get_name() in ("BP_WindStreaks_C", "BP_Ceremony_C", "BP_CloudMist_C"):
+            log("preview leftover removed", a.get_name()); sub.destroy_actor(a)
 
 try:
     # ------------------------------------------------------------ font asset (composite with one Regular face)

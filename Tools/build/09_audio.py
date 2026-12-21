@@ -53,6 +53,8 @@ print("attenuation SA_World 15 m .. 75 m")
 import shutil, subprocess, wave
 MSRC = WC_ROOT + "/Saved/music"
 MD = AD + "/Music"
+MUSIC_LUFS = -17.0                                   # every track at the same loudness (WBP_HUD sets the mix)
+SHELF = {"M_Theme": -4, "M_Opening": -2}            # dB above 6 kHz
 ffmpeg = shutil.which("ffmpeg")
 if os.path.isdir(MSRC) and ffmpeg:
     tasks = []
@@ -70,8 +72,21 @@ if os.path.isdir(MSRC) and ffmpeg:
                             "-ar", "44100", "-ac", "2", tmp], **quiet)
             with wave.open(tmp) as wf:
                 dur = wf.getnframes() / wf.getframerate()
-            subprocess.run([ffmpeg, "-nostdin", "-y", "-loglevel", "error", "-i", tmp,
-                            "-af", f"afade=t=in:d=0.03,afade=t=out:st={dur - 1.5:.3f}:d=1.5", wav], **quiet)
+            # 2026-12-21 measurements (ebur128): the tracks ranged -13.9 .. -16.4 LUFS, so the music got louder or
+            # softer at every hand-over -> each track is now gained to MUSIC_LUFS (plain gain, no compression).
+            # M_Theme had 26 % of its energy above 6 kHz (bright, hissy for a calm game) -> gentle high shelf.
+            # Loops restarted at full level right after the 1.5 s fade-out (M_High: -46 -> -17 dB in one step)
+            # -> loops fade in over 2 s, so each lap swells back in.
+            meas = subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-i", tmp, "-af", "ebur128", "-f", "null", "-"],
+                                  capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stderr
+            lufs = float(meas.rsplit("Integrated loudness:", 1)[1].split("I:", 1)[1].split("LUFS", 1)[0])
+            name = fn[:-5]
+            fin = 2.0 if name in ("M_Work", "M_High") else 0.03
+            chain = [f"volume={MUSIC_LUFS - lufs:.2f}dB"] + ([f"treble=g={SHELF[name]}:f=6000"] if name in SHELF else [])
+            chain += [f"afade=t=in:d={fin}", f"afade=t=out:st={dur - 1.5:.3f}:d=1.5", "alimiter=limit=0.89:level=false"]
+            subprocess.run([ffmpeg, "-nostdin", "-y", "-loglevel", "error", "-i", tmp, "-af", ",".join(chain), wav], **quiet)
+            print("music", name, f"{lufs:.1f} LUFS -> {MUSIC_LUFS}", chain[1:-3])
             os.remove(tmp)
             t = unreal.AssetImportTask()
             for k, v in {"filename": wav, "destination_path": MD, "automated": True, "replace_existing": True, "save": False}.items():

@@ -7,7 +7,7 @@ Add a row whenever something from outside comes in (roadmap 0.5). Release rule: 
 
 | What | Where in the project | Source | Licence | Status |
 |---|---|---|---|---|
-| City Characters (cleaner bodies, outfits, clips) | `Content/WindowCleaning/Characters/Cleaner/` (built by `Tools/character/build_cleaners.py`) | ithappy "City Characters" pack, taken from the team's Tidy Pills repo (github.com/EYamanS/tidy-pills, `Assets/ithappy/City_Characters`) | The team's purchase of the ithappy pack (developer's call, 2026-11-07: "same team licence") | **VERIFY**: the pack came through a Unity project; confirm its licence allows use in an Unreal Engine game and in a commercial release, and keep the receipt / licence text here |
+| City Characters (cleaner bodies, outfits, clips) | `Content/WindowCleaning/Characters/Cleaner/` (built by `Tools/character/build_cleaners.py`) | ithappy "City Characters" pack, taken from the team's Tidy Pills repo (github.com/EYamanS/tidy-pills, `Assets/ithappy/City_Characters`) | The team's purchase of the ithappy pack (developer's call, 2026-11-07: "same team licence") | **VERIFY (narrowed 2026-12-21, see below)** |
 | Lilita One font | `Content/WindowCleaning/UI/Fonts/` (from `Tools/ui/fonts/LilitaOne-Regular.ttf`) | Google Fonts, Juan Montoreano | SIL Open Font License 1.1 (`Tools/ui/fonts/OFL.txt`) | OK: ship OFL.txt with the game |
 | Unreal Engine 5.8, Epic Online Services SDK | engine, `OnlineServicesEOSGS` / `SocketSubsystemEOS` plugins | Epic Games | Unreal Engine EULA, EOS terms | OK (royalty terms per the EULA) |
 
@@ -38,3 +38,14 @@ Add a row whenever something from outside comes in (roadmap 0.5). Release rule: 
 - Fab "Modern Casual Ui Pack" (34IB Studio, free personal licence): added to the Fab library on 2026-12-15 but never
   imported; the UI art is ours. If it is ever imported, its licence must allow a commercial release first.
 - Kenney CC0 audio packs: the download needs a browser session; the sound effects were synthesised instead.
+
+## ithappy City Characters: what was checked (2026-12-21)
+- Engine and commercial use are fine under both places the pack is sold. Unity Asset Store standard EULA: Unity's own
+  support article says Asset Store assets may be used with other engines; commercial games are allowed. ithappy's
+  own licence (ithappystudios.com/one-time-purchase-licence-agreement): use in commercial games is allowed, no engine
+  is named, 5 seats per purchase, no training AI models on the assets.
+- Still open (needs the team, not the code): (1) which store the team bought it from + the receipt, kept here;
+  (2) seats: ithappy sells 5 seats per purchase, count the people who work with the characters;
+  (3) **the GitHub repo SaykQ1/WindowCleaning is public and contains the converted character assets.** Both licences
+  forbid redistributing the assets as standalone files; a public repo with them very likely counts. Fix: make the repo
+  private, or move `Content/WindowCleaning/Characters/Cleaner/` out of the public repo (the old commits still hold it).

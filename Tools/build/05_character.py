@@ -1374,7 +1374,11 @@ ok = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.
 s1 = g.set("bOnGondola", "false")
 # the rope point closest to where this player stands on the gondola (not its centre), so players climbing
 # off side by side no longer land on top of each other
-key = g.call("SplineComponent", "FindInputKeyClosestToWorldLocation", target=rail_spline(g), WorldLocation=vec_get(g))
+# (+ RopeLandOffset to the gondola's right: the boarding spot is in front of a mullion, so you would land facing it)
+key = g.call("SplineComponent", "FindInputKeyClosestToWorldLocation", target=rail_spline(g),
+             WorldLocation=R(g.call(KML, "Add_VectorVector", A=vec_get(g),
+                                    B=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("Actor", "GetActorRightVector", target=R(g.get("Gondola"), "Gondola"))),
+                                                B=R(g.get("RopeLandOffset"), "RopeLandOffset"))))))
 sS = g.set("RailS", R(g.call("SplineComponent", "GetDistanceAlongSplineAtSplineInputKey", target=rail_spline(g), InKey=R(key))))
 sV = g.set("RailVel", 0.0)
 fr = g.key(RF, S=R(g.get("RailS"), "RailS"))
@@ -1667,10 +1671,16 @@ rest = g.call(KML, "Add_VectorVector", A=shoulder(), B=R(g.call(KML, "GreaterGre
                          B=R(g.call(KML, "FClamp", Value=R(g.call(KML, "VSize", A=R(lv))), Min=tget("ToolRestReachMin"), Max=tget("ToolRestReachMax"))))))))
 # big tools (Electric cleaner, Foam-jet: radius 55-70) would fill the first-person view at the arm's rest distance:
 # they rest lower and a little further out, by ToolRestBigDrop per cm of radius above 20 (sponge .. brush unchanged)
-big = R(g.call(KML, "FMax", A=0.0, B=R(g.call(KML, "Subtract_DoubleDouble", A=tget("ToolRadius"), B=20.0))))
+# 2026-12-21 play-through: a squeegee is a thin bar, and at the sponge's rest height it sat just below the view (you
+# could not see what you had bought) -> blade tools under ToolRestBladeMaxRadius rest ToolRestBladeLift higher instead
+thin = R(g.call(KML, "BooleanAND", A=R(g.call(KML, "Greater_DoubleDouble", A=tget("ToolThickness"), B=0.0)),
+                B=R(g.call(KML, "Less_DoubleDouble", A=tget("ToolRadius"), B=tget("ToolRestBladeMaxRadius")))))
+big = R(g.call(KML, "SelectFloat", A=0.0, bPickA=thin,
+               B=R(g.call(KML, "FMax", A=0.0, B=R(g.call(KML, "Subtract_DoubleDouble", A=tget("ToolRadius"), B=20.0))))))
+up = R(g.call(KML, "Subtract_DoubleDouble", A=R(g.call(KML, "SelectFloat", A=tget("ToolRestBladeLift"), B=0.0, bPickA=thin)),
+              B=R(g.call(KML, "Multiply_DoubleDouble", A=big, B=tget("ToolRestBigDrop")))))
 rest = g.call(KML, "Add_VectorVector", A=R(rest), B=R(g.call(KML, "Add_VectorVector",
-              A=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("SceneComponent", "GetUpVector", target=camc)),
-                         B=R(g.call(KML, "Multiply_DoubleDouble", A=big, B=R(g.call(KML, "Multiply_DoubleDouble", A=tget("ToolRestBigDrop"), B=-1.0)))))),
+              A=R(g.call(KML, "Multiply_VectorFloat", A=R(g.call("SceneComponent", "GetUpVector", target=camc)), B=up)),
               B=R(g.call(KML, "Multiply_VectorFloat", A=cfwd, B=R(g.call(KML, "Multiply_DoubleDouble", A=big, B=0.3)))))))
 sOn = g.set("S_ToolLoc", R(g.call(KML, "SelectVector", A=R(onloc), B=R(rest), bPickA=R(g.get("bCleaning"), "bCleaning"))))
 # rest rotation: the view direction, clamped to the same cone relative to the chest (no wrist twisted backwards)

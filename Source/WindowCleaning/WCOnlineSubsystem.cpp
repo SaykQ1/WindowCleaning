@@ -123,14 +123,14 @@ void UWCOnlineSubsystem::CreateDeviceIdThenLogin()
 	TSharedPtr<IOnlineServices> Services = EpicServices();
 	if (!Services)
 	{
-		FinishLogin(false, TEXT("Epic online unavailable - LAN mode: Host here, friends join with your IP"));
+		FinishLogin(false, TEXT("Epic online unavailable - LAN mode: Host here, friends join with your crew code (top right in game)"));
 		return;
 	}
 	TSharedPtr<FOnlineServicesEpicCommon> Epic = StaticCastSharedPtr<FOnlineServicesEpicCommon>(Services);
 	IEOSPlatformHandlePtr Platform = Epic->GetEOSPlatformHandle();
 	if (!Platform)
 	{
-		FinishLogin(false, TEXT("No EOS platform (ClientId / ClientSecret missing) - LAN mode: Host here, friends join with your IP"));
+		FinishLogin(false, TEXT("No EOS platform (ClientId / ClientSecret missing) - LAN mode: Host here, friends join with your crew code (top right in game)"));
 		return;
 	}
 	EOS_HConnect Connect = EOS_Platform_GetConnectInterface(*Platform);
