@@ -149,7 +149,7 @@ text(mm, "JoinHeader", "List", "Join a crew with its code", 20)
 gap(mm, "JoinHeader", 24)
 wadd(mm, "HorizontalBox", "JoinRow", "List")
 wadd(mm, "EditableTextBox", "CodeBox", "JoinRow", True)
-WS.set_property(mm, "CodeBox", "HintText", "ABC123")
+WS.set_property(mm, "CodeBox", "HintText", "ABC123 or host IP")   # LAN mode: the code is the host IP
 WS.set_property(mm, "CodeBox", "Size Rule", "Fill")
 WS.set_property(mm, "CodeBox", "Padding", "(Left=0,Top=0,Right=12,Bottom=0)")
 button(mm, "Btn_Join", "JoinRow", "JOIN")

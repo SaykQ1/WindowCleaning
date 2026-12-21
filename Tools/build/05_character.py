@@ -1372,8 +1372,9 @@ e1, e2 = g.key(EG), g.key(ER)
 ok = g.branch(R(g.call(KML, "BooleanAND", A=R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))),
                        B=R(g.call(KSL, "IsValid", Object=R(g.get("Rail"), "Rail"))))))
 s1 = g.set("bOnGondola", "false")
-key = g.call("SplineComponent", "FindInputKeyClosestToWorldLocation", target=rail_spline(g),
-             WorldLocation=R(g.call("Actor", "K2_GetActorLocation", target=R(g.get("Gondola"), "Gondola"))))
+# the rope point closest to where this player stands on the gondola (not its centre), so players climbing
+# off side by side no longer land on top of each other
+key = g.call("SplineComponent", "FindInputKeyClosestToWorldLocation", target=rail_spline(g), WorldLocation=vec_get(g))
 sS = g.set("RailS", R(g.call("SplineComponent", "GetDistanceAlongSplineAtSplineInputKey", target=rail_spline(g), InKey=R(key))))
 sV = g.set("RailVel", 0.0)
 fr = g.key(RF, S=R(g.get("RailS"), "RailS"))
@@ -1457,6 +1458,10 @@ g.exec_((street, "then"), toStreet)
 g.exec_((street, "else"), hint)
 g.exec_((bOn, "else"), (near, "execute"))
 g.exec_((near, "then"), board)
+# on the street but too far from the boarding spot: say so instead of doing nothing (play-through finding)
+far = g.branch(R(g.get("bOnFoot"), "bOnFoot"))
+g.exec_((near, "else"), (far, "execute"))
+g.exec_((far, "then"), g.key("FUNC BP_CleanerCharacter_C::Notify", Msg="Walk up to the front of the gondola, then press E"))
 # lift: IA_Lift (R +1 / F -1) held anywhere on the gondola; the server counts holds per player (ServerLift)
 ilf = g.input_action(f"{IN}/IA_Lift.IA_Lift")
 want = g.call(KML, "SelectInt", B=0, bPickA=R(g.get("bOnGondola"), "bOnGondola"),

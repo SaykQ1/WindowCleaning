@@ -422,8 +422,9 @@ gset = lambda m, v: g.node("member_set", {"member": m, "class": GSC}, {"self": g
 pay = gset("Money", R(g.call(KML, "Add_DoubleDouble", A=gsm(g, gsr, "Money"), B=aget(g, "ZoneBonus", i))))
 cat = lambda a_, b_: R(g.call(SL, "Concat_StrStr", A=a_, B=b_))
 zn = R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Add_IntInt", A=i, B=1))))
-text = cat(cat(cat("Zone ", zn), " is clean!  Team bonus +$"),
-           R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Round", A=aget(g, "ZoneBonus", i))))))
+text = cat(cat(cat(cat("Zone ", zn), " is clean!  Team bonus +$"),
+               R(g.call(SL, "Conv_IntToString", InInt=R(g.call(KML, "Round", A=aget(g, "ZoneBonus", i)))))),
+           "   The gondola can go higher now.")   # play-through: players did not know what to do next
 islastz = g.call(KML, "EqualEqual_IntInt", A=i, B=R(g.call(KML, "Subtract_IntInt", A=alen(g, "ZoneLast"), B=1)))
 text = R(g.call(KML, "SelectString", bPickA=R(islastz), B=text,
                 A=cat("The whole tower is clean!  Ride to the roof: the Grand Opening is waiting.  Team bonus +$",

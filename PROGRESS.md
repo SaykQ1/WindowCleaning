@@ -7,6 +7,25 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-21 — P1: short play-through as a new player (30 min) + small fixes — AI-checked in PIE
+- Played with real keyboard/mouse in the editor viewport (Play > Selected Viewport; injected clicks do NOT reach a
+  separate PIE window, nor UMG buttons, so menu buttons were pressed from Python): Host -> street -> walk to the
+  gondola -> E -> R up to the zone-1 lock -> hold E onto the rope -> A/D -> scrub (money went up) -> DebugFinishZone
+  (zone bonus + owner note) -> shop (7 tools, unlock zones, Buy buttons disabled at $151). Higher zones, ceremony and
+  mist were checked in C1/D1 and not replayed.
+- Fixed: E on the street too far from the boarding spot did nothing -> now "Walk up to the front of the gondola, then
+  press E" (05_character Interact, only while bOnFoot). Checked: the notice shows.
+- Fixed: every player who climbed off the gondola landed on the rope at the gondola's centre (stacked, and in zone 1
+  facing a mullion, so scrubbing did nothing) -> DoUnboard now uses the rope point nearest the player. Checked: stepped
+  sideways on the gondola, landed at y 150 in front of a panel.
+- Zone-clear notice adds "The gondola can go higher now." (04b_glass); rope step line adds "E by the gondola: get back
+  on" and is shorter so it fits on one line (08_goal_hud); join box hint "ABC123 or host IP" (07_menu, set directly
+  in WBP_MainMenu: 07 itself is NOT re-run).
+- Noticed, not changed: the "LAN mode ... join with your IP" status text is C++ (WCOnlineSubsystem.cpp), left for a
+  C++ build; build scripts (12/13 Ensure*) left BP_Ceremony/BP_CloudMist/BP_WindStreaks actors in the open editor
+  level (deleted, map not saved); money and Tower clean % use "." grouping in a Turkish-language editor.
+- The developer's save was restored afterwards; PIE settings back to Standalone 1 player; editor language back to tr.
+
 ## 2026-12-20 — A6: every sound made for a relaxing game (developer: "think like a sound artist: would I enjoy these while playing to relax?")
 - Brief, now at the top of `Tools/audio/make_sfx.py`: warm and rounded, nothing sustained above ~5 kHz, no buzzers or
   growls, consonant (pentatonic) notes, soft attacks.

@@ -75,7 +75,7 @@ GOAL = ("Clean zone by zone. The gondola only rises once a zone is clean enough,
         "and every finished zone lights up.")
 STEP_FOOT = "Walk to the gondola and press E to step on"
 STEP_GONDOLA = "R / F: gondola up / down   -   from 6 m up, hold E to climb onto your rope"
-STEP_ROPE = "A / D: slide sideways   -   W / S: rope up / down   -   hold left mouse on the glass to clean"
+STEP_ROPE = "A / D: slide   -   W / S: rope up / down   -   hold left mouse to clean   -   E by the gondola: get back on"
 
 # ------------------------------------------------------------------ guide widgets (welcome card + step line)
 def add(kind, name, parent):
