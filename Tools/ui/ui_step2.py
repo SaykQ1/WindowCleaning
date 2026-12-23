@@ -224,7 +224,7 @@ try:
     for n in ("MoneyText", "CleanText", "RopeText"):
         font(hud, n, 28)
     if goal:
-        font(hud, "GoalText", 28, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
+        font(hud, "GoalText", 26, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
     if finds:
         font(hud, "FindsText", 22, color="(R=0.75,G=0.9,B=1.0,A=1.0)")
     font(hud, "NoticeText", 36, color="(R=1.0,G=0.78,B=0.1,A=1.0)", outline=3)

@@ -7,6 +7,14 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-24 — P6: last text overflows, found while filming the submission video — AI-checked in PIE
+- June's four-line notes (zone 1 and the finale) ran out of the note card: 50 px taller (08_goal_hud NoteBg / NoteBox).
+- "Zone 14 / 14: 0 / 2877 windows" and "Skyline Tower is open! Free play" ran out of the info panel: goal line 28 -> 26.
+- Whole shift played in PIE through the real input actions (IA_*): menu, Settings, Host, film, board, zone lock, rope,
+  sponge on the pane with the first drawing (98 % clean counts), zone 1 clean, shop, zone 2, rotating brush in zone 9, foam
+  jet in zone 14, ride to the roof, Grand Opening. Zones 2-8 and 9-13 were skipped with DebugFinishZone, the long rides
+  with DebugFastLift; the crew's other panes of zone 1 were cleaned through ServerStroke. The video says so on screen.
+
 ## 2026-12-23 — P5: packaged Windows build from this PC (Tools/package_build.py) — tested by running it
 - `python Tools/package_build.py <engine folder> <output .zip> [--shipping]` compiles, cooks, stages and zips in one go
   (about 3 minutes on the developer's PC); stops if Config/UserEngine.ini would be shipped. No EOS secret on this PC, so

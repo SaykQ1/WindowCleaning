@@ -199,8 +199,8 @@ for n in ("NoteHead", "NoteBody"):
 # column that clears the info panel (x 22..562 of 1920), up to 3 lines, and put the note card below that
 lay("NoticeText", 0.5, 0, 0, 62, 780, 160)
 WS.set_property(hud, "NoticeText", "AutoWrapText", "True")
-lay("NoteBg", 0.5, 0, 0, 232, 860, 235)   # below the notice lines (NoticeText, top centre)
-lay("NoteBox", 0.5, 0, 0, 254, 780, 195)
+lay("NoteBg", 0.5, 0, 0, 232, 860, 285)   # below the notice lines (NoticeText, top centre)
+lay("NoteBox", 0.5, 0, 0, 254, 780, 245)     # four lines of note (June's first note, the finale) + the heading
 for n, z in (("NoteBg", 18), ("NoteBox", 19)):
     WS.set_property(hud, n, "ZOrder", str(z))
 for n in ("NoteHead", "NoteBody"):
@@ -515,7 +515,7 @@ if EAL.does_asset_exist("/Game/WindowCleaning/UI/Fonts/F_LilitaOne") and WS.widg
     exec(open(WC_ROOT + "/Tools/ui/ui_step2.py", encoding="utf-8").read().split("try:\n    # ----")[0])
     place(hud, "InfoBg", 0, 0, 22, 18, 540, 286)
     place(hud, "InfoBox", 0, 0, 52, 30, 500, 250)
-    font(hud, "GoalText", 28, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
+    font(hud, "GoalText", 26, color="(R=1.0,G=0.78,B=0.1,A=1.0)")
     font(hud, "FindsText", 22, color="(R=0.75,G=0.9,B=1.0,A=1.0)")
     print("skin", out)
 ok = compile_bp(hud)
