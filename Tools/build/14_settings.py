@@ -8,7 +8,9 @@ Builds:
   BP_SettingsSave   save slot "Settings": Volume (graphics settings are saved by the engine's GameUserSettings)
   BP_SettingsLib    ApplyVolume, ApplyShadows (virtual shadow maps only at High: the city has many non-Nanite shadow
                     casters), ApplyStored (both, called on BeginPlay by BP_MenuPC and BP_CleanerPC)
-  WBP_Settings      the panel; Btn_Settings on WBP_MainMenu and WBP_GameMenu opens it
+  WBP_Settings      the panel; Btn_Settings on WBP_MainMenu and WBP_GameMenu opens it. The chosen quality is read from
+                    the shadow group: GetOverallScalabilityLevel says -1 as soon as one group differs (seen in the
+                    first packaged build: the default ini's ResolutionQuality is not a preset value)
 Local only: nothing here is replicated, every player has their own settings.
 Run after 07_menu and Tools/ui/ui_step2.py (styling helpers). Safe to re-run.
 """
@@ -46,7 +48,7 @@ func(LIB, "ApplyShadows")
 entry, _ = entry_result(LIB, "ApplyShadows")
 g = G(LIB, "ApplyShadows")
 us = g.call(GUS, "GetGameUserSettings")                                   # has exec pins in 5.8: it must be in the chain
-lvl = R(g.call(GUS, "GetOverallScalabilityLevel", target=R(us)))
+lvl = R(g.call(GUS, "GetShadowQuality", target=R(us)))
 cmd = R(g.call(KML, "SelectString", A="r.Shadow.Virtual.Enable 1", B="r.Shadow.Virtual.Enable 0",
                bPickA=R(g.call(KML, "GreaterEqual_IntInt", A=lvl, B=2))))
 g.exec_((entry, "then"), us, g.call(KSL, "ExecuteConsoleCommand", Command=cmd))
@@ -109,7 +111,7 @@ entry, _ = entry_result(SET, "Refresh")
 g = G(SET, "Refresh")
 us = g.call(GUS, "GetGameUserSettings")
 s = R(us)
-lvl = R(g.call(GUS, "GetOverallScalabilityLevel", target=s))
+lvl = R(g.call(GUS, "GetShadowQuality", target=s))
 fps = R(g.call(KML, "Round", A=R(g.call(GUS, "GetFrameRateLimit", target=s))))
 win = R(g.call(KML, "EqualEqual_ByteByte", A=R(g.call(GUS, "GetFullscreenMode", target=s)), B=2))     # EWindowMode::Windowed
 IEQ = lambda a, b: R(g.call(KML, "EqualEqual_IntInt", A=a, B=b))

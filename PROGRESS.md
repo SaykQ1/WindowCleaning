@@ -7,6 +7,16 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-23 — P5: packaged Windows build from this PC (Tools/package_build.py) — tested by running it
+- `python Tools/package_build.py <engine folder> <output .zip> [--shipping]` compiles, cooks, stages and zips in one go
+  (about 3 minutes on the developer's PC); stops if Config/UserEngine.ini would be shipped. No EOS secret on this PC, so
+  builds made here are LAN only.
+- Development build run from the staged folder, 1080p, first-start settings (Medium, 60 fps limit), csvprofile over 12,000
+  frames: menu 60 fps; tower level steady 60 fps (GPU ~5.3 ms, game thread ~3.2 ms, no frame over 33 ms after loading).
+  Only the start (2.1 s) and the level load (1.1 s) stall; five 100 ms waits for shader pipelines in the menu on the first run.
+- Found in the build and fixed: Settings marked no graphics option on a first start (GetOverallScalabilityLevel is -1
+  when one group differs from the preset; it now reads the shadow group). The Medium defaults themselves did apply.
+
 ## 2026-12-23 — P4: intro film instead of the text card (developer: "it starts straight into the game with a lot of text; make an animation or a clip that shows its purpose") — AI-checked in PIE
 - New `Tools/build/15_intro.py`: BP_Intro (local actor, one per screen, spawned by WBP_HUD.EnsureIntro), WBP_Intro (fade,
   film bars, title, one caption line) and DT_Intro (one row per shot: seconds, camera and aim from / to, field of view,

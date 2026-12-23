@@ -48,6 +48,8 @@
 | 2026-11-03 | First five floors = lobby: plain glazing, no fake rooms; grand skyscraper entrance | Developer request; design + name 'SKYLINE TOWER' are AI choices (approved 2026-12-21 under the developer's delegation) |
 | 2026-11-03 | Whole tower is cleanable: panes streamed around the gondola (62 m below the rail .. 4 rows above), touched panes saved/restored; sections = 8 floors x half a face | Developer request; streaming window sizes are AI choices |
 | 2026-11-03 | Gondola: R/F held = up/down from anywhere on it; hold E 1 s to leave; tool rests lower right, only on the glass while scrubbing | Developer: kept leaving by accident, tool in the screen centre was annoying; key choice AI (approved 2026-12-21 under the developer's delegation) |
+| 2026-12-23 | The game opens with a short intro film; the text card at the start is gone | Developer request: too much text, the purpose should be shown |
+| 2026-12-23 | (AI) The film runs in the engine (camera shots from DT_Intro) instead of a video file, plays on every entry to the tower and can be skipped with Space | Matches the real game, no large file, shot timing stays editable; skipping covers returning players |
 
 - 2026-11-03: Visual target changed to a Fortnite-like stylized look (developer: "oyunun görünüşünün fortnite gibi görünmesi lazım"). Bright saturated colours, sun/shade contrast, soft rim, white puffy clouds; no outlines, no cel bands. Implemented as shared material function + lighting/post grade (L1).
 - 2026-11-03: Clouds are stylized toon mesh clouds (developer: "bulutları da stylized toonish bir bulut yapar msn"), replacing the volumetric deck; same layout rule (deck below the roof, glass visible inside).
@@ -75,5 +77,3 @@
   went through every entry above that was marked "(AI, pending review)"; nothing found in the 2026-12-21 play-through
   contradicted them, so they now read "(AI; approved 2026-12-21 under the developer's delegation)". This is a delegated
   approval, not the developer's own review: any of them can still be overruled, and the team was not asked.
-| 2026-12-23 | The game opens with a short intro film; the text card at the start is gone | Developer request: too much text, the purpose should be shown |
-| 2026-12-23 | (AI) The film runs in the engine (camera shots from DT_Intro) instead of a video file, plays on every entry to the tower and can be skipped with Space | Matches the real game, no large file, shot timing stays editable; skipping covers returning players |
