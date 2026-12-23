@@ -7,6 +7,26 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-23 — P3: Settings menu, SHOP sign, lighter defaults (developer: "make the settings menu quickly, then fix the visual bug at the shop sign") — AI-checked in PIE
+- New Settings menu (Tools/build/14_settings.py), opened from the main menu and from the in-game menu (M): Graphics
+  Low / Medium / High, Frame limit 30 / 60 / No limit, Full screen On / Off, Volume -/+. Graphics, frame limit and full
+  screen are stored by GameUserSettings; volume in save slot "Settings" (BP_SettingsSave), applied through Mix_User on
+  the Master sound class. Both player controllers apply the stored values on BeginPlay (BP_SettingsLib.ApplyStored).
+- Virtual shadow maps are only on at High: r.Shadow.Virtual.Enable=1 in DefaultEngine outranks scalability, so
+  ApplyShadows sets it from the Blueprint.
+- New Config/DefaultGameUserSettings.ini: a first start is Medium, 60 fps (was the highest quality with no frame limit).
+  Reaches players only with a NEW packaged build.
+- SHOP sign: the label hung at Z 176, half inside the yellow hood, over an empty screen. Now "SHOP / Press E" is centred
+  on the screen (04_state_hud LabelScreen).
+- Also fixed: the dimmer behind the in-game menu left a strip uncovered on the right and at the bottom (ui_step3), and
+  "Mysteries found" ran out of the HUD info panel (ui_step2, 08_goal_hud: 286 high).
+- Checked in PIE: every settings button changes its value (read back from GameUserSettings and the cvars), volume is
+  kept after closing and reopening the menu, the sign and both menus seen on screen.
+- Measured in PIE on the developer's PC (street view, 1080p, stat unit / dumpframe): GPU 7.1 ms at the old default ->
+  5.4 ms at Medium; the game's own world tick ~3.7 ms, spread over several Blueprints. Both fit in 16.7 ms, so this does
+  NOT explain the lag the developer sees in the packaged build: measure there.
+- NOT tested: the Settings menu in a packaged build. The developer's save was restored afterwards.
+
 ## 2026-12-21 — P2: everything left from P1 (developer: "do everything you suggested, you have full permission")
 - Editor leak fixed: ui_step2's widget preview ran WBP_HUD's Construct in the editor world and left BP_WindStreaks /
   BP_Ceremony / BP_CloudMist in the open level; finish() now removes them. Checked: level empty after a full rebuild.

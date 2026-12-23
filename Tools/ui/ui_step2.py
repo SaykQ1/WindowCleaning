@@ -146,6 +146,8 @@ try:
     font(mm, "ListTitle", 22, color=NAVY, outline=0)
     style_button(mm, "Btn_Refresh", "Blue", "Btn_Refresh_Txt", 18)
     style_button(mm, "Btn_Quit", "Red", "Btn_Quit_Txt", 22)
+    if WS.widget_exists(mm, "Btn_Settings"):                      # Tools/build/14_settings.py
+        style_button(mm, "Btn_Settings", "Blue", "Btn_Settings_Txt", 22)
     finish(mm)
 
     # ------------------------------------------------------------ session row
@@ -157,7 +159,7 @@ try:
     # ------------------------------------------------------------ in-game menu
     gm = f"{UI}/WBP_GameMenu"
     sp(gm, "Bg", "BrushColor", "(R=0.0,G=0.02,B=0.06,A=0.55)")
-    place(gm, "Panel", 0.5, 0.5, 0, 0, 580, 470)
+    place(gm, "Panel", 0.5, 0.5, 0, 0, 580, 530 if WS.widget_exists(gm, "Btn_Settings") else 470)
     panel_bg(gm, "Panel")
     sp(gm, "Panel", "Padding", "(Left=46,Top=34,Right=46,Bottom=40)")
     sp(gm, "Title", "Text", "PAUSED")
@@ -167,7 +169,27 @@ try:
     sp(gm, "CodeText", "Justification", "Center")
     style_button(gm, "Btn_Resume", "Orange", "Btn_Resume_Txt", 30)
     style_button(gm, "Btn_Leave", "Red", "Btn_Leave_Txt", 24)
+    if WS.widget_exists(gm, "Btn_Settings"):
+        style_button(gm, "Btn_Settings", "Blue", "Btn_Settings_Txt", 24)
     finish(gm)
+
+    # ------------------------------------------------------------ settings (Tools/build/14_settings.py)
+    st = f"{UI}/WBP_Settings"
+    if EAL.does_asset_exist(st):
+        sp(st, "Bg", "BrushColor", "(R=0.0,G=0.02,B=0.06,A=0.55)")
+        place(st, "Panel", 0.5, 0.5, 0, 0, 900, 680)
+        panel_bg(st, "Panel")
+        sp(st, "Panel", "Padding", "(Left=50,Top=34,Right=50,Bottom=40)")
+        font(st, "Title", 50, color=NAVY, outline=0)
+        sp(st, "Title", "Justification", "Center")
+        for n in ("Lbl_Gfx", "Lbl_Fps", "Lbl_Scr", "Lbl_Vol", "VolText"):
+            font(st, n, 30, color=NAVY, outline=0)
+        for n in ("Btn_GfxLow", "Btn_GfxMed", "Btn_GfxHigh", "Btn_Fps30", "Btn_Fps60", "Btn_FpsMax", "Btn_ScrOn", "Btn_ScrOff"):
+            style_button(st, n, "Orange", f"{n}_Txt", 24)
+        for n in ("Btn_VolDown", "Btn_VolUp"):
+            style_button(st, n, "Teal", f"{n}_Txt", 26)
+        style_button(st, "Btn_Back", "Red", "Btn_Back_Txt", 26)
+        finish(st)
 
     # ------------------------------------------------------------ shop
     shop = f"{UI}/WBP_Shop"
@@ -194,11 +216,11 @@ try:
         log("add InfoBg", WS.add_component(hud, "Border", "InfoBg", "Root", False))
     goal = WS.widget_exists(hud, "GoalText")     # fourth info line (Tools/build/08_goal_hud.py)
     finds = WS.widget_exists(hud, "FindsText")   # fifth: mysteries found (08_goal_hud.py)
-    place(hud, "InfoBg", 0, 0, 22, 18, 540, 236 if finds else 200 if goal else 158)
+    place(hud, "InfoBg", 0, 0, 22, 18, 540, 286 if finds else 200 if goal else 158)
     panel_bg(hud, "InfoBg", "T_Panel_Dark", margin=0.3, tint="(R=1.0,G=1.0,B=1.0,A=0.88)")
     sp(hud, "InfoBg", "ZOrder", "0")
     sp(hud, "InfoBox", "ZOrder", "5")
-    place(hud, "InfoBox", 0, 0, 52, 30, 500, 218 if finds else 182 if goal else 140)
+    place(hud, "InfoBox", 0, 0, 52, 30, 500, 250 if finds else 182 if goal else 140)
     for n in ("MoneyText", "CleanText", "RopeText"):
         font(hud, n, 28)
     if goal:

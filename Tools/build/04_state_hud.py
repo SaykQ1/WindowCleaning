@@ -116,8 +116,11 @@ for name, loc, scale, mat in (("BtnUp", "(X=-47,Y=130,Z=78)", "(X=0.05,Y=0.18,Z=
     BS.set_component_property(gd, name, "RelativeLocation", loc)
     BS.set_component_property(gd, name, "RelativeScale3D", scale)
     BS.set_component_property(gd, name, "OverrideMaterials", f'("{MATS}/{mat}.{mat}")')
-for name, loc in (("LabelUp", "(X=-49,Y=130,Z=93)"), ("LabelDown", "(X=-49,Y=170,Z=93)"), ("LabelScreen", "(X=-84,Y=-140,Z=176)")):
+for name, loc in (("LabelUp", "(X=-49,Y=130,Z=93)"), ("LabelDown", "(X=-49,Y=170,Z=93)"), ("LabelScreen", "(X=-85.5,Y=-140,Z=130)")):
     BS.set_component_property(gd, name, "RelativeLocation", loc)
+# the shop sign sat above the screen, half hidden behind the yellow hood, on an empty screen -> big, on the screen itself
+for k, v in {"Text": "SHOP<br>Press E", "WorldSize": "24", "VerticalAlignment": "EVRTA_TextCenter"}.items():
+    BS.set_component_property(gd, "LabelScreen", k, v)
 if not BS.component_exists(gd, "NamePlate"):
     BS.add_component(gd, "TextRenderComponent", "NamePlate", "Root")
 for k, v in {"RelativeLocation": "(X=-103.5,Y=0,Z=66)", "RelativeRotation": "(Pitch=0,Yaw=180,Roll=0)", "Text": "SKYLINE  CLEAN  CO.",

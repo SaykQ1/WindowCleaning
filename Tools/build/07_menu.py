@@ -8,7 +8,7 @@ Builds:
   BP_CleanerPC      gameplay controller: IA_Menu opens WBP_GameMenu (set as BP_CleanerGameMode's controller)
   WBP_HUD           CodeText top right ("Crew code: XXXXXX" while in a session)
   L_MainMenu        empty map with the menu game mode (GameDefaultMap in DefaultEngine.ini)
-Run after 01_input (IA_Menu), 04_state_hud (WBP_HUD) and 06_level (BP_CleanerGameMode).
+Run after 01_input (IA_Menu), 04_state_hud (WBP_HUD) and 06_level (BP_CleanerGameMode); run 14_settings after it.
 """
 import unreal; WC_ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip("/")   # project folder on THIS machine (any drive / path)
 exec(open(WC_ROOT + "/Tools/build/bpkit.py", encoding="utf-8").read())
@@ -367,6 +367,11 @@ g.flush()
 print("hud code", compile_bp(hud)); EAL.save_asset(hud)
 
 # ================================================================== controllers + game modes
+def stored_settings(g):
+    """BP_SettingsLib.ApplyStored (volume, shadow mode; Tools/build/14_settings.py) once that library exists."""
+    return [g.call("BP_SettingsLib_C", "ApplyStored")] if EAL.does_asset_exist(f"{BPD}/BP_SettingsLib") else []
+
+
 def local_pc(g):
     # the controller itself: these graphs only run on the local controller, which is player 0 on its machine
     return R(g.call("GameplayStatics", "GetPlayerController", PlayerIndex=0))
@@ -388,7 +393,7 @@ mode = g.call("WidgetBlueprintLibrary", "SetInputMode_UIOnlyEx", PlayerControlle
               InWidgetToFocus=(cw, "ReturnValue"), InMouseLockMode="DoNotLock")
 cur = g.node("member_set", {"member": "bShowMouseCursor", "class": "PlayerController"}, {"self": local_pc(g), "bShowMouseCursor": "true"}, "ms")
 g.exec_((bp_ev, "then"), (loc, "execute"))
-g.exec_((loc, "then"), (cw, "execute"))
+g.exec_((loc, "then"), *stored_settings(g), (cw, "execute"))
 g.exec_((cw, "then"), view, mode, cur)
 g.flush()
 print("menu pc", compile_bp(mpc)); EAL.save_asset(mpc)
@@ -427,7 +432,7 @@ loc = g.branch(R(g.call("Controller", "IsLocalController")))
 gmode = g.call("WidgetBlueprintLibrary", "SetInputMode_GameOnly", PlayerController=local_pc(g), bFlushInput="true")
 gcur = g.node("member_set", {"member": "bShowMouseCursor", "class": "PlayerController"}, {"self": local_pc(g), "bShowMouseCursor": "false"}, "ms")
 g.exec_((bp_ev, "then"), (loc, "execute"))
-g.exec_((loc, "then"), gmode, gcur)
+g.exec_((loc, "then"), *stored_settings(g), gmode, gcur)
 g.flush(layout=False)
 print("cleaner pc", compile_bp(cpc)); EAL.save_asset(cpc)
 
