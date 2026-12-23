@@ -142,7 +142,8 @@ compile_bp(hud)
 # ------------------------------------------------------------------ variables
 var(hud, "WelcomeUntil", "float", "-1.0")       # game time the welcome card hides at (-1 = not started)
 var(hud, "WelcomeSeconds", "float", "16.0", editable=True)
-var(hud, "bWelcomeDone", "bool", "false")
+# the intro film (15_intro.py) tells the story and the goal now: the text card only shows without it
+var(hud, "bWelcomeDone", "bool", "true" if EAL.does_asset_exist("/Game/WindowCleaning/Blueprints/BP_Intro") else "false")
 compile_bp(hud)
 
 # ------------------------------------------------------------------ UpdateGuide: welcome card + step line
@@ -461,7 +462,7 @@ if EAL.does_asset_exist(WIND):
 # ================================================================== more local, per-screen actors, spawned once like the
 # wind streaks: BP_Ceremony (12_ceremony.py, the Grand Opening on the roof, reads GameState.OpenedAt) and BP_CloudMist
 # (13_cloud_mist.py, low visibility inside the cloud deck). Each gets an Ensure<Name> function run from Construct.
-LOCAL_ACTORS = [(fn, f"/Game/WindowCleaning/Blueprints/{bpn}") for fn, bpn in (("EnsureCeremony", "BP_Ceremony"), ("EnsureMist", "BP_CloudMist"))
+LOCAL_ACTORS = [(fn, f"/Game/WindowCleaning/Blueprints/{bpn}") for fn, bpn in (("EnsureCeremony", "BP_Ceremony"), ("EnsureMist", "BP_CloudMist"), ("EnsureIntro", "BP_Intro"))
                 if EAL.does_asset_exist(f"/Game/WindowCleaning/Blueprints/{bpn}")]
 for fn, path in LOCAL_ACTORS:
     ccls = f"{path}.{path.rsplit('/', 1)[1]}_C"
@@ -482,7 +483,7 @@ for fn, path in LOCAL_ACTORS:
 for n in BS.get_nodes_in_graph(hud, eg, 0, "", False):
     t = (n.node_title or "").splitlines()[0] if n.node_title else ""
     if t in ("Event Construct", "RefreshGoal", "Set Timer by Event", "Update Goal", "Update Guide", "Update Note", "Update Sounds", "Ensure Wind",
-             "Update Feel", "Ensure Ceremony", "Ensure Mist"):
+             "Update Feel", "Ensure Ceremony", "Ensure Mist", "Ensure Intro"):
         BS.delete_node(hud, eg, n.node_id)
 g = G(hud, eg)
 con = g.event("Construct")

@@ -89,7 +89,7 @@ def finish(w):
     # BP_WindStreaks / BP_Ceremony / BP_CloudMist into the level open in the editor: remove them again
     sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     for a in sub.get_all_level_actors():
-        if a.get_class().get_name() in ("BP_WindStreaks_C", "BP_Ceremony_C", "BP_CloudMist_C"):
+        if a.get_class().get_name() in ("BP_WindStreaks_C", "BP_Ceremony_C", "BP_CloudMist_C", "BP_Intro_C"):
             log("preview leftover removed", a.get_name()); sub.destroy_actor(a)
 
 try:

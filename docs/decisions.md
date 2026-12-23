@@ -75,3 +75,5 @@
   went through every entry above that was marked "(AI, pending review)"; nothing found in the 2026-12-21 play-through
   contradicted them, so they now read "(AI; approved 2026-12-21 under the developer's delegation)". This is a delegated
   approval, not the developer's own review: any of them can still be overruled, and the team was not asked.
+| 2026-12-23 | The game opens with a short intro film; the text card at the start is gone | Developer request: too much text, the purpose should be shown |
+| 2026-12-23 | (AI) The film runs in the engine (camera shots from DT_Intro) instead of a video file, plays on every entry to the tower and can be skipped with Space | Matches the real game, no large file, shot timing stays editable; skipping covers returning players |

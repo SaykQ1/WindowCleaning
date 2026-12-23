@@ -128,15 +128,17 @@ def comp(name, cls, parent="Root", **props):
 
 # actor origin: gondola X/Y at roof height. The facade glass is ~180 cm in front (+X), the gondola floor 6 m below.
 FX = 172.0                       # just in front of the glass
-# banner hung on the facade between the roof edge and the top of the cradle
+# banner hung on the facade between the roof edge and the top of the cradle, in front of the columns (30 cm proud of the
+# glass: they cut through the "O" of OPENING, seen in the intro film 2026-12-23)
+BX = 143.0
 comp("BannerBack", "StaticMeshComponent", StaticMesh=CUBE, OverrideMaterials=MI("Red"),
-     RelativeLocation=f"(X={FX + 4},Y=0,Z=-95)", RelativeScale3D="(X=0.04,Y=7.2,Z=1.15)", CastShadow="False")
+     RelativeLocation=f"(X={BX},Y=0,Z=-95)", RelativeScale3D="(X=0.04,Y=7.2,Z=1.15)", CastShadow="False")
 comp("BannerText", "TextRenderComponent", Text="GRAND  OPENING", WorldSize="72", HorizontalAlignment="EHTA_Center",
      VerticalAlignment="EVRTA_TextCenter", TextRenderColor="(R=255,G=214,B=70,A=255)",
-     RelativeLocation=f"(X={FX - 0.5},Y=0,Z=-88)", RelativeRotation="(Pitch=0,Yaw=180,Roll=0)")
+     RelativeLocation=f"(X={BX - 4.5},Y=0,Z=-88)", RelativeRotation="(Pitch=0,Yaw=180,Roll=0)")
 comp("BannerSub", "TextRenderComponent", Text="SKYLINE TOWER", WorldSize="26", HorizontalAlignment="EHTA_Center",
      VerticalAlignment="EVRTA_TextCenter", TextRenderColor="(R=255,G=255,B=255,A=255)",
-     RelativeLocation=f"(X={FX - 0.5},Y=0,Z=-138)", RelativeRotation="(Pitch=0,Yaw=180,Roll=0)")
+     RelativeLocation=f"(X={BX - 4.5},Y=0,Z=-138)", RelativeRotation="(Pitch=0,Yaw=180,Roll=0)")
 # ribbon across the glass at chest height for people standing in the cradle (floor at -600): two halves on pivots
 # at their outer ends, so cutting it swings each half down; the bow sits in the middle
 RZ = -470.0

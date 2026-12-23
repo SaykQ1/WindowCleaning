@@ -58,7 +58,7 @@ CLAUDE.md, and the scratch test scripts in `Tools/ui/` (`pie_*`, `pres_*`, `tail
 | 1.4 | Zone complete: team bonus, team notice with the owner's note, the zone's windows light up (one material parameter by height, set on every machine from `UnlockedZone`) | Lights visible from the street after a zone; bonus paid once |
 | 1.5 | Finale: last zone done -> the gondola may reach the roof -> opening moment + end summary (time, windows, money), then free play | Reachable in a shortened test tower |
 | 1.6 | Save and continue (host): money, tools / upgrades, zone state, the cleaned-pane pool. There is no save at all today and the game is tens of hours long | Quit, host again, continue from the same state |
-| 1.7 | Start-of-game guidance: welcome card (story hook + zone rule) and a step line that follows the player (foot / gondola / rope) | A new player knows the first three actions without asking |
+| 1.7 | Start-of-game guidance: intro film (story hook + zone rule; replaced the welcome card 2026-12-23) and a step line that follows the player (foot / gondola / rope) | A new player knows the first three actions without asking |
 
 Status 2026-12-20: 1.7 built (PROGRESS.md "G1"); 3.1 + 3.2 built (PROGRESS.md "M1", story in docs/story.md, pending review); 3.3 built (PROGRESS.md "M2"); 3.4 built (PROGRESS.md "M3"); 2.2 measured (PROGRESS.md "P2"); Phase 4 sound + wind + music built (A1, A2, A3). Status 2026-12-19: 1.1-1.6 built and AI-tested in PIE (PROGRESS.md "Z1", "Z2", "Z3"); the zone lights still need
 a human look. Zone table and economy were revised (docs/decisions.md). The finale is a team notice only so far (no

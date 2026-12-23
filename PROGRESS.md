@@ -7,6 +7,20 @@
 > 0.4 (`Config/UserEngine.ini`) needs a teammate. Developer (2026-12-19): the AI decides and keeps going; decisions
 > are logged as "(AI, pending review)".
 
+## 2026-12-23 — P4: intro film instead of the text card (developer: "it starts straight into the game with a lot of text; make an animation or a clip that shows its purpose") — AI-checked in PIE
+- New `Tools/build/15_intro.py`: BP_Intro (local actor, one per screen, spawned by WBP_HUD.EnsureIntro), WBP_Intro (fade,
+  film bars, title, one caption line) and DT_Intro (one row per shot: seconds, camera and aim from / to, field of view,
+  lights, texts). 20.5 s, played by the engine, no video file. Space or Enter skips it.
+  1 the dirty tower from the street; 2 a cleaner on the rope wipes a pane, the drawing "OPENING SOON!" appears and the
+  lights come on; 3 the camera climbs while the floors light up (MPC_Stylize.LitZ); 4 the roof with the GRAND OPENING banner.
+- The long welcome card is off while BP_Intro exists (08_goal_hud: bWelcomeDone); the one-line next step stays.
+- The nine panes of shot 2 are stand-ins (not replicated, no collision): no money, no save, no effect on the real glass.
+- Also fixed: the ceremony banner hung behind the facade columns, which cut through the "O" of OPENING (12_ceremony BX);
+  "Saved tower loaded" was printed on the player's screen, now it only goes to the log (04b_glass).
+- Checked in PIE: whole film photographed second by second, back to the player's view with the HUD on; Space skips it and
+  W walks afterwards (real keys); 2 players (listen server): each has their own film, the client skipped while the host
+  watched on, the stand-in panes stayed off the network. The film plays on every entry to the tower (also with a save).
+
 ## 2026-12-23 — P3: Settings menu, SHOP sign, lighter defaults (developer: "make the settings menu quickly, then fix the visual bug at the shop sign") — AI-checked in PIE
 - New Settings menu (Tools/build/14_settings.py), opened from the main menu and from the in-game menu (M): Graphics
   Low / Medium / High, Frame limit 30 / 60 / No limit, Full screen On / Off, Volume -/+. Graphics, frame limit and full

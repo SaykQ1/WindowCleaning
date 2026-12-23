@@ -722,7 +722,7 @@ clampz = g.set("CurZone", R(g.call(KML, "Clamp", Value=gv("CurZone"), Min=0, Max
 ensg = g.key("FUNC BP_GlassManager_C::EnsureGondola")
 okg = g.branch(R(g.call(KSL, "IsValid", Object=R(g.get("Gondola"), "Gondola"))))
 lift = g.call(GDC, "ApplyLiftLevel", target=R(g.get("Gondola"), "Gondola"), Level=svm(g, "LiftLvl"))
-note = g.call(KSL, "PrintString", InString="Saved tower loaded", Duration=4.0)
+note = g.call(KSL, "PrintString", InString="Saved tower loaded", bPrintToScreen="false", Duration=4.0)   # log only: it showed over the intro film
 g.exec_((entry, "then"), has_save, (exists, "execute"))
 g.exec_((exists, "then"), ld, (scast, "execute"))
 g.exec_((scast, "then"), sObj, *reads, size, (gsc, "execute"))
